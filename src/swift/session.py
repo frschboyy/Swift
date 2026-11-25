@@ -4805,7 +4805,7 @@ class Session:
         local = self._local_exchange if record.get("follows_local") else None  # a follow-up to Swift's own answer
         card = None if local else on_card(record.get("thread"), (*self._runs, *self._gone), self._current())
         # Going on from a finished card: that card is the context, however long ago (item 4, 2026-11-18).
-        last, now = local or card or self._last_exchange, clock.now()
+        last, now = recent.context(self, record, local or card or self._last_exchange), clock.now()
         asked = last is not None and self._asked_parked(last.thread)
         if last is None or self.followup_s <= 0 or (now - last.at > self.followup_s and not asked and card is None):
             return ""

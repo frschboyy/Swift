@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 from weakref import WeakKeyDictionary, WeakSet
@@ -129,6 +129,19 @@ def attach(session: Any, store: KeptAnswers, run_cls: Any) -> None:
     gone.pins.extend(run for run, e in entries if e["pinned"])
     for run, _ in sorted((x for x in entries if not x[1]["pinned"]), key=lambda x: x[1]["started_ms"]):
         gone.keep(run)
+
+
+def context(session: Any, record: dict[str, Any], last: Any) -> Any:
+    """The exchange that goes to the worker as context (``last``, else none). A reply to an answer from before the
+    restart, typed or spoken with it in front, starts a conversation: it carries no other one's context, and Swift
+    kept no exchange with it, so no kept text. The replies after it carry that conversation only."""
+    kept = next((t for t in (record.get("thread"), session._current().card_thread) if str(t).startswith("kept-")), None)
+    if kept is None:
+        return last
+    if last is None or last.thread != kept:
+        session._last_exchange = None  # as "new topic": nor does its answer chain onto another conversation's
+        return None
+    return replace(last, earlier=tuple(e for e in last.earlier if e.thread == kept))
 
 
 def _note(session: Any) -> list[Any]:

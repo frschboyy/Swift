@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from loguru import logger
-from test_runs import finish_all, started, until
+from test_runs import finish_all, say, started, until
 from test_seam_replay import _lane
 from virtual_clock import VIRTUAL, event_loop_policy, one_clock, wall_ms  # noqa: F401 (fixtures)
 
@@ -355,6 +355,115 @@ async def test_a_worker_shape_survives_a_restart(path):
     t = boot(path)
     await act(t, recent.history(t[0])[0].id, "open")
     assert t[1].last("result")["details"] == details
+
+
+# ---- a reply to a reopened answer (finding 7) -------------------------------------------------------
+
+KEPT = "KEPT-TEXT-OF-TEA"
+
+
+async def reopened(path: Path, followup_s: float = 300.0) -> Any:
+    """Restarted; a conversation about coffee, then the kept tea answer opened in front of it."""
+    t = boot(path)
+    await ask(t, "tea", {"kind": "text", "text": KEPT})
+    t = boot(path)
+    t[0].followup_s = followup_s
+    await ask(t, "coffee")
+    await act(t, recent.history(t[0])[0].id, "open")
+    assert t[0]._focus.title == "research the history of tea"
+    return t
+
+
+async def type_thread(t: Any, text: str) -> None:
+    """Typed with the card on screen, as the overlay sends it: it names the card's conversation."""
+    await t[0].handle(Message("text", {"text": text, "thread_id": t[1].last("result")["thread_id"]}))
+
+
+async def type_only(t: Any, text: str) -> None:
+    await t[0].handle(Message("text", {"text": text}))
+
+
+async def hey(t: Any, text: str) -> None:
+    await say(t[0], t[3], f"Hey Swift, {text}")
+
+
+async def mic(t: Any, text: str) -> None:
+    """The card's own mic button: a follow-up in the card's conversation."""
+    t[3].text = text
+    await t[0].handle(Message("listen.card", {}))
+    await asyncio.sleep(0.2)
+    if t[0]._released is not None:
+        t[0]._released.set()
+
+
+WAYS = [type_thread, type_only, hey, mic]
+
+
+async def sent(t: Any, way: Any, text: str) -> str:
+    session, out, agent, _ = t
+    before = len(agent.requests)
+    await way(t, text)
+    await until(lambda: len(agent.requests) > before and f"a-{before + 1}" in agent.runs)
+    agent.runs[f"a-{before + 1}"]["go"].set()
+    await until(lambda: out.last("result")["summary"] == f"Done a-{before + 1}.")
+    await until(lambda: not session._live())
+    await asyncio.sleep(1.0)  # on the virtual clock: the next exchange is later than this one
+    return agent.requests[-1]
+
+
+@pytest.mark.parametrize("way", WAYS)
+async def test_a_reply_to_a_kept_answer_carries_no_other_conversation_and_no_kept_text(path, way):
+    t = await reopened(path)
+    first = await sent(t, way, "research shorter versions of that")
+    assert first.rstrip().endswith("research shorter versions of that")
+    assert not any(w in first for w in ("coffee", KEPT, "Done a-", "history of tea", "[Context"))
+    second = await sent(t, way, "research even shorter versions of that")  # goes on from the first reply only
+    assert "research shorter versions of that" in second and "Done a-2." in second
+    assert not any(w in second for w in ("coffee", KEPT, "history of tea", "Done a-1."))
+    third = await sent(t, way, "research the shortest versions of that")
+    assert "even shorter" in third and not any(w in third for w in ("coffee", KEPT, "Done a-1."))
+
+
+@pytest.mark.parametrize("way", WAYS)
+async def test_the_same_reply_to_this_sessions_own_card_does_carry_it(path, way):
+    """What the test above would see if the guard did nothing."""
+    t = boot(path)
+    t[0].followup_s = 300.0
+    await ask(t, "coffee")
+    assert "coffee" in await sent(t, way, "research shorter versions of that")
+
+
+async def test_a_request_that_ends_meanwhile_doesnt_get_into_the_replys_context(path):
+    t = await reopened(path)
+    session, out, agent, stt = t
+    kept = session._focus.ui_id
+    agent_run = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await act(t, f"recent:{kept}", "open")
+    agent.runs[agent_run]["go"].set()
+    await until(lambda: not session._live())
+    await act(t, f"recent:{kept}", "open")
+    first = await sent(t, type_thread, "research shorter versions of that")
+    assert not any(w in first for w in ("cocoa", "coffee", KEPT))
+
+
+async def test_swifts_own_last_answer_is_not_the_context_of_a_kept_ones_reply(path):
+    t = await reopened(path)
+    kept = t[0]._focus
+    assert (await type_(t, "what day is it a week from today?")).strip()
+    await act(t, f"recent:{kept.ui_id}", "open")
+    request = await sent(t, hey, "and what is that day known for in France?")
+    assert "a week from today" not in request and "[Context" not in request
+
+
+async def test_found_then_a_reply_sends_no_kept_text(path):
+    t = boot(path)
+    await ask(t, "tea")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw["answers"][0]["answer"]["summary"] = KEPT
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    t = boot(path)
+    assert KEPT in await type_(t, "what did you find about tea?")
+    assert KEPT not in await sent(t, type_only, "research that in more detail")
 
 
 # ---- nothing escapes ------------------------------------------------------------------------------

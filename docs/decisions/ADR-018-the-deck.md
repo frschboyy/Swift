@@ -154,6 +154,8 @@ change what the stack holds. Design and the owner's answers: [`2026-11-23-pins-h
 - "Earlier today" (Halo A1) left the stack for History. A pin or History item opened comes to the front as the same
   request (`session._bring`): nothing runs again, and a reply continues it. Neither can reopen a confirm card.
 - Finished requests are kept in memory, the last 50 (`recent.Gone`), pins never dropped; a restart clears both.
+  *(On `claude/answer-retention-cca1ef`, not merged: the last 50 of Swift's own answers and 50 of a worker's, and a
+  worker's answers and their pins come back after a restart: [ADR-022](ADR-022-kept-answers.md).)*
 - "Keeps: Open / Skip / End" (ADR-015 §9) becomes **Open / Cancel**. Skip on a stack row only moved it to the
   bottom, so it left the stack; Later on the card in front still sets it aside. Cancel (Dismiss on a Failed row)
   asks in place, "Cancel?" for 3 s, with no card. A row's buttons keep their place and only fade in.

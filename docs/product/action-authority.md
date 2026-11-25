@@ -72,10 +72,12 @@ origin, decides what an action may use.
   another action (ADR-010, threat model T3). Enforcement lives in the backend, never in the agent or the overlay.
 - **No hands-free listening while locked, away or paused.**
 
-**Kept answers (ADR-022, specified 2026-11-25).** An answer kept on disk and shown again after a restart is display
-only. It is the worker's text, marked "From before Swift restarted"; it never chooses a recipient, address, path to
-delete, memory or trust, never approves, and never becomes a learned example. Clearing them is the owner's gesture
-(tray). A reply to a reopened answer is a new request, so it needs what any request needs. Product-rule review:
+**Kept answers (ADR-022; specified 2026-11-25, implemented on `claude/answer-retention-cca1ef`, not merged, not
+verified).** An answer kept on disk and shown again after a restart is display only. Only a worker's answers are kept;
+it is the worker's text, marked "From before Swift restarted"; it never chooses a recipient, address, path to delete,
+memory or trust, never approves, and never becomes a learned example. Clearing them deletes permanently, so it is
+level 3: the tray's click only asks, on its own card through the gateway (`clear_answers`). A reply to a reopened
+answer is a new request in a conversation of its own, so it needs what any request needs. Product-rule review:
 someone other than the author.
 
 ## 4. Where the code enforces it

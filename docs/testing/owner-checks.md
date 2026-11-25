@@ -3583,23 +3583,34 @@ You should see: step 1 switches to dark mode (no "Not done: the owner didn't ask
 sent and no card for Wi-Fi appears; step 3 opens a draft only: the theme and the Wi-Fi don't change. In the report the
 step 1 run shows no `not_asked` refusal.
 
-<a id="check-answer-retention-cca1ef-1"></a>**Check answer-retention-cca1ef-1. Pins and answers survive a restart, marked as from before (A1, A4, B12; ADR-022)**
-1. Ask two research questions (tea, coffee). Open History and **Pin** the tea answer.
-2. Quit Swift from the tray and start it again.
-3. Look at the pin shelf and History. Click the pinned tea answer. Then say "Hey Swift, what did you find about coffee?"
-4. Ask a new question and, in History, check the old rows are still there.
+<a id="check-answer-retention-cca1ef-1"></a>**Check answer-retention-cca1ef-1. A worker's answers and pins survive a restart, marked as from before (A1, A4; ADR-022)**
+1. Ask two research questions (tea, then coffee). On the tea answer's card, or in History, **Pin** it. Leave the
+   coffee answer on screen.
+2. Say "Hey Swift, what time is it?", then "Hey Swift, remember that my test word is marmalade", and **Pin** that answer.
+3. Quit Swift from the tray and start it again.
+4. Look at the pin shelf and History. Click the pinned tea answer. Type a reply to it: "what did I ask you about
+   coffee?" Then say "Hey Swift, what did you find about coffee?"
+5. Open `%LOCALAPPDATA%\Swift\answers.json` in Notepad and look for "marmalade".
 
-You should see: the tea pin is still on the shelf and coffee is in History; opening the pin shows the answer card
-with the note line "From before Swift restarted · (the day and time)" and nothing runs; the spoken coffee reply starts
-"From before Swift restarted:"; a new request goes on as usual, the old rows stay; no answer is on screen that you
-didn't ask for. Nothing about a kept answer ever sends, opens or deletes anything by itself.
+You should see: step 2, pinning the marmalade answer says "Pinned until Swift restarts…" on its card; after the
+restart, the tea pin is on the shelf and coffee is in History, but not the time or the marmalade answer; opening the
+pin shows its card with "From before Swift restarted · (the day and time)" and nothing runs; the reply's answer doesn't
+know about coffee or tea (it started a new conversation); the spoken coffee reply starts "From before Swift
+restarted:"; "marmalade" isn't in the file. (B12's "Open the answer" after a restart isn't built: there is no watch to
+press it on. A calendar or contact detail inside a worker's answer is in the file: that is expected.)
 
-<a id="check-answer-retention-cca1ef-2"></a>**Check answer-retention-cca1ef-2. Clear kept answers, and keeping nothing (ADR-022)**
-1. With a pin and some History (check answer-retention-cca1ef-1), open the tray and click **Clear kept answers**.
-2. Look at the shelf and History; restart Swift and look again.
-3. Quit Swift. In `config.yaml` set `answers: keep_days: 0`, start Swift, pin an answer, restart.
-4. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for any word of an answer or of your request.
+<a id="check-answer-retention-cca1ef-2"></a>**Check answer-retention-cca1ef-2. Clear kept answers asks first, and keeping nothing (ADR-022)**
+1. With a pin and some History (check answer-retention-cca1ef-1), open the tray pane and click **Clear kept answers**.
+2. On its card, click **Reject**. Look at the shelf and History.
+3. Start a long research request, then **Clear kept answers** again. While its card is up, type "approve", then say "yes"
+   without Swift's name, then click **Approve**.
+4. When the research ends, look at History. Restart Swift and look again.
+5. Quit Swift. In `config.yaml` set `answers: keep_days: 0`, start Swift, ask for research, pin its answer, restart.
+6. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for any word of an answer or of your requests.
 
-You should see: a notice "Cleared N kept answers."; the shelf and History empty, and still empty after a restart;
-with `keep_days: 0` the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; the log
-has lines like "kept answers loaded" with counts and none of your words or the answers.
+You should see: step 1, a card "Delete N kept answers?" naming how many are pinned and that it can't be undone, and
+nothing deleted yet; step 2, "Nothing was deleted." and the shelf and History unchanged; step 3, typing and a bare
+"yes" delete nothing, the click does: "Cleared N kept answers.", the shelf and History empty (History may list the
+Clear request itself); step 4, the research is in History, also after the restart; step 5, "Pinned until Swift
+restarts…", the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; step 6, lines like
+"kept answers loaded" with counts and none of your words or the answers.

@@ -25,7 +25,7 @@ some of them (`settings.py` `LoggingSettings`, `SttSettings`, `SystemSettings`).
 | Run records (content-free events per request) | `%LOCALAPPDATA%\Swift\runs\<id>.jsonl` | Implemented | `runs.py` |
 | Action journal (side effects, recipient domains) | `%LOCALAPPDATA%\Swift\journal.jsonl` | Implemented | `security/journal.py`; gateway writes `domains` here, never in `swift.log` (`gateway.py` "a domain can identify a person: the journal only") |
 | Memory (facts, every version) | `%LOCALAPPDATA%\Swift\memory` | Implemented | `memory.py`; plain files, one writer, logs kinds only; `tests/unit/test_memory.py` |
-| Kept answers (pinned; recent, for "what did you find" and Open) | `%LOCALAPPDATA%\Swift\answers.json` | **Specified 2026-11-25 ([ADR-022](../decisions/ADR-022-kept-answers.md)); built on `claude/answer-retention-cca1ef`, not merged, not verified.** Plain file: the owner's words as the title and the answer text; failed answers, drafts, files and context are never kept; `swift.log` gets counts only | `src/swift/kept_answers.py`, `tests/unit/test_kept_answers.py` |
+| Kept answers: a worker's only, never Swift's own (pinned; recent, for History and "what did you find") | `answers.json` beside the interaction log, `%LOCALAPPDATA%\Swift` by default (and `answers.json.bad`, one set aside) | **Implemented on `claude/answer-retention-cca1ef` ([ADR-022](../decisions/ADR-022-kept-answers.md)), not merged, not verified on the PC.** Plain file: the owner's words as the title and the worker's answer text, **including any calendar, contact or email details in that answer**. Failed answers, drafts, files, previews and context are never kept; Swift's own answers (memory, time, system, `found`) never are, decided from the run, not the text; `swift.log` gets counts and error classes only | `src/swift/kept_answers.py`, `recent.py`; `tests/unit/test_kept_session.py`, `test_kept_answers.py` |
 | Parked conversations | `%LOCALAPPDATA%\Swift\parked.json` | Implemented | `parked.py`, `backend/__main__.py:419` |
 | Timers and reminders | `%LOCALAPPDATA%\Swift\schedule.json` | Implemented | `system/scheduler.py`, `settings.SystemSettings.schedule_file` |
 | Routing examples | config and data dirs | Implemented | `settings.demand_classifier.examples_file` |
@@ -95,7 +95,7 @@ phase and not asked for.
 | Test set clips | at most 200, oldest dropped | Implemented | threat model T14 |
 | `swift.log` | 5 files of 10 MB, rotated | Implemented | `logging_setup.py:171-172`, `logging.rotation_mb`, `retention_files` |
 | Parked conversations | 24 h (questions 10 min) | Implemented | `parked.py` `KEEP_S`, `QUESTION_KEEP_S` |
-| Kept answers | recent: `answers.keep_days` (7; 0 keeps nothing); pins: until unpinned or cleared; at most 50 and 20, 1 MB | Specified (ADR-022); built on the branch | `kept_answers.py` |
+| Kept answers | recent: `answers.keep_days` (7; 0 keeps nothing), at start and while running; pins: until unpinned (then `keep_days` from there) or cleared; a file set aside as unreadable: `keep_days`; at most 50 and 20, 1 MB | Implemented on the branch, not merged, not verified | `kept_answers.py` `prune`, `tidy`; `recent.tick` |
 | Interaction log | for ever | **Not built**: no rotation or sweep found | `runlog.py` has none |
 | Run records | for ever | **Not built** | `runs.py` has none |
 | Journal | for ever | **Not built** | `security/journal.py` has none |
@@ -110,7 +110,7 @@ set one.
 |---|---|---|
 | Recordings, index, test set | Tray: **Clear saved recordings** | Implemented (`backend/__main__.py:163-171`, `recordings.clear`) |
 | A memory | "forget …" hides it; the versions stay | Partly: no erase. Deleting `%LOCALAPPDATA%\Swift\memory\versions\<key>` by hand erases it |
-| Kept answers | Tray: **Clear kept answers**; a pin's Unpin; `answers.keep_days: 0` | Specified (ADR-022). A spoken "forget my history": not built (open decision) |
+| Kept answers | Tray: **Clear kept answers**, which asks on its own card (level 3), then deletes the file and empties History and the pins; a pin's Unpin; `answers.keep_days: 0` | Implemented on the branch, not merged, not verified (`clear_answers.py`). A spoken "forget my history": not built (open decision) |
 | Interaction log, run records, journal, parked, schedule, `swift.log` | Delete the file or folder by hand, with Swift stopped | Not built in Swift: no menu item or command |
 | Google refresh token | Windows Credential Manager, entry `Swift/Google`; or revoke at the Google account's third-party access page | By hand; Swift has no sign-out |
 | Claude Code sign-in | The CLI's own sign-out | Outside Swift |
@@ -146,10 +146,10 @@ pasting one into a chat. Whether to drop or mask that column is the owner's deci
 
 1. No retention for the interaction log, run records and journal (§5).
 2. No way to erase a memory version from Swift (§6).
-3. No in-app deletion for anything but recordings (§6).
+3. No in-app deletion for anything but recordings and, on the branch of ADR-022, kept answers (§6).
 4. Connector failures have no reason in `swift.log` (decision 8).
 5. X-05's leftovers in logs (§4).
 6. Bash and PowerShell reach never-read places by a built path (X-20 is a safeguard).
 7. A pasted owner-check report carries the start of each request (§8).
-8. Kept answers (ADR-022) are a plain file: the owner's words and the worker's answer text sit on disk for up to 7 days (pins until unpinned); no spoken forget yet.
+8. Kept answers (ADR-022, on a branch) are a plain file: the owner's words and the worker's answer text, calendar and contact details included, sit on disk for up to 7 days (pins until unpinned); no spoken forget yet.
 9. Bystander audio can be in a kept clip for up to 7 days (threat model T14, accepted).

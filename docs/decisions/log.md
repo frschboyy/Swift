@@ -12,7 +12,7 @@ owner check. The product rules in force are in [`CLAUDE.md`](../../CLAUDE.md) an
 
 | Date | Decision | Where it's written |
 |---|---|---|
-| 2026-11-25 | Answers are kept on disk: pins and recent answers survive a restart (7 days, caps 50 and 20, plain file, tray to clear); not merged | [ADR-022](ADR-022-kept-answers.md), [`privacy.md`](../security/privacy.md) |
+| 2026-11-25 | Answers are kept on disk: pins and recent answers survive a restart, a worker's only, never Swift's own (7 days, caps 50 and 20, plain file; clearing asks on its own card); not merged | [ADR-022](ADR-022-kept-answers.md), [`privacy.md`](../security/privacy.md) |
 | 2026-11-25 | IA-01: rules R4 and R5 (a yes to Swift's guess approves that action only; a learned example only makes Swift ask); guesses off means no guess, a sound-alike's too | [`intent-architecture.md`](../explorations/intent-architecture.md) phase 4, [`action-authority.md`](../product/action-authority.md) |
 | 2026-11-25 | Settings: `config.yaml`'s keys split into owner, permission-widening and development; the precedence problem (proposal, not built) | [`product-direction.md`](../explorations/product-direction.md) §6.3 |
 | 2026-11-24 | Pins (several, on a shelf), History (a sidebar replacing Earlier today), Expand/Minimize (replacing Show all), the stack's Cancel asked in place | [ADR-018](ADR-018-the-deck.md) §6a, [ADR-019](ADR-019-halo-design-system.md) §11 |

@@ -193,6 +193,21 @@ async def test_a_follow_up_sharing_its_first_run_id_is_one_entry_the_newest(path
     assert session._gone.pins == [] and len(saved(path)) == 1
 
 
+async def test_pinning_again_after_a_follow_up_or_a_repeat_pins_the_newest_answer_of_a_worker(path):
+    t = boot(path)
+    session = t[0]
+    first = worked(session, 1)
+    await act(t, "recent:w-1", "pin")
+    later = worked(session, 2)
+    later.ui_id = "w-1"  # A2: the follow-up's
+    repeat = Run(title="say that again", ui_id="w-1", thread="t-x", ended=1.0, started_ms=later.started_ms + 5)
+    repeat.answer = later.answer  # "say that again" carries the run id it repeats
+    session._gone.append(repeat)
+    await act(t, "recent:w-1", "pin")
+    assert session._gone.pins == [later] and first not in session._gone.pins
+    assert [(e["title"], e["pinned"]) for e in saved(path)] == [("request 2", True), ("request 1", False)]
+
+
 async def test_fifty_local_answers_dont_push_out_the_workers(path):
     t = boot(path)
     worked(t[0], 0)
@@ -268,14 +283,13 @@ async def test_old_answers_leave_history_and_the_disk_while_swift_keeps_running(
     assert recent.history(t[0]) == [] and [i.title for i in recent.pins(t[0])] == ["request 2"]
 
 
-async def test_an_old_answer_still_in_front_leaves_the_disk_too(path):
+async def test_an_old_answer_still_in_front_leaves_the_disk_too(path, monkeypatch):
     t = boot(path)
     await ask(t, "tea")
-    run = t[0]._focus
-    answer, entry, rid = t[0]._gone.worked[run]
-    t[0]._gone.worked[run] = (answer, {**entry, "since_ms": entry["since_ms"] - 8 * DAY_MS}, rid)
+    now = recent.now_ms()
+    monkeypatch.setattr(recent, "now_ms", lambda: now + 8 * DAY_MS)  # nothing about it changes, only the day
     await recent.tick(t[0])
-    assert not path.exists()
+    assert t[0]._focus.title == "research the history of tea" and not path.exists()
 
 
 async def test_an_old_pin_unpinned_by_mistake_has_its_days_again(path):
@@ -444,6 +458,26 @@ async def test_a_request_that_ends_meanwhile_doesnt_get_into_the_replys_context(
     await act(t, f"recent:{kept}", "open")
     first = await sent(t, type_thread, "research shorter versions of that")
     assert not any(w in first for w in ("cocoa", "coffee", KEPT))
+
+
+async def test_a_request_that_ends_while_the_first_reply_runs_doesnt_get_into_the_second(path):
+    t = await reopened(path)
+    session, out, agent, stt = t
+    cocoa = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await act(t, next(f"recent:{r.ui_id}" for r in session._gone.kept if recent._restored(r)), "open")
+    thread = out.last("result")["thread_id"]
+    await session.handle(Message("text", {"text": "research shorter versions of that", "thread_id": thread}))
+    await until(lambda: "a-3" in agent.runs)
+    agent.runs[cocoa]["go"].set()
+    await until(lambda: len(session._live()) == 1)
+    await asyncio.sleep(1.0)
+    agent.runs["a-3"]["go"].set()
+    await until(lambda: not session._live())
+    await session.handle(Message("text", {"text": "research even shorter versions", "thread_id": thread}))
+    await until(lambda: len(agent.requests) == 4)
+    assert "research shorter versions of that" in agent.requests[-1]
+    assert not any(w in agent.requests[-1] for w in ("cocoa", "coffee", KEPT))
+    await finish_all(session, agent)
 
 
 async def test_swifts_own_last_answer_is_not_the_context_of_a_kept_ones_reply(path):

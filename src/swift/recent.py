@@ -209,7 +209,6 @@ class Clearable:
     runs: tuple[Any, ...]
     count: int
     pins: int
-    last: Any  # what "repeat that" would say again
     nothing: bool
     ids: tuple[str, ...]  # what the approval is bound to
 
@@ -219,13 +218,13 @@ def clearable(session: Any) -> Clearable:
     entries = _entries(session) if gone.store is not None and gone.store.keep_days > 0 else []
     runs = tuple(r for r in dict.fromkeys([*gone.pins, *session._runs, session._focus, *gone.kept])
                  if r is not None and r.answer is not None and not r.alive and r not in gone.forgotten)
-    return Clearable(runs, len(entries), sum(e["pinned"] for e in entries), session._last_result,
+    return Clearable(runs, len(entries), sum(e["pinned"] for e in entries),
                      not runs and (gone.store is None or not gone.store.any()), tuple(_key(r) for r in runs))
 
 
 async def clear(session: Any, what: Clearable) -> bool:
-    """"Clear kept answers", approved: the file, then History, the pins and "repeat that". Requests still running, and
-    those that ended since ``what`` was shown, stay. False: the file couldn't be deleted, so nothing was forgotten."""
+    """"Clear kept answers", approved: the file, then History and the pins. Requests still running, and those that ended
+    since ``what`` was shown, stay. False: the file couldn't be deleted, so nothing was forgotten."""
     gone, dropped = session._gone, set(what.runs)
     _note(session)
     ids = {gone.worked[r][1]["id"] for r in dropped if r in gone.worked}
@@ -236,8 +235,6 @@ async def clear(session: Any, what: Clearable) -> bool:
     gone.pins = [r for r in gone.pins if r not in dropped]
     for run in dropped:
         gone.worked.pop(run, None)
-    if session._last_result is what.last:
-        session._last_result = None
     logger.info("kept answers cleared by the owner", count=what.count)
     await session._send_stack()
     return True

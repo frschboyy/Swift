@@ -109,3 +109,51 @@ async def test_a_failed_batch_of_due_items_names_the_count() -> None:
     await session._show_queued_due()
     await asyncio.sleep(0.2)
     assert [e["origin_detail"] for e in _scheduled_errors(out)] == ["tea and 1 more"]
+
+
+async def test_failures_while_the_card_waits_join_one_card_and_one_wait() -> None:
+    """RCS-06: blocked, two more failures (one of them the same item again) start no second wait and no second card;
+    once shown, the next failure is a new card."""
+    from swift import background
+    from test_seam_replay import _lane, _scheduled_errors, _shows, _timer
+
+    session, out, agent, stt, control, sched = _lane()
+    fire = background.guard(session)
+
+    async def broken(item, missed) -> None:  # type: ignore[no-untyped-def]
+        raise OSError("no")
+
+    session.notify_due = broken
+    tea, bread = _timer(session, sched), sched.add("timer", sched.clock(), "bread")
+    await session.hold_cards(True, "call")
+    before = len(session._tasks_bg)
+    for item in (tea, bread, tea):
+        with pytest.raises(OSError):
+            await fire(item, False)
+    assert len(session._tasks_bg) == before + 1, "each failure polls on its own"
+    await asyncio.sleep(0.1)
+    assert _scheduled_errors(out) == []  # held with the call
+    await session.hold_cards(False, "call")
+    await _shows(out, lambda s: s["stage"] == "error")
+    assert [e["origin_detail"] for e in _scheduled_errors(out)] == ["tea and 1 more"]
+    with pytest.raises(OSError):
+        await fire(bread, False)
+    for _ in range(40):
+        if len(_scheduled_errors(out)) == 2:
+            break
+        await asyncio.sleep(0.05)
+    assert _scheduled_errors(out)[-1]["origin_detail"] == "bread"
+
+
+async def test_the_improvement_passs_failed_card_carries_no_detail() -> None:
+    """RCS-06: the card is Swift's own, so the failure's raw text stays in the local log; a request's card keeps it."""
+    from swift.failures import Failure
+    from test_seam_replay import _lane
+
+    session, out, agent, stt, control, sched = _lane()
+    raw = Failure("offline", "Can't reach", "m", "h", detail="OSError: D:/tea notes")
+    record = {"source": "improve"}
+    await session._send_failure(raw, record)
+    assert out.last("error")["detail"] is None and "tea notes" in record["error_detail"]
+    await session._send_failure(raw, {"source": "voice"})
+    assert "tea notes" in out.last("error")["detail"]

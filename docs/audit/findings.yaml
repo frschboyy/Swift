@@ -4152,11 +4152,11 @@
   area: actions
   severity: low
   product_rule: false
-  status: partial
+  status: fixed
   confidence: confirmed
   evidence: two items due together that fail to show give one scheduled card with origin_detail "tea"; "bread" is dropped
     until restart. The improve pass's card is failure.as_message(), which includes detail (cleaned exception text, "shown
     on the card only on request"), unlike the due card's one fixed sentence. show() also polls once a second with no
     limit and no dedupe while blocked.
-  test: null
-  note: 'Name the count, or one card per item; send the improve card without detail. Not a product-rule hole, the card only displays, and it is Swift''s own. PARTIAL, label partial: the batch card now names the first item and how many more (test_a_failed_batch_of_due_items_names_the_count). Left: the improvement pass''s card carries detail like every request failure card (Failure.detail, shown on request; changing it is a rule for all failure cards, owner''s call), and the show() poll has no limit or dedupe while blocked.'
+  test: tests/unit/test_review_calls_sender.py
+  note: 'FIXED, label root. A batch''s card names the first item and how many more; failures while the card waits join that one card and one wait (by item, so a repeat counts once); Swift''s own improvement card carries no detail, which stays in the local log (three tests, each fails without its fix). The wait has no time limit on purpose: it is one task, a due card waits the same way, and giving up would hide the failure from an owner who was away. A dropped or failed item still comes back only at restart, as the card says. Needs review by someone other than its author.'

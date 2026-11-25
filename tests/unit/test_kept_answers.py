@@ -131,7 +131,7 @@ def test_a_missing_file_is_empty_and_an_unreadable_one_never_stops_the_start(pat
 def test_hostile_entries_are_dropped_or_clamped_one_by_one(path):
     good = entry(5)
     raw = [3, "x", None, {"id": 3}, {"id": "kept-a"}, {**good, "id": "a-1"}, {**good, "started_ms": True}, {**good, "started_ms": "1"},
-           {**good, "started_ms": -(10**15), "pinned": True}, {**good, "answer": "x"}, {**good, "answer": {"status": "done"}},
+           {**good, "id": "kept-neg", "started_ms": -(10**15), "pinned": True}, {**good, "answer": "x"}, {**good, "answer": {"status": "done"}},
            {**good, "answer": {"status": "error", "summary": "x"}}, good, good,
            {**good, "id": "kept-9", "started_ms": 10**30, "since_ms": 10**30, "pinned": "yes", "title": 3, "words": ["x"],
             "answer": {**DONE, "agent": {"name": "x"}, "artifact": "a", "origin": "away", "note": "n", "type": "x", "details": "bad"}}]

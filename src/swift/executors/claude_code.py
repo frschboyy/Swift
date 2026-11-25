@@ -319,6 +319,7 @@ class _Run:
     fallback: str = ""  # B4: why a refused shape reads as words, Swift's one grey line on the Done card
     caveat: str = ""  # A5: the worker's one line on why the answer may be wrong
     approved_reads: set[str] = field(default_factory=set)
+    calls: dict[str, str] = field(default_factory=dict)  # Swift's tools called and not answered yet: id -> name
     # Modes §2: the steps of an approved plan after ``grant``, in order; ``grant`` moves on when its commands are used up.
     later: tuple[Grant, ...] = ()
     # The approvals each command of ``grant`` and ``later`` is bound to (OWN-05), one per listing; set together
@@ -1022,13 +1023,18 @@ class ClaudeCodeExecutor:
         """Swift's own escalation signals: many steps on one model, or tool calls failing twice in a row."""
         kind = type(message).__name__
         if kind == "AssistantMessage":
-            if any(type(b).__name__ == "ToolUseBlock" for b in message.content):
-                run.steps_at_level += 1
+            used = [b for b in message.content if type(b).__name__ == "ToolUseBlock"]
+            run.steps_at_level += bool(used)
+            run.calls.update({b.id: b.name for b in used if getattr(b, "name", "").startswith("mcp__swift__")})
         elif kind == "UserMessage" and isinstance(message.content, list):
             for block in message.content:
                 if type(block).__name__ != "ToolResultBlock":
                     continue
-                run.web.note(result_text(getattr(block, "content", None)))  # addresses it may fetch next
+                said = result_text(getattr(block, "content", None))
+                run.web.note(said)  # addresses it may fetch next
+                tool = run.calls.pop(getattr(block, "tool_use_id", None), None)
+                if tool and block.is_error and _SCHEMA_REFUSED.search(said):  # Swift's own code never saw the call
+                    logger.info("swift tool call refused by its schema", tool=tool)  # its text holds the call's words
                 if block.is_error and run.expected:
                     run.expected -= 1  # the owner decided, or nobody matched: not the model struggling
                 else:
@@ -1253,6 +1259,7 @@ def _words(details: dict[str, Any] | None) -> str:
     return details["text"] if details.get("kind") == "text" else "\n".join(f"- {i}" for i in details.get("items", []))
 
 
+_SCHEMA_REFUSED = re.compile(r"validation ?error", re.I)  # the SDK's and the CLI's words for it
 _MODEL_UNCONFIRMED = re.compile(r"couldn.?t confirm model|could not confirm model", re.I)
 
 

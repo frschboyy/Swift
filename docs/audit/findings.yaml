@@ -4107,12 +4107,29 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: shapes.SCHEMA is one flat object for seven shapes. root is capped at LABEL_MAX (60, for a mind map), so a tree
-    whose folder path is longer is refused, and pick is an integer (compare), so a chart's pick, a list, is refused. The
+    whose folder path is longer is refused, and pick is an integer (compare), so a chart's pick, a list, is refused. It also refused null for every optional field, which check takes. The
     SDK validates first (claude_agent_sdk create_sdk_mcp_server) and answers isError, so _show_result never runs. Both
     reproduced by validating SCHEMA against arguments that shapes.check accepts.
+  test: tests/unit/test_shapes.py::test_whatever_swifts_check_takes_the_tools_schema_takes
+  note: 'Fix label: root for the schema, which now takes whatever check takes; a pick may be an index or a list for either
+    shape. A refusal before Swift is logged by tool name (swift tool call refused by its schema). A first version widened
+    pick in the schema only, which turned a comparison with pick [0] from a retry into words (0 of 6 real runs); fixed in
+    the same commit, 4 of 4 after. It did not explain the repeated comparison calls: see SHAPE-02.'
+- id: SHAPE-02
+  title: The light model often sends a comparison malformed, so it takes two to four show_result calls or ends in words.
+  source: the tree and tool mapping session, 2026-11-25 (real runs on made-up files)
+  module: src/swift/shapes.py
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: In 9 real runs whose calls were kept in view, of "compare python and javascript for a beginner", 5 had at least one call refused because items
+    held a list (an option with its values) instead of the options' names, and one call held a single item. The schema is
+    right to refuse them. Each refusal costs a call, and two in a row move the run to Sonnet.
   test: null
-  note: In eval/toolmap, 8 of 16 hint runs that used show_result needed two or more calls and 5 escalated ("tool calls kept
-    failing"). Whether this is why is unproven, because the refused calls weren't kept. list_folder isn't affected.
+  note: Likely cause, unproven. The schema says only that items and rows are arrays, with no word on which shape uses them or
+    what they hold. Try a description on each field, measured with eval/toolmap before and after.

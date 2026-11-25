@@ -22,8 +22,8 @@
 5. **Measured (2026-11-25, 160 runs):** `list_folder` took folder requests from 1 of 12 to 10 of 12 and approval cards
    from 2 to 0. A perfect suggestion per request fits 36 of 40, against 27 for the same table in the prompt and 24
    without either. My first ranking put the prompt first; the measurement doesn't support that (§5).
-6. **`show_result` refuses good calls before Swift sees them** (SHAPE-01, proven offline, open): one flat schema for
-   seven shapes, whose fields collide.
+6. **`show_result` refused good calls before Swift saw them** (SHAPE-01, **fixed**): one flat schema for seven shapes, whose
+   fields collided. It didn't explain the repeated comparison calls; those are malformed by the model (SHAPE-02, open).
 7. **Proposal:** one table from needs to tools, not from requests to tools (§3). It suggests and never grants, so a
    wrong guess costs a plainer card, never an action.
 
@@ -97,8 +97,8 @@ The fit column is my judgment, not a measurement.
   - **`map` gained 3 runs in 2 cases**, which two repeats can't tell from chance. **`hint` gained 12.**
   - **`hint` is a ceiling, not a design:** it was told my own label, never a wrong one. What a wrong suggestion does wasn't measured.
   - **Failing calls:** 8 of the 16 `hint` runs that used `show_result` needed two or more calls, and 5 moved to Sonnet for
-    "tool calls kept failing". That is part of the extra time and cost. Whether SHAPE-01 is why is **unproven**: the
-    rejected calls weren't kept.
+    "tool calls kept failing". SHAPE-01 is **not** why, at least for comparisons: 9 later runs, kept in view, show the model
+    nesting values inside `items` (SHAPE-02). The table was measured before SHAPE-01's fix and not rerun.
   - **Times are rough:** the modes ran one after another, `base` first, while other sessions were working.
 
 ## 3. The design: needs, not requests
@@ -135,6 +135,7 @@ plainer or odder card. IA-01's lesson applies: never *remove* tools on a guess, 
 | **TREE-01:** a worker's tree with a verified root reaches the card | Root | B13 | Yes; test fails without it | Not by the owner (check 436 hasn't passed) |
 | **Swift answers the plain folder request itself** (`folders.py`): the tree, with no worker, card or cost | Root for those phrasings, partial for the request | Task | Yes; seam scenario, fails without it, also beside another request | Not on the real PC |
 | **`list_folder`:** Swift lists, the worker says if the list is the answer (`show`), so a listing can be one step of a combination | Partial: the worker still chooses it | Task | Yes; unit tests | With the real worker on made-up files: 10 of 12. Not on the real PC |
+| **SHAPE-01:** the tool's schema takes whatever Swift's check takes; a refusal before Swift is logged by tool name | Root for the schema; the repeated comparison calls are SHAPE-02 | B4 | Yes; tests fail without it | API accepts it; 4 of 4 real comparisons on made-up files. Not on the real PC |
 | The card says "Listed by Swift, from the folder", not "by the worker" | Root | Cards mark whose words they are | Yes; drawn in the harness | Not on the real PC |
 
 **Product rules:** only inside the read folders (`ReadScope`, the one that judges the worker's reads), level 0, names and
@@ -150,7 +151,7 @@ more runs than the prompt table; the prompt table went from first to fifth, beca
 
 | # | What | Gain (measured, or expected) | Product rules | Tests it needs |
 |---|---|---|---|---|
-| **P1** | **Fix `show_result`'s schema** (SHAPE-01): one schema per shape, so fields don't collide, and a log line when the SDK refuses a call | Proven: a tree with a path over 60 characters and a chart with a `pick` can't arrive at all. Expected: fewer failed calls and moves to Sonnet | None changes; Swift's own check stays the one that counts. The log line is field roles only | A test that whatever Swift's check accepts, the schema accepts; `eval/toolmap` again |
+| **P1** | ~~Fix `show_result`'s schema (SHAPE-01)~~ **built.** Next in its place: **a description on each schema field** (SHAPE-02), saying which shape uses it and what it holds | Expected: fewer malformed calls and moves to Sonnet | None changes; Swift's own check stays the one that counts | `eval/toolmap` before and after, counting refused calls |
 | **P2** | **A suggestion per request**, as a note in the context pack, naming one tool or several (§3's table, read by the understanding step). Deterministic cues first; the embedding vote only if its model is there | Ceiling measured: 24 to 36 of 40. What a real reader reaches isn't known | Words only, made only from the owner's words, never from a page or a tool. It can't name a recipient, address or path | `eval/toolmap` with the real reader, **held-out phrasings**, and **wrong suggestions on purpose**; ship if fit rises well and `over` stays 0; `eval/intent` must not drop |
 | **P3** | **Check the form at the end.** A Done answer in words that is plainly a table, a long list or a comparison: Swift asks the same session once to show it. Judges the answer, so phrasing can't defeat it | Expected: catches what P2 misses | One extra turn, read tools only, never after a side effect; a refusal leaves the words | Unit tests of the detector on saved answers; a seam scenario; the added time measured |
 | **P4** | **`list_folder`'s `show`**: true when the list is any part of what was asked | Measured gap: combinations with a listing, 0 of 2 | None | `eval/toolmap` combo cases, more of them |
@@ -165,7 +166,7 @@ Separate findings, not part of this: IA-05 ("show me …" beside another request
 
 ## 6. Decisions for the owner
 
-1. **SHAPE-01 (P1):** fix it next? It's a small, separate fix, and it comes before any more measuring.
+1. **SHAPE-02 (P1):** try the field descriptions next, with about 80 short runs to measure them?
 2. **P2:** build the suggestion as a branch, kept only if it passes the held-out and wrong-suggestion tests?
 3. **Two pieces on one card** (P7): allowed, or always the one that answers best?
 

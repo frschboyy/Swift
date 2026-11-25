@@ -18,7 +18,7 @@ import unicodedata
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints, ValidationError, model_validator,
+    AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, FiniteFloat, StringConstraints, ValidationError, model_validator,
 )
 
 from swift.previews import PreparedPreview
@@ -131,12 +131,23 @@ class Row(_Strict):
     values: list[Cell]
 
 
+def _one(pick: Any) -> Any:
+    """A comparison's pick sent as a list, as a chart's is: the two share the field, and [0] means 0."""
+    if isinstance(pick, list) and len(pick) < 2:
+        return pick[0] if pick else None
+    return pick
+
+
+def _many(pick: Any) -> Any:
+    return [pick] if isinstance(pick, int) else pick
+
+
 class Compare(_Strict):
     shape: Literal["compare"]
     title: _words(TITLE_MAX) | None = None
     items: list[Cell] = Field(min_length=2, max_length=MAX_ITEMS)
     rows: list[Row] = Field(min_length=1, max_length=MAX_ROWS)
-    pick: int | None = None
+    pick: Annotated[int | None, BeforeValidator(_one)] = None
 
     @model_validator(mode="after")
     def _fits(self) -> Compare:
@@ -198,7 +209,7 @@ class Chart(_Strict):
     series: list[ChartSeries] = Field(min_length=1, max_length=CHART_SERIES)
     unit: _words(16) | None = None
     # D7: the categories the worker points out (indexes into x), drawn as the worker's, in a grey outline.
-    pick: list[int] | None = Field(default=None, max_length=CHART_POINTS)
+    pick: Annotated[list[int] | None, BeforeValidator(_many)] = Field(default=None, max_length=CHART_POINTS)
 
     @model_validator(mode="after")
     def _fits(self) -> Chart:
@@ -283,20 +294,30 @@ MODELS: dict[str, type[_Strict]] = {
 }
 
 
-# What the tool's input schema says, for the SDK's own check; the backend checks again above.
+# What the tool's input schema says, for the SDK's own check; the backend checks again above. The shapes share it (a
+# tool's schema can't be "one of" several), so a field two shapes use says what either takes, and an optional one may be
+# null: it must take whatever ``check`` takes, or the SDK refuses a good call before Swift sees it (SHAPE-01).
 _CELL = {"type": "string", "maxLength": CELL_MAX}
+
+
+def _optional(n: int) -> dict[str, Any]:
+    return {"type": ["string", "null"], "minLength": 1, "maxLength": n}
+
+
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "shape": {"type": "string", "enum": list(MODELS)},
-        "title": {"type": "string", "maxLength": TITLE_MAX},
+        "title": _optional(TITLE_MAX),
         "items": {"type": "array", "items": _CELL, "minItems": 2, "maxItems": MAX_ITEMS},
         "rows": {"type": "array", "maxItems": MAX_ROWS, "minItems": 1, "items": {
             "type": "object", "properties": {"label": _CELL, "values": {"type": "array", "items": _CELL}},
             "required": ["label", "values"]}},
-        "pick": {"type": "integer", "minimum": 0},
+        # compare: one index; chart: a list of them.
+        "pick": {"type": ["integer", "array", "null"], "minimum": 0, "maxItems": CHART_POINTS,
+                 "items": {"type": "integer", "minimum": 0}},
         "source": {"type": "string", "maxLength": SOURCE_MAX},
-        "root": {"type": "string", "maxLength": LABEL_MAX},
+        "root": _optional(32767),  # tree: a folder's path; mindmap: a label, which ``check`` holds to LABEL_MAX
         "children": {"type": "array", "maxItems": MAP_IDEAS, "items": {
             "type": "object", "properties": {"label": {"type": "string", "maxLength": LABEL_MAX},
                                              "children": {"type": "array", "items": {"type": "object"}}},
@@ -312,19 +333,19 @@ SCHEMA: dict[str, Any] = {
                     "type": "number", "minimum": -CHART_VALUE_MAX, "maximum": CHART_VALUE_MAX,
                 }, "minItems": 2, "maxItems": CHART_POINTS},
             }, "required": ["name", "values"]}},
-        "unit": {"type": "string", "minLength": 1, "maxLength": 16},
+        "unit": _optional(16),
         "entries": {"type": "array", "minItems": 1, "maxItems": TREE_ITEMS, "items": {
             "type": "object", "properties": {
                 "name": {"type": "string", "minLength": 1, "maxLength": TREE_NAME_MAX},
                 "folder": {"type": "boolean"}, "open": {"type": "boolean"},
-                "meta": {"type": "string", "minLength": 1, "maxLength": TREE_META_MAX},
+                "meta": _optional(TREE_META_MAX),
                 "entries": {"type": "array", "items": {"type": "object"}},
             }, "required": ["name"]}},
         "cards": {"type": "array", "minItems": 1, "maxItems": PROJECT_CARDS, "items": {
             "type": "object", "properties": {
                 "title": {"type": "string", "minLength": 1, "maxLength": PROJECT_TITLE_MAX},
-                "detail": {"type": "string", "minLength": 1, "maxLength": PROJECT_DETAIL_MAX},
-                "meta": {"type": "string", "minLength": 1, "maxLength": PROJECT_META_MAX},
+                "detail": _optional(PROJECT_DETAIL_MAX),
+                "meta": _optional(PROJECT_META_MAX),
             }, "required": ["title"]}},
     },
     "required": ["shape"],

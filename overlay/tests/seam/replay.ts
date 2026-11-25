@@ -13,6 +13,7 @@ import { needsReader } from "../../src/panes.ts";
 import * as L from "../../src/live.ts";
 import * as P from "../../src/presenter.ts";
 import { pillText } from "../../src/timers.ts";
+import { typeWords } from "../../src/typehint.ts";
 
 type Frame = { type: string; data: Record<string, any>; n?: number };
 
@@ -121,6 +122,8 @@ process.stdout.write(JSON.stringify({
   questionQuote: Q.askVisible(asked, P.stageOf(pres), pres.focus) ? quoteLines(asked!.quote).map((l) => l.text).join("\n") : null,
   // The line under the question (2026-11-17: "Got it…" while a spoken answer is transcribed, then back to waiting).
   questionPill: Q.askVisible(asked, P.stageOf(pres), pres.focus) ? Q.askPill(asked!, false) : null,
+  // TYPE-08: what the text box would say Enter does now (typehint.ts), from the question on screen and the stage.
+  typingWords: typeWords({ ask: Q.askVisible(asked, P.stageOf(pres), pres.focus) ? asked!.question : null, working: P.stageOf(pres) === "working", confirm: P.confirmVisible(pres) }),
   confirm: P.confirmVisible(pres) ? pres.pendingConfirm : null,
   // The countdown the card draws (T-08): what the backend's clock last said.
   countdown: P.confirmLeftMs(pres, now),

@@ -691,7 +691,7 @@ function toggleTyping(): void {
   const onScreen = ["result", "error", "confirm", "working"].includes(pres.card.kind) ? pres.card.threadId ?? pres.threadId : null;
   typingThread = onScreen;
   const follows = onScreen && pres.lastAnswer?.threadId === onScreen ? pres.lastAnswer.text : null;
-  typing = { kind: "type", draft: typedDraft, follows, confirm: confirmOpen() };
+  typing = { kind: "type", draft: typedDraft, follows, confirm: confirmOpen(), ...typeContext() };
   drawCapsule();  // the orb answers the key at once, before any window exists
   syncKeyed();
   if (!paneWindows) {
@@ -706,10 +706,18 @@ function toggleTyping(): void {
   void syncPanes();
 }
 
-/** The box's "Typing can't approve" row follows the confirm card. */
+/** What Enter does besides send (TYPE-08): Swift's question on screen, or a request working. */
+const typeContext = (): { ask: string | null; working: boolean } => ({
+  ask: Q.askVisible(asked, stageNow(), pres.focus) ? asked!.question : question && stageNow() === "result" ? A.plainText(question.data.summary) : null,
+  working: stageNow() === "working",
+});
+
+/** The box's "Typing can't approve" row, and what Enter does, follow the card. */
 function syncTypingNotice(): void {
-  if (!typing || !!typing.confirm === confirmOpen()) return;
-  typing = { ...typing, confirm: confirmOpen() };
+  if (!typing || typing.fix) return;
+  const next = { confirm: confirmOpen(), ...typeContext() };
+  if (!!typing.confirm === next.confirm && (typing.ask ?? null) === next.ask && !!typing.working === next.working) return;
+  typing = { ...typing, ...next };
   void syncPanes();
 }
 
@@ -2005,9 +2013,9 @@ function renderQuestion(): void {
   }), origin: q.words && request ? headRow(null) : null });
 }
 
-/** "Or type Ctrl+…" at a question's footer: it can be answered in the text box too. */
+/** "Or press Ctrl+… to type" at a question's footer: it can be answered in the text box too. */
 const typeHint = (offered: boolean): HTMLElement =>
-  offered && typeSpec ? el("span", { class: "hint foot-gap" }, "Or type", keys(typeSpec)) : el("span", { class: "foot-gap" });
+  offered && typeSpec ? el("span", { class: "hint foot-gap" }, "Or press", keys(typeSpec), "to type") : el("span", { class: "foot-gap" });
 
 /** Swift's question while a request runs (ADR-016 §5.1): said, then waiting for the answer, said,
  * typed or clicked. The backend closes it; unanswered, it goes to the stack with its conversation. */

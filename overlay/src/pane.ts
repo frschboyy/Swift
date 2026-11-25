@@ -27,6 +27,7 @@ import {
 } from "./blocks";
 import { CHOICES, type Display } from "./display";
 import { enterAction } from "./keyed";
+import { typeWords } from "./typehint";
 import { el, icon, keepScroll, keys } from "./dom";
 import type { LiveView } from "./live";
 import type { PaneView, TrayView } from "./panes";
@@ -120,18 +121,18 @@ function drawType(v: Extract<PaneView, { kind: "type" }>): void {
     return;
   }
   // Board 9 §2: a note strip only when the mode changes what Enter does.
+  const words = typeWords(v);
   const notices = (): HTMLElement[] => ([
     v.notice
       ? el("p", { class: "type-note type-note--warn", role: "alert" }, icon("info"), v.notice)
-      : v.onCard
-      ? el("p", { class: "type-note type-note--follow", role: "note" }, icon("keyboard"), `Enter presses “${v.onCard}” on the card · Tab for the next`)
-      : v.confirm
-        ? el("p", { class: "type-note type-note--warn", role: "note" }, icon("shield"), "Typing can't approve. Enter sends this as a change.")
-        : v.follows ? el("p", { class: "type-note type-note--follow" }, icon("info"), `Follows “${v.follows}”`) : null,
+      : words.note
+        ? el("p", { class: `type-note type-note--${words.note.tone === "warn" ? "warn" : "follow"}`, role: "note" },
+          icon(words.note.tone === "card" ? "keyboard" : words.note.tone === "warn" ? "shield" : "info"), words.note.text)
+        : null,
   ] as (HTMLElement | null)[]).filter((n): n is HTMLElement => n !== null);
-  // The key, then what it does now.
+  // The key, then what it does now, then how to close and what Tab reaches.
   const hint = (): HTMLElement =>
-    el("span", { class: "hint" }, el("kbd", {}, "Enter"), v.onCard ? `presses ${v.onCard}` : v.confirm ? "sends a change" : "sends");
+    el("span", { class: "hint" }, el("kbd", {}, "Enter"), words.enter, ` · ${words.keys.join(" · ")}`);
   const warn = (): void => void root.querySelector(".type-box")?.classList.toggle("type-box--warn", Boolean(v.confirm && !v.onCard));
   const known = root.querySelector<HTMLInputElement>(".type-input");
   if (known) {

@@ -4252,10 +4252,10 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: 'Harness views: questionWaiting gives follows = the question; working gives an empty view; `reach` is sent and never drawn by pane.ts, though owner check 394 expects the hint to start with Tab card.'
-  test: null
+  evidence: 'Harness views: questionWaiting gives follows = the question; working gives an empty view; `reach` is sent and never drawn by pane.ts, though owner check 394 expects the hint to start with Tab card. Fixed 2026-11-26 (root): the box''s words come from one pure function (overlay/src/typehint.ts): over a question ''Enter answers “…”'', over a working request ''Enter tells the request that''s working'', over a confirm card ''sends a change'' (typing still can''t approve), otherwise ''sends''; every state adds ''Esc closes'' and, when the card has buttons, ''Tab: card buttons''. A question''s footer says ''Or press <key> to type''. Tests: overlay/tests/typehint.test.ts, harness states typeQuestion/typeWorking/typeReach in dev/pane.html, and the seam scenario test_a_question_on_screen_makes_enter_in_the_text_box_answer_it. How it looks at 512 px: only the dev harness, not the real window.'
+  test: 'tests/unit/test_seam_replay.py::test_a_question_on_screen_makes_enter_in_the_text_box_answer_it'
   note: 'Seen in the dev harness; a wording and design change.'
 - id: TYPE-09
   title: 'A typing hotkey that can''t be registered is told once in a notice that fades (not at all if push-to-talk failed too) and isn''t tried again until the overlay reconnects.'

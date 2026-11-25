@@ -4683,7 +4683,8 @@ class Session:
             return
         decision = (self.router or default_router)(text)
         if decision.route == "control" and decision.action == "approve" and not (
-                verdict := intake.approves(source, named=named, level=intake.CARD)).allowed:
+                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=not (self.attention is not None and self.attention.held))).allowed:
+            logger.info("approval refused", reason=verdict.reason, source=source)  # RCS-01: a held card isn't on screen
             await phase("hint", TYPED_APPROVE_HINT if verdict.reason == "typed" else HANDS_FREE_APPROVE_HINT)
             return
         held = entry.pop("held", None)

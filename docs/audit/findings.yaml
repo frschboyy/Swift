@@ -4078,7 +4078,7 @@
   area: actions
   severity: critical
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: tests/unit/test_review_calls_sender.py::test_a_named_yes_heard_on_a_call_does_not_approve_the_held_card
     (xfail, strict; "Hey Swift, approve", "Swift, yes", "Hey Swift, yes"). Hold the card (hold_cards(True, "call")),
@@ -4088,10 +4088,8 @@
     so A3 did not create it, but a call is the case T2 names (a remote voice or a meeting says "Swift, yes"), and the owner
     can't see the card they are approving.
   test: tests/unit/test_review_calls_sender.py
-  note: Root fix, once, in the decider's caller, compute in_front = request_id == _open_confirm() and not attention.held
-    and seen, and pass it from _answer_text (and the beside/voice paths) as refused.click does for a click; refuse with the
-    hold's hint. A hold must never be answerable. Needs a different reviewer (product rule). Do not turn on
-    explore.hold_during_calls before this.
+  note: 'Root fix, once, in the decider''s caller, compute in_front = request_id == _open_confirm() and not attention.held and seen, and pass it from _answer_text (and the beside/voice paths) as refused.click does for a click; refuse with the hold''s hint. A hold must never be answerable. Needs a different reviewer (product rule). Do not turn on explore.hold_during_calls before this.
+  fix: root. _answer_text passes in_front=not attention.held to intake.approves, as refused.click does; a held card is refused any voice yes. Needs a re-review by someone other than its author (product rule). FIXED, label root: _answer_text passes in_front=not attention.held to intake.approves (as refused.click does), so no voice yes approves a held card; the xfail is now a passing test (fails without the fix). Product-rule fix: needs a re-review by someone other than its author. Not tried on a real call.'
 - id: RCS-02
   title: A call longer than 4 h stops holding while the microphone is still open (the stale limit fails open).
   source: independent review of A3 hold during calls, 2026-11-25

@@ -24,7 +24,6 @@ async def _held_card(attention: Attention | None = None):
     return session, out, calendar, stt, card["request_id"]
 
 
-@pytest.mark.xfail(strict=True, reason="RCS-01: a named voice yes approves a card the hold hid")
 @pytest.mark.parametrize("said", ["Hey Swift, approve", "Swift, yes", "Hey Swift, yes"])
 async def test_a_named_yes_heard_on_a_call_does_not_approve_the_held_card(said: str) -> None:
     session, out, calendar, stt, rid = await _held_card()

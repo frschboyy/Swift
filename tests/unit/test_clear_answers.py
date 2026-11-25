@@ -350,3 +350,20 @@ async def test_a_file_that_cant_be_read_isnt_cleared_blind(path, monkeypatch):  
     monkeypatch.undo()
     assert len(saved(path)) == 2
 
+
+async def test_a_clear_brings_back_no_context_the_owner_dropped(path):  # noqa: F811
+    t = boot(path)
+    session, out, agent, stt = t
+    session.followup_s = 300.0
+    cocoa = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await ask(t, "tea")
+    rid = await tray(t)
+    agent.runs[cocoa]["go"].set()
+    await until(lambda: not [r for r in session._live() if "cocoa" in r.title])
+    session._last_exchange = None  # as "new topic" leaves it (typed now, it would be a change to the card)
+    await reply(t, rid, "approve")
+    assert session._last_exchange is None
+    await say(session, stt, "Hey Swift, research that further")
+    await until(lambda: len(agent.requests) == 3)
+    assert "cocoa" not in agent.requests[-1] and "[Context" not in agent.requests[-1], agent.requests[-1]
+    await finish_all(session, agent)

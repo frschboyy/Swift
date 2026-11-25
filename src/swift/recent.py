@@ -30,6 +30,7 @@ from swift.stack import StackItem
 # Finished requests kept, with their answers, so Earlier today (and pins and History) can reopen them: in memory, and
 # on disk through ``kept_answers`` (owner, 2026-11-25). The session's own "gone" list keeps only its last few.
 MAX_KEPT = 50
+MAX_LINES = 500  # conversations begun as replies to kept answers, remembered by their thread
 
 
 class Gone(deque):  # type: ignore[type-arg]
@@ -149,7 +150,15 @@ def fresh_thread(session: Any, run: Any) -> str:
     thread, gone = uuid.uuid4().hex[:12], session._gone
     if (line := _line(session, run.card_thread)) is not None:
         gone.lines[thread] = line if line in gone.lines or _exchanges(session, line) else thread
+        while len(gone.lines) > MAX_LINES:
+            gone.lines.pop(next(iter(gone.lines)))
     return thread
+
+
+def new_topic(session: Any) -> None:
+    """"New topic": the line the request is in ends too, so nothing of it is carried (``Session._handle_here``)."""
+    gone, line = session._gone, _line(session, session._current().thread)
+    gone.lines = {t: v for t, v in gone.lines.items() if v != line}
 
 
 def _line(session: Any, thread: str | None) -> str | None:
@@ -268,6 +277,7 @@ def clear(session: Any, what: Clearable) -> bool:
     would carry of them. Requests still running, and those that ended since ``what`` was shown, stay. False: the file
     couldn't be deleted, so nothing was forgotten. Nothing is awaited, so a stop can't come in between."""
     gone, dropped = session._gone, set(what.runs)
+    gone_by = {id(r.exchange) for r in dropped if r.exchange is not None}
     _note(session)
     ids = {gone.worked[r][1]["id"] for r in dropped if r in gone.worked}
     if gone.store is not None and not gone.store.delete([e for e in _entries(session) if e["id"] not in ids]):
@@ -282,7 +292,8 @@ def clear(session: Any, what: Clearable) -> bool:
     for run in [*session._runs, *gone, *gone.kept]:
         if run.exchange is not None:  # it ended since: it stays, without what it went on from
             run.exchange = replace(run.exchange, earlier=())
-    session._last_exchange = max((r.exchange for r in [*session._runs, *gone.kept] if r.exchange is not None), key=lambda e: e.at, default=None)
+    last = session._last_exchange  # none after "new topic": a Clear doesn't bring one back
+    session._last_exchange = None if last is None or id(last) in gone_by else replace(last, earlier=())
     session.dialogue.forget()  # Swift's own last answer, which a follow-up could carry too
     logger.info("kept answers cleared by the owner", count=what.count)
     session._background(session._send_rows())

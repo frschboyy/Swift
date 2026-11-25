@@ -721,3 +721,11 @@ async def test_swift_log_gets_counts_and_codes_never_content(path, monkeypatch):
     assert "kept answers loaded" in log and "not written" in log and "set aside" in log
     assert not any(w in log for w in ("SECRET", "request 1", "words 1", "request 2"))
     await finish_all(t[0], t[2])
+
+
+async def test_new_topic_ends_a_kept_answers_line(path):
+    t = await reopened(path)
+    await sent(t, hey, "research shorter versions of that")
+    await type_(t, "new topic")
+    request = await sent(t, hey, "research that further")
+    assert "shorter" not in request and "[Context" not in request, request

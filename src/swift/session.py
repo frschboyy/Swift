@@ -3065,7 +3065,7 @@ class Session:
             await self._answer_here(answer, record=record)
             return
         if action == "new_topic":
-            self._last_exchange = None
+            self._last_exchange = recent.new_topic(self)
         if action == "repeat" and self._last_result is not None:
             record["status"] = "done"
             await self._send_result(*self._last_result)

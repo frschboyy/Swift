@@ -3589,13 +3589,14 @@ step 1 run shows no `not_asked` refusal.
 2. Say "Hey Swift, what time is it?", then "Hey Swift, remember that my test word is marmalade", and **Pin** that answer.
 3. Quit Swift from the tray and start it again.
 4. Look at the pin shelf and History. Click the pinned tea answer. Type a reply to it: "what did I ask you about
-   coffee?" Then say "Hey Swift, what did you find about coffee?"
+   coffee?" Click the tea pin again, mumble a reply so Swift asks you to say it again, then hold the hotkey and say
+   "what did I ask you about coffee?" Then say "Hey Swift, what did you find about coffee?"
 5. Open `%LOCALAPPDATA%\Swift\answers.json` in Notepad and look for "marmalade".
 
 You should see: step 2, pinning the marmalade answer says "Pinned until Swift restarts…" on its card; after the
 restart, the tea pin is on the shelf and coffee is in History, but not the time or the marmalade answer; opening the
-pin shows its card with "From before Swift restarted · (the day and time)" and nothing runs; the reply's answer doesn't
-know about coffee or tea (it started a new conversation); the spoken coffee reply starts "From before Swift
+pin shows its card with "From before Swift restarted · (the day and time)" and nothing runs; neither reply's answer knows
+about coffee or tea (each started a new conversation); the spoken coffee reply starts "From before Swift
 restarted:"; "marmalade" isn't in the file. (B12's "Open the answer" after a restart isn't built: there is no watch to
 press it on. A calendar or contact detail inside a worker's answer is in the file: that is expected.)
 

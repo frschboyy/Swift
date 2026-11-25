@@ -2,8 +2,8 @@
 
 **Status:** specified 2026-11-25 on the owner's decision; implemented on `claude/answer-retention-cca1ef`, **not merged
 and not verified on the real PC**. **A product-rule change: review by someone other than its author before merge.**
-The first version of the code (`a98de31`) was reviewed and refused (20 findings, ANS-01); this text describes the
-second.
+The first version of the code (`a98de31`) was reviewed and refused (20 findings, ANS-01); the second was reviewed
+independently (`cf37b27`, 22 faults, three must-fix) and fixed; this text describes the code after that.
 
 ## Context
 
@@ -34,22 +34,25 @@ Swift keeps **the worker's answers the owner can see again**, in one file, with 
 - **Not kept:** failed, stopped and rejected answers; confirm cards, drafts, artifacts, files and file previews; a
   file tree's folder and Open buttons (its names are); steps; audio; what the worker read and didn't answer with; the
   stack's waiting items (`parked.json` holds those).
-- **Limits hold while Swift runs.** An answer too old leaves History and the file within a minute, at start too. One
-  unpinned has its days from then. A pin past the 20th says it goes back to History at the next start. Pins keep
+- **Limits hold while Swift runs.** An answer too old leaves History, `found` and the file within a minute, at start
+  too, even one still an unread edge. One unpinned has its days from then. A pin past the 20th says it goes back to History at the next start. Pins keep
   their order. An answer is saved as it ends, the one in front too, and again if it changes; a failed write is tried
   at the next change or within a minute.
 - **Not encrypted.** A plain file, like `interactions.jsonl` (the owner's words in full) and `memory/`. Encrypting it
   (Windows DPAPI) would guard only against another account or a copied disk, never against code running as the
   owner, and would make one file unlike its neighbours. Owner to confirm (below).
 - **Seen and cleared by the owner:** History and the pin shelf list them. **Tray: Clear kept answers** is a permanent
-  delete, so it is level 3: the click only asks, on its own card, through the gateway (`clear_answers`). Approved, it
-  deletes exactly what had ended when the card was made: the file (a set-aside one too), History and the pins; "say
-  that again" then repeats the Clear. A request still running, or one that ends while the card waits, is not touched: it goes into History,
-  `found` and the file as usual. The answer in front stays on screen until it goes, and is kept again only if the
-  owner pins it. A delete that fails is said, and nothing is forgotten. **The owner was told a confirm step is
+  delete, so it is level 3: the click only asks, on its own card, through the gateway (`clear_answers`), which never
+  waits behind running requests; a second click brings the card back. The approval is bound to what the card showed
+  as it is when approved: a pin moved meanwhile voids it. Approved, it deletes exactly what had ended when the card
+  was made: the file (a set-aside one too), History, the pins, the unread edges behind the card, and what a follow-up
+  would carry of them (the conversation's exchanges, Swift's own last answer); "say that again" then repeats the
+  Clear. A request still running, or one that ends while the card waits, is not touched: it goes into History, `found`
+  and the file as usual. A delete that fails is said, and nothing is forgotten; a file that couldn't be read isn't
+  cleared blind. **The owner was told a confirm step is
   recommended and has not answered that separately: the stricter side was built.**
-- **Not cleared:** the interaction log, run records, journal, memory and parked conversations (privacy.md §7), and the
-  few minutes of conversation a worker is given with a follow-up.
+- **Not cleared:** the interaction log, run records, journal, memory and parked conversations (privacy.md §7), and a
+  draft or artifact still open in the session ("show me" after a send).
 - **Marked as from before.** An answer loaded after a restart carries the card's note line "From before Swift
   restarted · <when>", so it can't be taken for today's work. The text is unchanged and still the worker's.
 - **B12 "Open the answer" after a restart is not built.** Board 5 §2.9 wants the live view's button to open the run
@@ -65,16 +68,23 @@ Swift keeps **the worker's answers the owner can see again**, in one file, with 
 - **The file is data, not trusted.** Every field read back is checked by the code that wrote it, unknown fields never
   reach the card, a shape goes through the same check as when the worker proposed it (`shapes.check`), and a time in
   the future counts as now. A hostile file can show text marked as from before, and nothing else.
-- **A reopened answer is not a new run.** Nothing runs. **A reply to it, typed or spoken, starts a conversation of its
-  own:** it carries no other conversation's context and none of the kept text (`recent.context`). "Continue" and
+- **A reopened answer is not a new run.** Nothing runs. **A reply to it, typed or spoken, starts a line of its own**
+  (`recent.fresh_thread`, `recent.context`): it carries no other conversation's context and none of the kept text, and
+  so does every reply after it with a card of that line in front, whatever became of the one before (misheard, a tap,
+  Swift's own or the light lane's answer, a failure, "Try again", another request ending meanwhile). A spoken request
+  made with the kept answer in front is taken as a reply to it: Swift can't tell them apart. The same holds for a
+  reply to "what did you find about …" when what it found is from before. "Continue" and
   "finish the …" still pick up an unfinished conversation, as they do anywhere: the owner asks for it by those words.
   "What did you find about …" shows the kept text as Swift's own answer, which isn't sent with the next request.
 - **`swift.log` holds no content.** Only counts, reasons and error classes are logged.
 - **Audio never leaves the PC**, and nothing sends this file anywhere.
 - **A worker can't read it:** `answers.json`, its `.bad` and its `.tmp` are on the never-read list wherever the
   interaction log was moved to (`_swift_s_own`), with the limits that list has for shell commands (X-20).
-- **A corrupt, wrong-version or oversized file never blocks start-up.** It is set aside as `answers.json.bad` (gone
-  after `keep_days`, or with Clear); Swift starts with none. A half-written `.tmp` is deleted at the next start.
+- **A corrupt, wrong-version or oversized file never blocks start-up.** It is set aside as `answers.json.bad` (the last
+  one only; gone `keep_days` after it was set aside, or with Clear); Swift starts with none. One another program holds
+  open (it can't be read or set aside) is never written over: Swift starts without it and tries again every minute,
+  and the pins come back when it can. A half-written `.tmp` is deleted at the next start; writes are flushed to disk
+  before they replace the file.
 
 ## Specified, implemented, verified
 
@@ -82,9 +92,13 @@ Swift keeps **the worker's answers the owner can see again**, in one file, with 
 - **Implemented:** `src/swift/kept_answers.py` (the file), `src/swift/recent.py` (which answers, what a restart shows,
   a reply's context), `src/swift/clear_answers.py` (the card). Tests on the real `Session`:
   `tests/unit/test_kept_session.py`, `test_clear_answers.py`, the two kept-answer scenarios in `test_seam_replay.py`;
-  on the file alone: `test_kept_answers.py`, `test_kept_scope.py`. Each guard was undone once and a test failed.
+  on the file alone: `test_kept_answers.py`, `test_kept_scope.py`. 77 guards were undone one at a time: each failed a
+  test except two kept on purpose (previews are refused twice, by `kept_answers` and by `shapes.check`; a Clear writes
+  the answers that ended meanwhile itself, though the next save would too); guards no test could tell apart were
+  deleted.
 - **Verified:** nothing on the real PC yet; owner checks answer-retention-cca1ef-1 and -2. Not tested at all: a real
-  power loss during a write, and the tray's real window.
+  power loss during a write, the tray's real window, and Clear while the owner is away (its card is held by `Attention`,
+  which the tests' session doesn't have).
 
 ## For the owner
 

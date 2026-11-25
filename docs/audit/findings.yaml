@@ -4083,7 +4083,9 @@
   evidence: Before this change no answer was on disk. The file holds the owner's words and a worker's answer text
     (calendar, contact and email details in it included) for up to 7 days (pins until unpinned), unencrypted, like
     interactions.jsonl. The first version (a98de31) was refused with 20 findings; 19 are fixed on the branch
-    (8cfd9f9 to the branch's tip) and B12 (8) is marked not built.
+    (8cfd9f9 onwards) and B12 (8) is marked not built. An independent review of cf37b27 found 22 more (three must-fix -
+    a reply's context after a misheard or failed first reply, a locked file losing the pins, Clear leaving rows and
+    context); fixed in c2d003d to de43ca3, except 17-19 (notice on the run in front, ANS-04) and 18 (undo).
   test: tests/unit/test_kept_session.py
   note: Implemented on claude/answer-retention-cca1ef, not merged, not verified on the PC. Open until the owner's
     review and checks answer-retention-cca1ef-1 and -2. For the owner - encrypt or not, the limits, the Clear card,
@@ -4128,4 +4130,6 @@
     answer and run id. History then shows the request with the reminder's words, and it can't be reopened by its own
     id until a restart. The kept file is not affected (recent.Gone.worked takes the answer as it ended).
   test: null
-  note: Session.notice should have a run of its own. Found, not fixed here (out of scope).
+  note: Session.notice should have a run of its own. Found, not fixed here (out of scope). The same draws a notice
+    (Clear saved recordings) over the Clear kept answers card, which then can't be approved; and a notice landing
+    between a worker's answer and its request's end means that answer is never kept.

@@ -41,7 +41,7 @@ are in the saved file.
 | B10 Run link on the card; the card holds while its watch is open; watch clock ticks again | 7ccf5df | partial (B9 placements in the B9 row below; tether and B12 open-from-record blocked) |
 | Modes §3 "ask me about everything" (+ owner check -9) | 64dd679 | built; **product rule: needs review** (no tray label yet) |
 | A9 micro-feedback | 11abdda | built |
-| A4 Pin an answer as an edge | aa1b6b6 | built (no open-in-reader from the edge). **Pins of a worker's answers survive a restart (ADR-022: implemented on `claude/answer-retention-cca1ef`, not merged, not verified on the PC; checks answer-retention-cca1ef-1 and -2); a pin of Swift's own answer doesn't, and says so; Clear kept answers in the tray pane asks on its own card** |
+| A4 Pin an answer as an edge | aa1b6b6 | built (no open-in-reader from the edge). **Pins of a worker's answers survive a restart (ADR-022: implemented on `claude/answer-retention-cca1ef`, not merged, not verified on the PC; checks answer-retention-cca1ef-1 and -2); a pin of Swift's own answer doesn't, and says so; Clear kept answers in the tray pane asks on its own card; independently reviewed and fixed, not merged** |
 | A12 orb glance behind `explore.orb_glance` (off by default); the `explore` settings (+ owner check -10) | 0c29585 | built (no next meeting: the overlay has no calendar data) |
 | "Ask me about everything": a function, not a lambda with a noqa (lint gate) | 0ee8239 | fix to 64dd679 |
 | A5 Block · Caveat (new `add_caveat` tool, `caveat` on the result frame) (+ owner check -11 with A9, A4) | 2fe397d | built (no "Check sources") |

@@ -94,3 +94,18 @@ async def test_a_hung_call_probe_keeps_the_state_and_is_not_started_again() -> N
     await asyncio.sleep(0.05)
     await watch.poll()
     assert watch.in_call and seen == [True]
+
+
+async def test_a_failed_batch_of_due_items_names_the_count() -> None:
+    """RCS-06: two items due together that fail to show are one card; it names the first and how many more."""
+    from swift import background
+    from test_seam_replay import _broken_due_text, _lane, _scheduled_errors, _timer
+
+    session, out, agent, stt, control, sched = _lane()
+    session.speech_replies = "never"
+    background.guard(session)
+    _broken_due_text(session)
+    session._due.extend([(_timer(session, sched), False, False), (sched.add("timer", sched.clock(), "bread"), False, False)])
+    await session._show_queued_due()
+    await asyncio.sleep(0.2)
+    assert [e["origin_detail"] for e in _scheduled_errors(out)] == ["tea and 1 more"]

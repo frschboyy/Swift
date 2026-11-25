@@ -56,7 +56,8 @@ def guard(session: Any) -> Any:
         try:
             await show_due()
         except Exception as exc:  # not raised into a task nobody awaits: shown, and logged by class
-            await _failed(session, labels[0] if labels else "", exc)
+            # RCS-06: one card for the batch names the first item and how many more, not only the first
+            await _failed(session, (labels[0] + (f" and {len(labels) - 1} more" if len(labels) > 1 else "")) if labels else "", exc)
 
     session._show_queued_due = show_queued_due
 

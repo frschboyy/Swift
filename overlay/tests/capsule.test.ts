@@ -115,3 +115,9 @@ test("owner check 144: waiting for an answer is never shown as working", () => {
   assert.equal(presence(at({ state: "working", asking: true, cardOpen: true })), "orb");  // the card says it
   assert.equal(presence(at({ state: "listening", asking: true })), "listening");  // the owner talking wins
 });
+
+test("TYPE-06: the text box opening says Type…, after the owner talking and before a card's orb", () => {
+  assert.equal(presence(at({ typing: true, cardOpen: true })), "typing");
+  assert.equal(presence(at({ typing: true, state: "listening" })), "listening");
+  assert.equal(view("typing", "", "", null).label, "Type…");
+});

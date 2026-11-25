@@ -3,6 +3,7 @@
 //
 // What it shows, most urgent first:
 // - the owner talking (listening, transcribing, or a microphone that hears nothing for 4 s);
+// - the text box is opening or open ("Type…", from the moment the typing key arrives);
 // - Swift heard its name or the hotkey ("Listening…", before anything is transcribed);
 // - Swift talking ("Speaking", with Stop);
 // - listening paused, by the owner (mic off, with Resume) or by a locked screen or sleep. This is
@@ -16,7 +17,7 @@
 import type { UiState } from "./protocol";
 
 export type Presence =
-  | "idle" | "orb" | "heard" | "listening" | "transcribing" | "cant-hear" | "waiting" | "working" | "speaking" | "paused-mic" | "paused-locked";
+  | "idle" | "orb" | "typing" | "heard" | "listening" | "transcribing" | "cant-hear" | "waiting" | "working" | "speaking" | "paused-mic" | "paused-locked";
 
 /** Listening this long with nothing above room noise: "I can't hear you". */
 export const QUIET_MS = 4000;
@@ -35,11 +36,14 @@ export type CapsuleInput = {
   cardOpen: boolean;
   // Swift's question waits for the owner's answer (any request's).
   asking?: boolean;
+  // The text box is opening or open (the hotkey was heard).
+  typing?: boolean;
 };
 
 export function presence(i: CapsuleInput): Presence {
   if (i.state === "listening") return i.quiet ? "cant-hear" : "listening";
   if (i.state === "transcribing") return "transcribing";
+  if (i.typing) return "typing";
   if (i.heard) return "heard";
   if (i.speaking) return "speaking";
   if (i.paused === "mic") return "paused-mic";
@@ -79,6 +83,8 @@ export function view(p: Presence, transcript: string, elapsed: string, paused: C
     case "idle":
     case "orb":
       return plain("");
+    case "typing":
+      return plain("Type…");
     case "heard":
       return plain("Listening…");
     case "listening":

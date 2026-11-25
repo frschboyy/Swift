@@ -4228,9 +4228,9 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: partial
   confidence: suspected
-  evidence: 'Read: the window is created focused, the input only when the view arrives after the pane''s "ready". The page alone took about 100 ms in the harness (five loads); the window''s own time is not measured.'
+  evidence: 'Read: the window is created focused, the input only when the view arrives after the pane''s "ready". The page alone took about 100 ms in the harness (five loads); the window''s own time is not measured. Half fixed 2026-11-26 (partial): the orb says Type… from the press (capsule presence ''typing''), tested in typing-usability.test.ts and capsule.test.ts. The wait for the window and the first letters lost are not changed (steps 7 and 10); not measured.'
   test: null
   note: 'Not reproduced: needs the real window. Owner check C in the exploration doc.'
 - id: TYPE-07

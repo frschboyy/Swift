@@ -58,6 +58,7 @@ async function overlay({ buildMs = 0, connected = true } = {}) {
     readyState = connected ? 1 : 3;
     send(raw: string): void { const m = JSON.parse(raw); if (m.type === "text") sent.push(m.data.text); }
   }
+  const byId = new Map<string, unknown>();
   const element = { querySelectorAll: () => [], getAttribute: () => null, hasAttribute: () => false };
   const page: Record<string, unknown> = {
     console: { ...console, warn() {} }, performance, Math, JSON, Date, Promise, Map, Set, URL, URLSearchParams, AbortController,
@@ -66,7 +67,7 @@ async function overlay({ buildMs = 0, connected = true } = {}) {
     WebSocket: Socket, ResizeObserver: anything(), MutationObserver: anything(), IntersectionObserver: anything(),
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {} },
     location: { pathname: "/", search: "", hash: "" }, navigator: { clipboard: anything() }, screen: { availHeight: 1000, availWidth: 1900 },
-    document: anything({ ...element, getElementById: () => anything({ ...element, dataset: {}, classList: { contains: () => false, add() {}, remove() {}, toggle() {} } }) }),
+    document: anything({ ...element, getElementById: (id: string) => byId.get(id) ?? byId.set(id, anything({ ...element, dataset: {}, classList: { contains: () => false, add() {}, remove() {}, toggle() {} } })).get(id) }),
     matchMedia: () => ({ matches: false, addEventListener() {} }), CSS: { escape: String }, addEventListener() {}, removeEventListener() {},
     innerWidth: 560, innerHeight: 700, screenX: 0, screenY: 0, prompt: () => null, getComputedStyle: () => anything(), dispatchEvent() {},
     Node: class {}, Element: class {}, HTMLElement: class {}, SVGElement: class {}, Event: class {},
@@ -81,6 +82,8 @@ async function overlay({ buildMs = 0, connected = true } = {}) {
   const emit = (event: string, payload: unknown): void => (listeners.get(event) ?? []).forEach((id) => callbacks.get(id)!({ event, payload }));
   return {
     shell, views, sent,
+    /** What the orb says now (its presence name). */
+    capsule: (): string => (byId.get("capsule") as { dataset: { p: string } }).dataset.p,
     press: (name = "type"): void => { emit("hotkey", { name, state: "down" }); emit("hotkey", { name, state: "up" }); },
     /** What the text box's window says to the overlay. */
     box: (action: string, text: string): void => emit("pane-action", { label: "pane-type", action, text }),
@@ -178,4 +181,16 @@ test("TYPE-04: a send that can't go keeps the box open with its words and says s
   await wait(20);
   assert.deepEqual(o.shell, ["open pane-type"], "the box closed");
   assert.match(String((o.views.at(-1) as { notice?: string }).notice), /words are kept/);
+});
+
+test("the orb says Type… the moment the key arrives, before the window answers", async () => {
+  const o = await overlay({ buildMs: 300 });
+  assert.notEqual(o.capsule(), "typing");
+  o.press();
+  await wait(20);
+  assert.equal(o.capsule(), "typing", "the orb didn't change while the window was being built");
+  assert.deepEqual(o.shell, ["open pane-type"]);
+  o.box("type-close", "");
+  await wait(20);
+  assert.notEqual(o.capsule(), "typing");
 });

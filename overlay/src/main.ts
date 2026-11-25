@@ -222,7 +222,7 @@ const tail = (text: string, max = 60): string => (text.length <= max ? text : `â
 function drawCapsule(): void {
   const paused = C.pausedBy(presence);
   const cardOpen = card.classList.contains("card--in") && !card.classList.contains("card--held");
-  const p = C.presence({ state: stageNow(), heard: H.heardVisible(heardNow, stageNow(), Date.now()), quiet: quietNow, speaking, paused, cardOpen, asking: asked !== null });
+  const p = C.presence({ state: stageNow(), heard: H.heardVisible(heardNow, stageNow(), Date.now()), quiet: quietNow, speaking, paused, cardOpen, asking: asked !== null, typing: !!typing && !typing.fix });
   const elapsed = stageNow() === "working" && runStarted && Date.now() - runStarted > ELAPSED_AFTER_MS ? V.elapsed(runStarted) : "";
   const v = C.view(p, transcriptText, elapsed, paused);
   // A6: with captions on, the speaking pill shows the words being said, and how to hide them.
@@ -692,11 +692,13 @@ function toggleTyping(): void {
   typingThread = onScreen;
   const follows = onScreen && pres.lastAnswer?.threadId === onScreen ? pres.lastAnswer.text : null;
   typing = { kind: "type", draft: typedDraft, follows, confirm: confirmOpen() };
+  drawCapsule();  // the orb answers the key at once, before any window exists
   syncKeyed();
   if (!paneWindows) {
     // The dev harness has no pane windows: a prompt stands in for the text box.
     const text = window.prompt(confirmOpen() ? "Type a change (typing can't approve)" : "Type to Swift");
     typing = null;
+    drawCapsule();
     if (text?.trim()) client.send({ type: "text", data: { text, thread_id: follows ? onScreen : null } });
     return;
   }
@@ -728,6 +730,7 @@ function closeTyping(): void {
   typing = null;
   typingThread = null;
   keyOn = null;
+  drawCapsule();
   syncKeyed();
   void syncEscape();
   void syncPanes();

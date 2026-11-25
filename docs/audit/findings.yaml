@@ -4125,11 +4125,18 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: In 9 real runs whose calls were kept in view, of "compare python and javascript for a beginner", 5 had at least one call refused because items
-    held a list (an option with its values) instead of the options' names, and one call held a single item. The schema is
-    right to refuse them. Each refusal costs a call, and two in a row move the run to Sonnet.
-  test: null
-  note: Likely cause, unproven. The schema says only that items and rows are arrays, with no word on which shape uses them or
-    what they hold. Try a description on each field, measured with eval/toolmap before and after.
+  evidence: 'In 9 real runs whose calls were kept in view, of "compare python and javascript for a beginner", 5 had at least one call refused because items
+    held a list (an option with its values) instead of the options'' names, and one call held a single item. The schema is
+    right to refuse them. Each refusal costs a call, and two in a row move the run to Sonnet. Measured again on 2026-11-25
+    (light model, 35 runs before and 35 after, same cases and repeats): items held [name, blurb] pairs in 7 of 15
+    runs of the two requests that failed, and a mind map had no root in 4 of 4, which Swift''s own check refuses and so ends in words. The schema
+    said only that the fields exist, not which shape uses them or what they hold; a description on each field took
+    these to 0 of 15 and 0 of 4.'
+  test: tests/unit/test_shapes.py::test_each_field_says_which_shapes_use_it
+  note: 'Fix label: root for that cause, shown by the change, not by the model''s insides. Refused calls 11 to 1 and fit 31 to
+    35 of 35; with 15 comparison runs the gain is unlikely to be chance (7 to 0, p 0.006 two-sided), with 4 mind maps it
+    could be (p 0.03). The one refusal left is another fault: rows sent as broken JSON text. The test holds that each
+    field says its shapes, not that the model obeys. Not shown: fewer moves to Sonnet (none in either set), cards, tree
+    and preview (not run), and anything on the real PC. Before ran first, so times are rough (7.1 to 5.8 s).'

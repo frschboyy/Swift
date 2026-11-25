@@ -442,3 +442,11 @@ async def test_a_call_the_sdk_refuses_is_logged_by_tool_with_none_of_its_words()
         logger.remove(sink)
     refused = [line for line in lines if "refused by its schema" in line]
     assert len(refused) == 1 and "show_result" in refused[0] and "Ada" not in "".join(lines)
+
+
+def test_each_field_says_which_shapes_use_it() -> None:
+    """SHAPE-02: one flat schema for seven shapes, so a field says whose it is, or the light model fills it wrong."""
+    for name, field in shapes.SCHEMA["properties"].items():
+        users = {shape for shape, model in shapes.MODELS.items() if name in model.model_fields}
+        if name != "shape":  # every shape's
+            assert {s for s in shapes.MODELS if f"{s}:" in field["description"] or f"{s}," in field["description"]} == users, name

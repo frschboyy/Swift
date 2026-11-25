@@ -350,6 +350,26 @@ SCHEMA: dict[str, Any] = {
     },
     "required": ["shape"],
 }
+# Which shapes use a field and what it holds. Without them the light model puts an option and its blurb together in
+# ``items`` and leaves out a mind map's ``root`` (SHAPE-02).
+for _field, _says in {
+    "title": "compare, diagram, mindmap, chart, cards, tree: optional, a short title.",
+    "items": 'compare: only the names of the options, one plain string each, like ["Tea", "Coffee"]. What each is like goes in rows.',
+    "rows": "compare: one per measure; values has one short string per option, in the order of items, like "
+            '{"label": "Caffeine", "values": ["Low", "High"]}.',
+    "pick": "compare: optional, the index in items of the one you recommend; chart: optional, a list of indexes in x.",
+    "source": "diagram: the Mermaid source.",
+    "root": 'mindmap: required, the theme in the middle, like "Growing tomatoes"; tree: optional, an absolute folder.',
+    "children": "mindmap: the ideas under root, each {label, children}.",
+    "path": "preview: the document's local path.",
+    "type": "chart: which kind.",
+    "x": "chart: the categories' short labels.",
+    "series": "chart: named sets of numbers, one value per category in x.",
+    "unit": "chart: optional, the unit of the values.",
+    "entries": "tree: the files and folders, each {name, folder, meta, open, entries}.",
+    "cards": "cards: one per project, each {title, detail, meta}.",
+}.items():
+    SCHEMA["properties"][_field]["description"] = _says
 
 DESCRIPTION = (
     "Show the result on the user's card in a shape that fits it, instead of only words. shape 'compare': "

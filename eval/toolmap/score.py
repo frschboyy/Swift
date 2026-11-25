@@ -1,13 +1,14 @@
 """Measure whether the worker picks the tool that fits the request (docs/explorations/intent-to-tools.md).
 
-Usage:  PYTHONPATH=src python eval/toolmap/score.py --mode tool [--reps 2] [--only folder] [--model light]
+Usage:  PYTHONPATH=src python eval/toolmap/score.py --mode tool [--reps 2] [--only compare,combo-2] [--model light]
 
 Unlike ``eval/intent`` this calls the real model, through the real executor with Swift's fakes, so it costs money
 (about a cent a case) and isn't a test. The files are made up, in a temporary folder: nothing of the owner's is read
 or sent. Every card is refused, so no command runs. Each case says which shapes would fit (``want``; "words" is
 none), and a run scores ``fit`` (one of them), ``words`` (an answer with no shape where one fits), ``over`` (a shape
 where words fit), ``other`` (another shape) or the status it ended with. ``cards`` counts approval cards the owner
-would have seen.
+would have seen. Each ``show_result`` call is counted too, by what became of it: ``accepted``, ``schema`` (refused before
+Swift saw it, so the worker retries) or ``swift`` (refused by Swift's own check, so the worker answers in words).
 
 Modes: ``base`` (as before list_folder: the tool isn't offered), ``tool`` (the code as it is), ``map`` (plus MAP in
 the system prompt), ``hint`` (the code as it is, plus a note naming the fitting tool: what a perfect per-request
@@ -63,11 +64,34 @@ def make_files(root: Path) -> None:
         b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF")
 
 
+def count_calls(ex: cc.ClaudeCodeExecutor) -> list[dict[str, Any]]:
+    """Each show_result call with what became of it, read from the run's messages as the executor watches them."""
+    calls: list[dict[str, Any]] = []
+    open_: dict[str, dict[str, Any]] = {}
+    real = ex._watch
+
+    async def watch(run: Any, message: Any) -> None:
+        for block in message.content if isinstance(getattr(message, "content", None), list) else []:
+            if getattr(block, "name", "") == "mcp__swift__show_result":
+                call = open_[block.id] = {"got": "unanswered", "args": block.input}
+                calls.append(call)
+            elif (call := open_.pop(getattr(block, "tool_use_id", ""), None)) is not None:
+                said = str(block.content)
+                call["got"] = "schema" if block.is_error else "swift" if "in words instead" in said else "accepted"
+                if call["got"] != "accepted":
+                    call["why"] = said[:300]
+        await real(run, message)
+
+    ex._watch = watch  # type: ignore[method-assign]
+    return calls
+
+
 async def one(case: dict[str, Any], mode: str, model: str, root: Path) -> dict[str, Any]:
     ex = cc.ClaudeCodeExecutor(
         cwd=str(root / "Documents"), read_dirs=[str(root / "Downloads")], prewarm=False, max_budget_usd=0.25,
         tools=ToolHost(FakeMailConnector(contacts=()), ()),
     )
+    calls = count_calls(ex)
     # Every mode is told where the made-up folders are; the worker would otherwise look in the owner's own.
     notes = [f"(The user's Documents folder is {root / 'Documents'}; Downloads is {root / 'Downloads'}.)"]
     if mode == "hint" and case["want"][0] in HINT:
@@ -84,6 +108,7 @@ async def one(case: dict[str, Any], mode: str, model: str, root: Path) -> dict[s
     details = result.details or {}
     shape = details.get("kind") if details.get("by") in ("worker", "swift") else "words"
     return {"id": case["id"], "status": result.status, "shape": shape, "cards": cards, "steps": steps,
+            "calls": calls, "moved": [e.get("reason", "") for e in result.meta.get("escalations", [])],
             "ms": result.meta.get("duration_ms"), "cost": result.meta.get("cost_usd") or 0, "said": result.summary[:160]}
 
 
@@ -112,7 +137,8 @@ async def main() -> None:
         sdk.create_sdk_mcp_server = lambda name, tools: real(name, tools=[t for t in tools if t.name != "list_folder"])
     if args.mode == "map":
         cc.SYSTEM_PROMPT += MAP
-    cases = [c for c in map(json.loads, CASES.read_text(encoding="utf-8").splitlines()) if args.only in c["id"]]
+    cases = [c for c in map(json.loads, CASES.read_text(encoding="utf-8").splitlines()) 
+             if any(part in c["id"] for part in args.only.split(","))]
     gate, rows = asyncio.Semaphore(4), []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = Path(tmp).resolve()
@@ -126,17 +152,21 @@ async def main() -> None:
                     got = await asyncio.wait_for(one(case, args.mode, args.model, root), 150)
                 except Exception as exc:  # a failed run is a row, not the end of the measurement
                     got = {"id": case["id"], "status": f"broke:{type(exc).__name__}", "shape": "", "cards": 0,
-                           "steps": [], "cost": 0, "ms": 0, "said": str(exc)[:160]}
+                           "steps": [], "calls": [], "moved": [], "cost": 0, "ms": 0, "said": str(exc)[:160]}
             got |= {"kind": case["kind"], "score": score(case, got)}
             rows.append(got)
             print(f"{got['id']:10} {got['score']:9} {got['shape'] or '':8} cards={got['cards']} {got['ms']}ms "
-                  f"{got['steps']} | {got['said'][:90]}", flush=True)
+                  f"calls={[c['got'] for c in got['calls']]} moved={got['moved']} {got['steps']} | {got['said'][:90]}", flush=True)
 
         await asyncio.gather(*(run(c) for c in cases for _ in range(args.reps)))
     for kind in dict.fromkeys(c["kind"] for c in cases):
         print(f"{kind:8}", dict(Counter(r["score"] for r in rows if r["kind"] == kind)))
     print(f"mode {args.mode}, {args.model}: fit {sum(r['score'] == 'fit' for r in rows)}/{len(rows)}, cards "
           f"{sum(r['cards'] for r in rows)}, cost ${sum(r['cost'] for r in rows):.3f}")
+    made = Counter(c["got"] for r in rows for c in r["calls"])
+    print(f"show_result calls: {dict(made)}; runs with more than one {sum(len(r['calls']) > 1 for r in rows)}, "
+          f"moved to a stronger model {sum(bool(r['moved']) for r in rows)}, mean "
+          f"{sum(r['ms'] or 0 for r in rows) / max(1, len(rows)) / 1000:.1f} s")
     if args.out:
         args.out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
 

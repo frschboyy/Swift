@@ -127,6 +127,8 @@ export type Inbound =
   // retry: "Try again" re-runs the request. severity "info": a nudge, not a failure.
   // Halo B14: the timers still counting, soonest first (none: an empty list). No card while one counts.
   | { type: "timers"; data: { items: TimerRow[] } }
+  // A12: the next timed event in the next day (title and start only; none: empty). Data to show, never to act on.
+  | { type: "next_meeting"; data: { items: Meeting[] } }
   | { type: "error"; data: ErrorData }
   | { type: "artifact"; data: Artifact }
   // Open the detail view on an artifact (null: the steps), or close it. Swift decides which (ADR-010 §7).
@@ -225,6 +227,7 @@ export type Hints = {
   verbs: { learn: string; label: string; say: string; ok: boolean }[];
 };
 
+export type Meeting = { title: string; start_ms: number };
 export type TimerRow = { id: number; title: string; due_ms: number; set_ms: number };
 
 export type ErrorData = {

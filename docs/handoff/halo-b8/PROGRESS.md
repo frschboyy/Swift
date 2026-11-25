@@ -42,7 +42,7 @@ are in the saved file.
 | Modes §3 "ask me about everything" (+ owner check -9) | 64dd679 | built; **product rule: needs review** (no tray label yet) |
 | A9 micro-feedback | 11abdda | built |
 | A4 Pin an answer as an edge | aa1b6b6 | built (no open-in-reader from the edge) |
-| A12 orb glance behind `explore.orb_glance` (off by default); the `explore` settings (+ owner check -10) | 0c29585 | built (no next meeting: the overlay has no calendar data) |
+| A12 orb glance behind `explore.orb_glance` (off by default); the `explore` settings (+ owner check -10) | 0c29585 | built; next meeting line built (`next_meeting.py`: the calendar's next timed event in 24 h, title and time only, sent on the lifecycle announce while the glance is on; owner check a12-next-meeting-c62ba0-1); not checked against the board (pencil app was not connected) |
 | "Ask me about everything": a function, not a lambda with a noqa (lint gate) | 0ee8239 | fix to 64dd679 |
 | A5 Block · Caveat (new `add_caveat` tool, `caveat` on the result frame) (+ owner check -11 with A9, A4) | 2fe397d | built (no "Check sources") |
 | Forced colours for the new parts | af39398 | built |

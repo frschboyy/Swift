@@ -41,6 +41,8 @@
     {"type": "confirm.hold", "data": {"request_id": "a-1:1", "held": true}},
     {"type": "countdown", "data": {"request_id": "a-1:1", "left_s": 40.5, "running": false}},
     {"type": "timers", "data": {"items": []}},
+    {"type": "next_meeting", "data": {"items": []}},
+    {"type": "next_meeting", "data": {"items": [{"title": "Design review", "start_ms": 1794971000000}]}},
     {"type": "timers", "data": {"items": [{"id": 7, "title": "Tea", "due_ms": 1794971000000, "set_ms": 1794970700000}]}},
     {"type": "resume.offer", "data": {"thread_id": "t-1", "title": "Plan the trip"}},
     {"type": "runs", "data": {"focus": null, "rows": [], "waiting": 0}},

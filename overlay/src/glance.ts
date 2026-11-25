@@ -1,11 +1,15 @@
 // A12 (Explore, off by default): the orb glance. Read-only lines about what's running and waiting. Pure.
-import type { StackEntry, TimerRow } from "./protocol";
+import type { Meeting, StackEntry, TimerRow } from "./protocol";
 
 export type GlanceLine = { text: string; warn?: boolean };
 
 /** Running timers, then what's waiting, amber only when an OK waits; one quiet line when there's nothing. */
-export function glanceLines(timers: TimerRow[], waiting: StackEntry[], now: number): GlanceLine[] {
+export function glanceLines(timers: TimerRow[], waiting: StackEntry[], now: number, meeting: Meeting | null = null): GlanceLine[] {
   const lines: GlanceLine[] = [];
+  if (meeting && meeting.start_ms > now) {
+    const at = new Date(meeting.start_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    lines.push({ text: `Next: ${meeting.title} · ${at}` });
+  }
   const counting = timers.filter((t) => t.due_ms > now);
   if (counting.length) {
     const s = Math.ceil((counting[0].due_ms - now) / 1000);

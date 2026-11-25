@@ -31,7 +31,7 @@ from typing import Any
 
 from loguru import logger
 
-from swift import asking, captions
+from swift import asking, captions, next_meeting
 from swift.ipc.protocol import Message, outbound
 from swift.presence import Change, PresenceMonitor
 
@@ -71,6 +71,7 @@ class Lifecycle:
         self.spare_after_speech_s = spare_after_speech_s
         self.clock = clock
         self.monitor: PresenceMonitor | None = None
+        self.glance = False  # A12: ``explore.orb_glance`` is on, so the next meeting is sent (next_meeting.py)
         self.released = False
         self._last_spare_check = clock()
         self._tasks: set[asyncio.Task[None]] = set()
@@ -283,6 +284,8 @@ class Lifecycle:
                 **({"call": True} if self.holding_call else {}),  # A3: holding while on a call (sent only while on)
             )
         )
+        if self.glance:
+            await next_meeting.send(self.session, self.send)
 
     async def run(self, every_s: float = TICK_S) -> None:
         while True:

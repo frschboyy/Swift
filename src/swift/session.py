@@ -2690,7 +2690,7 @@ class Session:
         previous = continues or run.card_thread or self._last_thread
         # Typed text, or speech from a card's own mic, continues the conversation on screen when it names it (ADR-015 §10).
         continuing = record.get("source") in CONTINUES_THREAD or continues is not None
-        self._thread = previous if previous and continuing else uuid.uuid4().hex[:12]
+        self._thread = previous if previous and continuing else recent.fresh_thread(self, run)
         record["thread"] = self._thread
         self.runs.begin(record)
         if run is self._focus:
@@ -4864,7 +4864,7 @@ class Session:
                 # The record's status, not the provider's: a rejected Swift card turns "done" into "rejected".
                 proposed=proposed, proposed_done=bool(proposed) and record.get("status") == "done",
                 **owner_said(record, self._scope, self._heard_at),
-            ).then(self._last_exchange, clock.now(), self.followup_s)
+            ).then(recent.context(self, record, self._last_exchange), clock.now(), self.followup_s)
         else:
             self._last_exchange = None
 

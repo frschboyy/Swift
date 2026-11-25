@@ -14,7 +14,7 @@ from test_seam_replay import _lane
 from virtual_clock import VIRTUAL, event_loop_policy, one_clock, wall_ms  # noqa: F401 (fixtures)
 
 from swift import memory, recent, shapes
-from swift.executors.base import WorkerTask
+from swift.executors.base import ExecResult, WorkerTask
 from swift.kept_answers import DAY_MS, MAX_PINS, MAX_RECENT, KeptAnswers
 from swift.ipc.protocol import Message, outbound
 from swift.session import Run
@@ -478,6 +478,126 @@ async def test_a_request_that_ends_while_the_first_reply_runs_doesnt_get_into_th
     assert "research shorter versions of that" in agent.requests[-1]
     assert not any(w in agent.requests[-1] for w in ("cocoa", "coffee", KEPT))
     await finish_all(session, agent)
+
+
+def clean(request: str) -> bool:
+    return not any(w in request for w in ("coffee", "cocoa", KEPT, "history of tea", "Done a-1."))
+
+
+async def misheard(t: Any) -> None:
+    """A reply Swift can't be sure of, so it asks for it again; the next one is said clearly."""
+    t[3].probs = dict.fromkeys(["research", "shorter", "versions", "of", "that"], 0.2)
+    await hey(t, "research shorter versions of that")
+    await asyncio.sleep(0.2)
+    t[3].probs = None
+
+
+async def tap(t: Any) -> None:
+    """The hotkey tapped, then nothing heard on it."""
+    for text in ("", ""):
+        t[3].text = text
+        await t[0].handle(Message("ptt", {"state": "down"}))
+        await asyncio.sleep(0.05)
+        await t[0].handle(Message("ptt", {"state": "up"}))
+        await asyncio.sleep(0.3)
+
+
+async def local(t: Any) -> None:
+    await hey(t, "what time is it?")
+    await asyncio.sleep(0.3)
+
+
+async def light(t: Any) -> None:
+    class Quick:
+        async def answer(self, text: str) -> str:
+            return "Paris."
+
+    t[0].quick = Quick()
+    await hey(t, "what is the capital of France?")
+    await asyncio.sleep(0.3)
+    t[0].quick = None
+
+
+@pytest.mark.parametrize("way", [type_only, hey, mic])
+@pytest.mark.parametrize("first", [misheard, tap, local, light])
+async def test_whatever_became_of_the_first_reply_the_next_one_carries_no_other_conversation(path, first, way):
+    t = await reopened(path)
+    await first(t)
+    await until(lambda: not t[0]._live())
+    request = await sent(t, way, "research shorter versions of that")
+    assert clean(request), request
+
+
+@pytest.mark.parametrize("way", WAYS)
+async def test_another_request_ending_while_a_reply_runs_never_gets_into_the_next(path, way):
+    t = await reopened(path)
+    session, out, agent, stt = t
+    cocoa = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await act(t, next(f"recent:{r.ui_id}" for r in session._gone.kept if recent._restored(r)), "open")
+    await way(t, "research shorter versions of that")
+    await until(lambda: "a-3" in agent.runs)
+    agent.runs[cocoa]["go"].set()
+    await until(lambda: len(session._live()) == 1)
+    await asyncio.sleep(1.0)
+    agent.runs["a-3"]["go"].set()
+    await until(lambda: not session._live())
+    await until(lambda: session._focus.ui_id == "a-3")
+    second = await sent(t, way, "research even shorter versions of that")
+    assert "research shorter versions of that" in second and clean(second), second
+
+
+async def test_try_again_after_a_failed_reply_carries_no_other_conversation(path):
+    t = await reopened(path)
+    session, out, agent, stt = t
+    cocoa = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await act(t, next(f"recent:{r.ui_id}" for r in session._gone.kept if recent._restored(r)), "open")
+    result = agent.result
+    agent.result = lambda run_id: _failing(run_id, result)  # type: ignore[method-assign]
+    await hey(t, "research shorter versions of that")
+    await until(lambda: "a-3" in agent.runs)
+    agent.runs[cocoa]["go"].set()
+    await until(lambda: len(session._live()) == 1)
+    agent.runs["a-3"]["go"].set()
+    await until(lambda: not session._live())
+    agent.result = result  # type: ignore[method-assign]
+    await session.handle(Message("retry", {}))
+    await until(lambda: len(agent.requests) == 4)
+    assert clean(agent.requests[-1]), agent.requests[-1]
+    await finish_all(session, agent)
+
+
+async def _failing(run_id: str, result: Any) -> Any:
+    return ExecResult("error", "the service timed out") if run_id == "a-3" else await result(run_id)
+
+
+async def test_a_resumed_conversation_is_not_part_of_the_kept_answers(path):
+    """"Continue" with a kept answer in front picks up the unfinished task; a later reply to the answer doesn't carry it."""
+    t = await reopened(path)
+    session, out, agent, stt = t
+    kept = session._focus.ui_id
+    cocoa = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await session.handle(Message("cancel", {}))
+    await until(lambda: not session._live())
+    assert cocoa in agent.cancelled and session.parked.newest() is not None
+    await act(t, f"recent:{kept}", "open")
+    await hey(t, "continue")
+    await until(lambda: len(agent.requests) == 3 and session.dialogue.pending is not None)  # ("task": this agent asks)
+    assert "cocoa" in agent.requests[-1]
+    session._settle(session.dialogue.pending, None)
+    agent.runs["a-3"]["go"].set()
+    await until(lambda: not session._live())
+    await act(t, f"recent:{kept}", "open")
+    request = await sent(t, hey, "research shorter versions of that")
+    assert clean(request), request
+
+
+async def test_typed_into_another_card_with_a_kept_answer_in_front_goes_on_with_that_card(path):
+    t = await reopened(path)
+    coffee = next(r for r in [*t[0]._runs, *t[0]._gone.kept] if r.title.endswith("coffee"))
+    await t[0].handle(Message("text", {"text": "research more of that", "thread_id": coffee.thread}))
+    await until(lambda: len(t[2].requests) == 2)
+    assert "coffee" in t[2].requests[-1]
+    await finish_all(t[0], t[2])
 
 
 async def test_swifts_own_last_answer_is_not_the_context_of_a_kept_ones_reply(path):

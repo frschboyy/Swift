@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections import deque
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from weakref import WeakKeyDictionary, WeakSet
@@ -49,6 +49,8 @@ class Gone(deque):  # type: ignore[type-arg]
         # A request a worker answered -> that answer, its entry in the file, and the run id it had. Taken as it ended:
         # a reminder drawn on its card later is not its answer.
         self.worked: WeakKeyDictionary[Any, tuple[Any, dict[str, Any], str]] = WeakKeyDictionary()
+        # Conversations that began as a reply to a kept answer: thread -> the line it is in (``fresh_thread``).
+        self.lines: dict[str | None, str] = {}
 
     def append(self, run: Any) -> None:
         super().append(run)
@@ -139,17 +141,34 @@ def attach(session: Any, store: KeptAnswers, run_cls: Any) -> None:
         gone.keep(run)
 
 
+def fresh_thread(session: Any, run: Any) -> str:
+    """A new conversation's id. Started with a kept answer in front, it begins a line of its own; started with a card of
+    such a line in front, it goes on with that one, whatever became of the words before (misheard, a tap, Swift's own
+    answer, a failure)."""
+    thread, gone = uuid.uuid4().hex[:12], session._gone
+    if (line := _line(session, run.card_thread)) is not None:
+        gone.lines[thread] = line if line in gone.lines or _exchanges(session, line) else thread
+    return thread
+
+
+def _line(session: Any, thread: str | None) -> str | None:
+    """Which line of conversations a thread is in, one that began as a reply to a kept answer; else None."""
+    return thread if str(thread).startswith("kept-") else session._gone.lines.get(thread)
+
+
+def _exchanges(session: Any, line: str) -> list[Any]:
+    runs = dict.fromkeys([*session._runs, *session._gone, *session._gone.kept, session._focus])
+    return [r.exchange for r in runs if r is not None and r.exchange is not None and _line(session, r.exchange.thread) == line]
+
+
 def context(session: Any, record: dict[str, Any], last: Any) -> Any:
-    """The exchange that goes to the worker as context (``last``, else none). A reply to an answer from before the
-    restart, typed or spoken with it in front, starts a conversation: it carries no other one's context, and Swift
-    kept no exchange with it, so no kept text. The replies after it carry that conversation only."""
-    kept = next((t for t in (record.get("thread"), session._current().card_thread) if str(t).startswith("kept-")), None)
-    if kept is None:
+    """The exchange a request goes on from: ``last``. In a line that began as a reply to an answer from before the
+    restart, only that line's own exchanges: no other conversation's, and Swift kept none with the answer itself, so
+    no kept text. ``Session._thread_context`` (what is sent) and ``_remember`` (what is chained on) both ask."""
+    line = _line(session, record.get("thread"))
+    if line is None or (last is not None and _line(session, last.thread) == line):
         return last
-    if last is None or last.thread != kept:
-        session._last_exchange = None  # as "new topic": nor does its answer chain onto another conversation's
-        return None
-    return replace(last, earlier=tuple(e for e in last.earlier if e.thread == kept))
+    return max(_exchanges(session, line), key=lambda e: e.at, default=None)
 
 
 def _note(session: Any) -> list[Any]:

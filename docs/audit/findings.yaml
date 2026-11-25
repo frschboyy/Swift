@@ -4071,3 +4071,94 @@
     review (F7, no change needed for merge). A guess question left in the stack resumes to the agent, because the
     resume uses system.claims, which is grammar-only (phase 5 or later). Seven eval texts are word for word in
     families.jsonl (radio-q02, vol-v03, vol-v07, vol-q01, theme-v01, lock-v01, lock-v02), and none is a guessed row.
+- id: ASK-01
+  title: Typed "forget ask me about everything" (or "forget everything") deletes the setting, so typed words turn it off.
+  source: independent review of "ask me about everything" (64dd679, b3721d3, 5d872cb), 2026-11-25
+  module: src/swift/memory.py answer / _matching
+  area: actions
+  severity: high
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: test_typed_forget_cannot_turn_it_off in tests/review/test_review_plan_asking.py (xfail strict), three
+    phrases, run on main 2ab947d. With the setting on, memory.answer(store, "forget ask me about everything" | "forget
+    everything" | "forget about everything", "typed", run) matches the setting's record in _matching (exact text, or
+    every word of the phrase in the record's text) and calls store.forget, so asking.is_on turns False. asking.answer
+    refuses typed off, but the forget path never goes through it. "recall" hides the record from the owner
+    (key list) while "forget" still finds it. It only needs the typed or the spoken request to start the sentence with
+    "forget", which a typed box or a worker-shaped phrase in the owner's own typing can produce. Typed forget is in
+    OWNER_WORDS, so no worker is involved, but the owner decided (2026-11-18) that typed words never remove questions.
+  test: tests/review/test_review_plan_asking.py
+  note: Fix (root) in memory.answer and _matching. Leave the setting records (asking-everything, captions-on) out of
+    the forget match, as recall already does with the same two keys; "forget" of a setting by spoken words, if wanted,
+    goes through asking.answer. A single list of setting keys shared by recall and _matching would stop a second
+    owner. captions-on is reachable the same way (not run). Another author's review of the fix is required.
+- id: PLAN-05
+  title: A plan or step card has no cap on how many commands it lists, so the owner can approve a card too long to read.
+  source: independent review of the plan card (Modes §2), 2026-11-25
+  module: src/swift/executors/plan_card.py build; src/swift/executors/claude_code.py _propose_plan, _propose_step
+  area: actions
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: test_plan_card_is_as_short_as_any_other_card_can_be_read in tests/review/test_review_plan_asking.py
+    (xfail strict). 8 steps of 150 short reversible commands make a 25,519-character card detail, accepted and sent;
+    a single file-change card over WRITE_MAX (12,000) is refused (X-17), and one command over COMMAND_MAX (1500) is
+    refused ("the owner would approve what they can't read"). Only the step count is capped (MAX_STEPS). Whether the
+    overlay cuts or scrolls the list was not checked (PLAN-03 says the plan list has no scroll box), so what the owner
+    sees may be less than what the yes grants. Every command is still reversible by step_grant, so the harm is
+    bounded, but "an approval covers exactly what its card showed" is what this rule is for. _propose_step has the
+    same gap.
+  test: tests/review/test_review_plan_asking.py
+  note: Cap commands per step and per plan (and the card's total length at WRITE_MAX) in plan_card.build and
+    _propose_step; refuse with the message the single-command case uses. Raises PLAN-03 from low to medium.
+- id: PLAN-06
+  title: A plan or step grant is not ended when the owner locks the PC, goes away or pauses listening.
+  source: independent review of the plan card (Modes §2), 2026-11-25
+  module: src/swift/executors/claude_code.py _ask
+  area: actions
+  severity: low
+  product_rule: true
+  status: open
+  confidence: design-concern
+  evidence: Read from the code, not run in a session. grep shows nothing in session, presence, lifecycle or calls
+    that touches run.grant, run.later or run.step_bound; a covered command is allowed with no card and no presence
+    check, while a command card (or a held one) can't be approved when the owner is away. The covered commands are
+    reversible and were shown on a card the owner approved when present.
+  test: null
+  note: Owner's decision. The rule "nothing approves unless the owner is present" is about approving, and a grant is a
+    past approval, but a locked PC with a worker still running commands is the case threat model T7 is about. If it is
+    to end, clear the grant (_set_grant(run, gateway)) where presence goes away, or check presence in _ask before _spend.
+- id: ASK-02
+  title: Saying "undo that", or a redo like "no, make it four", undoes a change without the question "ask me about everything" adds.
+  source: independent review of "ask me about everything", 2026-11-25
+  module: src/swift/system/lane.py undo, redo
+  area: actions
+  severity: low
+  product_rule: false
+  status: open
+  confidence: suspected
+  evidence: Read from the code, not run. SystemLane.start asks when ask_everything() is on; undo() and the undo step
+    inside redo() don't. CLAUDE.md says "undo that" works at level 0 and the setting raises level 0 to 1.
+  test: null
+  note: Likely intended (an undo only puts back what the owner's own words changed), so say so in action-authority.md
+    §5 or make undo ask. Not a fail-open, it only reverses.
+- id: OVL-01
+  title: The typed-text fix (373e932) is tested only as a pure function; its two listener lines have no test.
+  source: independent review of 373e932, 2026-11-25
+  module: overlay/src/pane.ts drawType; overlay/tests/keyed.test.ts
+  area: screen
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: overlay/tests/keyed.test.ts checks enterAction only. Deleting "typedSinceReach = true" in the input listener, or
+    "typedSinceReach = false" at Tab, leaves every test green while typed text then Enter presses the card's button
+    again. Read from the code. The closure's state survives view updates (the "known" input is kept), a paste, IME and
+    undo all fire "input", and a draft put in the box on opening is not typed, so Enter presses the reached button by
+    design. Opposite direction, safe - after typing, then the A7 hotkey (card button reached by the main window), the
+    hint says "Enter presses Approve" while Enter sends the text as a change.
+  test: null
+  note: A DOM-level test (jsdom or the harness on port 1431) of drawType - reach a button, type, press Enter, expect
+    type-send and never type-press. Also make the hint follow typedSinceReach. Not run on screen.

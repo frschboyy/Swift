@@ -1,6 +1,7 @@
 # Calls: keep the cards, stop using the microphone
 
-**Status:** proposal, 2026-11-25. Nothing here is built. The owner decides §6 first.
+**Status:** direction accepted by the owner, 2026-11-26 ("Yes, that direction": decision 1 in §6). Nothing here is
+built.
 It replaces "hold during calls" (A3), and changes ADR-014 §3's "Busy" column, which the owner approved on 2026-10-27
 (cards pause and notices queue during a call).
 
@@ -123,11 +124,18 @@ rule and their tests are deleted outright.
 
 | # | Decision | Recommended |
 |---|---|---|
-| 1 | On a call: cards stay, microphone closes, Swift is silent? | **Yes** |
-| 2 | The hotkey on a call (and while listening is paused): ask but not approve, or off? | **Ask, never approve** |
-| 3 | Timer sound on a call | **Silent, no setting for now**; the card stays. Add one if a timer is missed |
-| 4 | Screen copied to a projector: hold cards, or leave them? | **Hold.** Windows says when it's copying (the read works here; only one screen was connected). Built last, separately |
-| 5 | On by default? | **Not until check 441 passes** on one real call |
+| 1 | On a call: cards stay, microphone closes, Swift is silent? | **Yes** (owner, 2026-11-26: accepted) |
+| 2 | The hotkey on a call (and while listening is paused): ask but not approve, or off? | **Ask, never approve** (owner, 2026-11-26: accepted) |
+| 3 | Timer sound on a call | **Silent, no setting for now**; the card stays. Add one if a timer is missed (owner, 2026-11-26: accepted) |
+| 4 | Screen copied to a projector: hold cards, or leave them? | **Open.** The owner would rather cards hide on the projector only and stay on the main display (2026-11-26). See below |
+| 5 | On by default? | **Not until check 441 passes** on one real call (owner, 2026-11-26: accepted) |
+
+**Decision 4, what Windows allows.** With **Duplicate** (Win+P), Windows sends one picture to both screens, so a
+window can't show on one and not the other. The capture mark doesn't cover a second screen, which counts as a monitor.
+With **Extend**, the projector is its own screen, and Swift can stay on the laptop's screen and never go to the
+projector. That gives what the owner wants. Proposed: on Extend, Swift keeps its windows off the projector (step 8);
+on Duplicate, hide the cards as when away, with a count on the orb, and suggest Extend once. Not tried with a
+projector here. Wireless displays are unknown.
 
 ## 7. Build steps and tests
 
@@ -148,7 +156,8 @@ Each is its own commit. Steps 1, 2, 3 and 5 touch product rules and need a revie
 6. **Orb and tray words** (seam scenario, harness state).
 7. **Capture safety:** check the mark again whenever a window is placed, put it back, and say so in Swift if it can't;
    remove hover labels that repeat the owner's words. Can go at any time.
-8. **Copied screen** (decision 4): holds cards through the existing away hold.
+8. **Projector** (decision 4): on Extend, Swift's windows stay off the projector's screen; on Duplicate, cards are
+   held through the existing away hold.
 9. Findings, ADR-014, check 441, PROGRESS row.
 
 **Not verified:** any real call, share, projector or Remote Desktop; the real overlay window in a capture; hover labels

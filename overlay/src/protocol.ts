@@ -278,7 +278,7 @@ export type Outbound =
   | { type: "speak"; data: { replies: "default" | "always" | "auto" | "never" } }
   // B13: Open / a double-click, or Show in folder, on a tree row Swift found; the backend checks the path again.
   | { type: "tree.open"; data: { path: string; how: "open" | "reveal" } }
-  | { type: "recordings"; data: { action: "clear" | "improve" } }
+  | { type: "recordings"; data: { action: "clear" | "clear_answers" | "improve" } }
   // The card's flag on the heard words (heardfix.ts): the pane opened, and the correction saved. A label only.
   | { type: "recordings"; data: { action: "fix_open"; clip: string } }
   | { type: "recordings"; data: { action: "fix"; clip: string; heard: string; said: string; kind: string } }

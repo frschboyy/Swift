@@ -1936,7 +1936,7 @@ async def test_a1_what_did_you_find_about_shows_that_answer_again_and_runs_nothi
     assert len(agent.requests) == asked  # nothing ran again
     assert answers["tea"] != answers["coffee"] and out.last("result")["summary"] == answers["tea"], (out.last("result"), answers)
     await session.handle(Message("text", {"text": "what did you find about the moon landing"}))
-    await until(lambda: "since Swift started" in out.last("result")["summary"])
+    await until(lambda: "haven't kept anything" in out.last("result")["summary"])
     assert len(agent.requests) == asked
     await finish_all(session, agent)
 

@@ -273,6 +273,7 @@ function drawTray(v: TrayView): void {
       el("button", { class: "tray-item", role: "menuitem", onclick: tray("settings") }, icon("settings"), "Settings"),
       el("button", { class: "tray-item", role: "menuitem", onclick: tray("improve") }, icon("wave"), "Improve speech recognition"),
       el("button", { class: "tray-item", role: "menuitem", onclick: tray("clear-recordings") }, icon("trash"), "Clear saved recordings"),
+      el("button", { class: "tray-item", role: "menuitem", onclick: tray("clear-answers") }, icon("trash"), "Clear kept answers"),
       el("div", { class: "tray-sep" }),
       el("button", { class: "tray-item", role: "menuitem", onclick: tray("restart") }, icon("restart"), "Restart Swift"),
       el("button", { class: "tray-item", role: "menuitem", onclick: tray("quit") }, icon("power"), "Quit Swift"),

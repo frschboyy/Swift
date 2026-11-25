@@ -214,7 +214,7 @@ export function historyPanel(v: HistoryView, h: HistoryHandlers): HTMLElement {
     el("ul", { class: "history-list" },
       ...(v.pins.length ? [label("Pinned"), ...v.pins.map((p) => row(p.id, p.title, p.line, "pin", true))] : []),
       ...days),
-    empty ? el("p", { class: "history-empty" }, "Nothing yet since Swift started.") : null,
+    empty ? el("p", { class: "history-empty" }, "Nothing yet.") : null,
     el("footer", { class: "stack-foot" }, "Kept until Swift restarts"));
 }
 

@@ -322,9 +322,16 @@ class LoggingSettings(_Section):
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
 
+class AnswersSettings(_Section):
+    # Answers kept on disk so pins and History survive a restart (ADR-022, swift/kept_answers.py): recent answers
+    # for this many days. 0: nothing is kept, pins included. Pins stay until unpinned. Never leaves the PC.
+    keep_days: int = Field(7, ge=0, le=90)
+
+
 class Settings(_Section):
     hotkeys: Hotkeys = Field(default_factory=Hotkeys)
     audio: AudioSettings = Field(default_factory=AudioSettings)
+    answers: AnswersSettings = Field(default_factory=AnswersSettings)
     wake: WakeSettings = Field(default_factory=WakeSettings)
     stt: SttSettings = Field(default_factory=SttSettings)
     executor: ExecutorSettings = Field(default_factory=ExecutorSettings)

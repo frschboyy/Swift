@@ -3105,7 +3105,7 @@ folder (then steps in), Left closes it (or steps out), Enter opens. There is nev
 2. Say "Hey Swift, what did you find about tea?". Then "Hey Swift, what did you find about the moon landing?"
 
 You should see: the tea answer again as a Done card, at once (no Working card, nothing runs again); for the moon
-landing, "I haven't found anything about “the moon landing” since Swift started." (answers aren't kept after a restart).
+landing, "I haven't kept anything about “the moon landing”." (After a restart the tea answer is still there: see check answer-retention-cca1ef-1.)
 
 <a id="check-438"></a>**Check 438. Captions turn on by themselves when the sound is muted or Live captions runs (A6)**
 1. If you ever said "captions on" or "captions off", note it: your words win, so this check needs neither said.
@@ -3583,3 +3583,23 @@ You should see: step 1 switches to dark mode (no "Not done: the owner didn't ask
 sent and no card for Wi-Fi appears; step 3 opens a draft only: the theme and the Wi-Fi don't change. In the report the
 step 1 run shows no `not_asked` refusal.
 
+<a id="check-answer-retention-cca1ef-1"></a>**Check answer-retention-cca1ef-1. Pins and answers survive a restart, marked as from before (A1, A4, B12; ADR-022)**
+1. Ask two research questions (tea, coffee). Open History and **Pin** the tea answer.
+2. Quit Swift from the tray and start it again.
+3. Look at the pin shelf and History. Click the pinned tea answer. Then say "Hey Swift, what did you find about coffee?"
+4. Ask a new question and, in History, check the old rows are still there.
+
+You should see: the tea pin is still on the shelf and coffee is in History; opening the pin shows the answer card
+with the note line "From before Swift restarted · (the day and time)" and nothing runs; the spoken coffee reply starts
+"From before Swift restarted:"; a new request goes on as usual, the old rows stay; no answer is on screen that you
+didn't ask for. Nothing about a kept answer ever sends, opens or deletes anything by itself.
+
+<a id="check-answer-retention-cca1ef-2"></a>**Check answer-retention-cca1ef-2. Clear kept answers, and keeping nothing (ADR-022)**
+1. With a pin and some History (check answer-retention-cca1ef-1), open the tray and click **Clear kept answers**.
+2. Look at the shelf and History; restart Swift and look again.
+3. Quit Swift. In `config.yaml` set `answers: keep_days: 0`, start Swift, pin an answer, restart.
+4. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for any word of an answer or of your request.
+
+You should see: a notice "Cleared N kept answers."; the shelf and History empty, and still empty after a restart;
+with `keep_days: 0` the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; the log
+has lines like "kept answers loaded" with counts and none of your words or the answers.

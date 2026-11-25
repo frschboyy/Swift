@@ -4082,6 +4082,6 @@
   confidence: confirmed
   evidence: Before this change no answer was on disk. The file holds the owner's words and the worker's answer text
     for up to 7 days (pins until unpinned), unencrypted, like interactions.jsonl.
-  test: null
+  test: tests/unit/test_kept_answers.py
   note: Needs review by someone other than the author (display only; no approval, no learning, no log content). Open
     for the owner - encrypt or not, the limits, a spoken forget, the native tray item.

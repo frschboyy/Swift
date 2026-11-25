@@ -117,7 +117,7 @@ _INBOUND: dict[str, dict[str, tuple[type, tuple[str, ...] | None]]] = {
     # The tray's "Clear saved recordings" and "Improve speech recognition" (audit B-06); the card's flag on
     # the heard words: "fix_open" (``clip``) and "fix" (``clip``, ``heard``, ``said``, ``kind``), a label only
     # (docs/design/heard-corrections.md). Typed words never approve.
-    "recordings": {"action": (str, ("clear", "improve", "fix_open", "fix"))},
+    "recordings": {"action": (str, ("clear", "clear_answers", "improve", "fix_open", "fix"))},
 }
 
 OUTBOUND_TYPES = frozenset(

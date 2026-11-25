@@ -23,7 +23,7 @@ from typing import Any
 
 from loguru import logger
 
-from swift import __version__, asking, hints
+from swift import __version__, asking, hints, recent
 from swift.audio.chime import Chime
 from swift.audio.recorder import MicRecorder, level_from_block
 from swift.config.paths import app_paths
@@ -40,6 +40,7 @@ from swift.attention import Attention
 from swift.calls import CallWatch, WindowsProbe as WindowsCallProbe
 from swift.lifecycle import Lifecycle
 from swift.memory import Store
+from swift.kept_answers import KeptAnswers
 from swift.parked import ParkedThreads
 from swift.presence import PresenceMonitor, WindowsProbe
 from swift.logging_setup import setup_logging
@@ -51,7 +52,7 @@ from swift.runs import RunRecords
 from swift.security.gateway import SEND_GRACE_S, ActionGateway
 from swift.security.journal import Journal
 from swift.system.lane import SystemLane
-from swift.session import Session
+from swift.session import Run, Session
 from swift.settings import Settings, SettingsError, expand, load_settings
 from swift.signin import Service, SigninWatch, claude_status, open_claude_login
 from swift.executors.improve import REQUEST as IMPROVE_REQUEST
@@ -169,6 +170,9 @@ def _recordings_action(
         elif action == "fix":
             await asyncio.to_thread(recordings.correct, clip, str(data.get("heard") or ""), str(data.get("said") or ""),
                                     str(data.get("kind") or ""))
+        elif action == "clear_answers":
+            n = await recent.clear(session)
+            await session.notice("answers-cleared", f"Cleared {n} kept answer{'s' if n != 1 else ''}." if n else "There were no kept answers.")
         elif action == "clear":
             counts = await asyncio.to_thread(recordings.clear)
             n = counts["clips"] + counts["test_set"]
@@ -329,6 +333,7 @@ def _swift_s_own(settings: Settings) -> list[str]:
     paths, log, stt = app_paths(), settings.logging, settings.stt
     return [str(paths.config_dir), str(paths.data_dir), log.app_log_dir, log.interactions, log.journal, log.runs,
             stt.audio_dir, stt.test_set_dir,  # the recordings themselves
+            str(Path(log.interactions).parent / "answers.json"),  # kept answers (ADR-022)
             settings.demand_classifier.examples_file, settings.system.schedule_file]
 
 
@@ -431,6 +436,7 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
     # ADR-015: and until the overlay says it drew them.
     attention = Attention(require_seen=True)
     parked = ParkedThreads(Path(settings.logging.interactions).parent / "parked.json")
+    answers = KeptAnswers(Path(settings.logging.interactions).parent / "answers.json", settings.answers.keep_days)
     session = Session(
         server.send,
         _make_executor(settings, mock, tools),
@@ -467,6 +473,7 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
     )
     # The test set outlives audio.keep_days, so the pass works even with saving off.
     improve = ImproveExecutor(recordings, transcriber)
+    recent.attach(session, answers, Run)
     session.on_recordings = _recordings_action(recordings, session, improve)
     if wake.enabled:
         session.on_unaddressed = recordings.heard_unaddressed  # in memory; saved only before a wake phrase

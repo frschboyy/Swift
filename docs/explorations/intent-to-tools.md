@@ -12,15 +12,20 @@
 
 1. **Nothing connects intent to presentation today.** IA-01's understanding step records the speech act and the family,
    and nothing downstream reads them for tools or presentation. The demand estimate picks a model. Every agent request gets the same tools.
-2. **`show_result` has never been used.** In 50 agent requests logged since it was built (2026-11-15 to 11-25; 11 of
+2. **`show_result` has never been used in the owner's log.** In 50 agent requests logged since it was built (2026-11-15 to 11-25; 11 of
    them ended in an error), no step calls it. The only place that says when to use it is its own 1,842-character
    description. The system prompt asks for a short final answer and never mentions form.
 3. **The folder request had two faults.** The worker skipped the tool (proven, §1). And had it used the tool properly,
    naming the folder, Swift would have crashed (TREE-01, proven, fixed).
 4. **A missing tool looks like a wrong choice.** Glob lists files and leaves folders out, so "what's in my documents" was
    answered "four files" for a folder that also had three folders; the other way is a shell command and an approval card.
-5. **Proposal:** one table from needs to tools, not from requests to tools (§3). It suggests and never grants, so a
-   wrong guess costs a plainer card, never an action. First step: put it in the prompt and measure it (§5, P1).
+5. **Measured (2026-11-25, 160 runs):** `list_folder` took folder requests from 1 of 12 to 10 of 12 and approval cards
+   from 2 to 0. A perfect suggestion per request fits 36 of 40, against 27 for the same table in the prompt and 24
+   without either. My first ranking put the prompt first; the measurement doesn't support that (§5).
+6. **`show_result` refuses good calls before Swift sees them** (SHAPE-01, proven offline, open): one flat schema for
+   seven shapes, whose fields collide.
+7. **Proposal:** one table from needs to tools, not from requests to tools (§3). It suggests and never grants, so a
+   wrong guess costs a plainer card, never an action.
 
 ## 1. The folder request, traced
 
@@ -56,13 +61,13 @@ The fit column is my judgment, not a measurement.
 | Request | Today | What fits | Cause |
 |---|---|---|---|
 | "what's in my documents folder" | Words, after a card | Tree | No listing tool. **Built** (§4) |
-| "what's in my downloads, and which is the biggest?" | `ls -laS` on a card (eval) | Tree and a one-line answer | The same. The tool is built; the worker's choice isn't verified |
+| "what's in my downloads, and which is the biggest?" | `ls -laS` on a card (eval) | Tree and a one-line answer | The same. With the tool, words 2 of 2: it lists, but doesn't show |
 | "should I get a laptop or a tablet?" | Words, 2 of 2 (eval) | Compare | Nothing says to |
-| "the steps from a bill to a law in Kenya" | Words, 1 of 1 (eval) | Diagram | Nothing says to |
-| "average rainfall in Nairobi, January to June" | Words and a caveat, 1 of 1 (eval) | Chart | Nothing says to |
-| "compare the two plan notes in my documents" | Not answered in the eval | List, read, then compare: a combination | Nothing describes combinations |
+| "the steps from a bill to a law in Kenya" | Words, 2 of 2 (eval) | Diagram | Nothing says to |
+| "average rainfall in Nairobi, January to June" | Words and a caveat, 2 of 2 (eval) | Chart | Nothing says to |
+| "compare the two plan notes in my documents" | Words, 2 of 2 (eval) | List, read, then compare: a combination | Nothing describes combinations |
 | "what's the difference between TCP and UDP" | Light lane when on: no tools at all | Compare, or words | The lane is chosen by wording, before form is considered |
-| "show me the invoice PDF in my downloads" | Not answered in the eval | Preview | Nothing says to |
+| "show me the invoice PDF in my downloads" | The worker tried preview; my test PDF was broken | Preview | Not measured |
 | "what projects do I have" | Agent, light | Cards, from the project folders `LocalOpener` knows | Swift holds the answer and the worker doesn't |
 | "is my timer running?" | Agent | The timer list | Outside the system grammar; "what timers do I have" works |
 | "He tweaked. What time is it?" (owner, 11-18) | Agent; another like it ran `date` on a card (11-25 03:01) | Fast lane | Whole-utterance match; a misheard wake phrase stays in the words |
@@ -73,10 +78,28 @@ The fit column is my judgment, not a measurement.
 - **Parity:** 413/423, 0 harmful, unchanged by this branch. **`eval/intent`:** no change in this branch; dead ends 14, false actions 1, wrong guesses 0.
   Both measure which lane acts, so neither can see form: every row in the table above that is "agent" passes both.
 - **Swift's own folder answer:** over 1,505 rows of five eval sets it takes 0. Over the owner's whole log it takes 2, both folder requests.
-- **`eval/toolmap`:** 20 cases, 4 modes. **Incomplete:** the owner's Claude account reached its 5-hour limit, so 8 of 40 runs
-  answered in `base` and almost none in `tool`; `map` and `hint` didn't run. What the answered runs show: `show_result`
-  0 of 8 in `base`; in `tool`, the four file requests that reached a tool call all chose `list_folder` (then hit TREE-01
-  or the limit). Too few to rank anything.
+- **`eval/toolmap`:** 20 cases, twice, in 4 modes on Haiku, with the owner's OK. 160 of 160 answered, $0.28 by the CLI's count.
+
+| Mode | Fit | Folder | Combo | Compare | Diagram | Chart | Mindmap | Preview* | Words | Shape where words fit | Cards | Mean time | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `base` (no `list_folder`) | 13/40 | 1/12 | 0/4 | 0/4 | 2/4 | 0/2 | 0/2 | 0/2 | 10/10 | 0 | 2 | 8.4 s | $0.032 |
+| `tool` (this branch) | 24/40 | 10/12 | 0/4 | 2/4 | 2/4 | 0/2 | 0/2 | 0/2 | 10/10 | 0 | 0 | 4.5 s | $0.031 |
+| `map` (and the table in the prompt) | 27/40 | 10/12 | 0/4 | 2/4 | 3/4 | 2/2 | 0/2 | 0/2 | 10/10 | 0 | 0 | 5.5 s | $0.093 |
+| `hint` (and a perfect suggestion) | 36/40 | 10/12 | 4/4 | 4/4 | 4/4 | 2/2 | 2/2 | 0/2 | 10/10 | 0 | 0 | 6.5 s | $0.124 |
+
+\* Preview measures nothing: my made-up PDF is broken, so it couldn't fit in any mode.
+
+  - **Wrong, not only plain:** in `base`, all 8 answers about Documents left out its three folders; some said there are none.
+  - **The two folder misses** are "which folders do I have", answered correctly in words in every mode. My label is arguable.
+  - **`list_folder` was called in 20 of 40 runs.** The only words case that used it needed a listing ("is there a file
+    called budget"), and it didn't show one. For "what's in
+    my downloads, and which is the biggest?" the worker listed but chose not to show, so the tool's `show` wording is too narrow.
+  - **`map` gained 3 runs in 2 cases**, which two repeats can't tell from chance. **`hint` gained 12.**
+  - **`hint` is a ceiling, not a design:** it was told my own label, never a wrong one. What a wrong suggestion does wasn't measured.
+  - **Failing calls:** 8 of the 16 `hint` runs that used `show_result` needed two or more calls, and 5 moved to Sonnet for
+    "tool calls kept failing". That is part of the extra time and cost. Whether SHAPE-01 is why is **unproven**: the
+    rejected calls weren't kept.
+  - **Times are rough:** the modes ran one after another, `base` first, while other sessions were working.
 
 ## 3. The design: needs, not requests
 
@@ -111,7 +134,7 @@ plainer or odder card. IA-01's lesson applies: never *remove* tools on a guess, 
 |---|---|---|---|---|
 | **TREE-01:** a worker's tree with a verified root reaches the card | Root | B13 | Yes; test fails without it | Not by the owner (check 436 hasn't passed) |
 | **Swift answers the plain folder request itself** (`folders.py`): the tree, with no worker, card or cost | Root for those phrasings, partial for the request | Task | Yes; seam scenario, fails without it, also beside another request | Not on the real PC |
-| **`list_folder`:** Swift lists, the worker says if the list is the answer (`show`), so a listing can be one step of a combination | Partial: the worker still chooses it | Task | Yes; unit tests | **Not with the real worker on the final code** |
+| **`list_folder`:** Swift lists, the worker says if the list is the answer (`show`), so a listing can be one step of a combination | Partial: the worker still chooses it | Task | Yes; unit tests | With the real worker on made-up files: 10 of 12. Not on the real PC |
 | The card says "Listed by Swift, from the folder", not "by the worker" | Root | Cards mark whose words they are | Yes; drawn in the harness | Not on the real PC |
 
 **Product rules:** only inside the read folders (`ReadScope`, the one that judges the worker's reads), level 0, names and
@@ -122,33 +145,32 @@ or opened; no path in `swift.log`. Opening a row still goes through `files.targe
 
 ## 5. Proposal, ranked
 
-Ranked by expected gain against risk. P1 and P2 are a working loop: measure, then keep what helps.
+Re-ranked after the measurement. What moved: the suggestion per request went from sixth to second, because it fitted 9
+more runs than the prompt table; the prompt table went from first to fifth, because its gain is within chance at three times the cost.
 
-| # | What | Gain | Product rules | Tests it needs |
+| # | What | Gain (measured, or expected) | Product rules | Tests it needs |
 |---|---|---|---|---|
-| **P1** | **The table in the prompt.** §3 as about 120 words in `SYSTEM_PROMPT` (`MAP` in `eval/toolmap/score.py`), and `show_result`'s description cut to how, not when | Every shape, every phrasing, combinations. No new code path | None changes. The text must not push a shape on a short answer | `eval/toolmap`: `map` against `tool` (ship only if fit rises and `over` doesn't); a unit test that the table and the shapes agree |
-| **P2** | **Check the form at the end.** A Done answer in words that is plainly a table, a long list or a comparison, with no shape: Swift asks the same session once to show it. Judges the answer, so phrasing can't defeat it | Catches what P1 misses; the one part that is reliable rather than likely | One extra turn, read tools only, never after a side effect; a refusal leaves the words | Unit tests of the detector on the owner's saved answers; a seam scenario; the added time measured |
-| **P3** | **A better tool at the moment of use.** A plain `ls`, `dir` or Glob `*` inside a read folder is turned back to `list_folder`, with no card | Removes approval cards for reads that need none | Only a whole, single listing command, parsed as `step_grant` does; anything else asks as today. Needs another author's review. "Using the terminal, list…" is used by owner checks to raise a card: keep it | Unit tests of the parser with adversarial commands; those checks re-run |
-| **P4** | **Two pieces on one card**, or an agreed choice between them (a tree and a comparison) | Combinations shown, not only worked out | None | Seam scenarios; a Halo design decision first |
-| **P5** | **One presentation owner:** fold `present` into `show_result` | Fewer ways to answer; text, lists and tables get the card too | None | The executor contract; workflows that list `swift.present` |
-| **P6** | **A per-request suggestion** in the context pack, from the understanding step | Only if `hint` clearly beats `map`: that's the most any classifier could add | Words only; never from a page or tool output | `eval/toolmap` `hint`; `eval/intent` must not drop |
-| **P7** | **Swift's own material, offered:** projects, timers and recent answers as read tools for the worker | "what projects do I have", "is my timer running" | Reads only; the timer's grammar is untouched | Unit tests; `eval/intent` gains those rows |
-| **Not proposed** | Per-intent tool *removal* | Faster, smaller prompts | A wrong intent becomes a dead end (IA-01) | none |
+| **P1** | **Fix `show_result`'s schema** (SHAPE-01): one schema per shape, so fields don't collide, and a log line when the SDK refuses a call | Proven: a tree with a path over 60 characters and a chart with a `pick` can't arrive at all. Expected: fewer failed calls and moves to Sonnet | None changes; Swift's own check stays the one that counts. The log line is field roles only | A test that whatever Swift's check accepts, the schema accepts; `eval/toolmap` again |
+| **P2** | **A suggestion per request**, as a note in the context pack, naming one tool or several (§3's table, read by the understanding step). Deterministic cues first; the embedding vote only if its model is there | Ceiling measured: 24 to 36 of 40. What a real reader reaches isn't known | Words only, made only from the owner's words, never from a page or a tool. It can't name a recipient, address or path | `eval/toolmap` with the real reader, **held-out phrasings**, and **wrong suggestions on purpose**; ship if fit rises well and `over` stays 0; `eval/intent` must not drop |
+| **P3** | **Check the form at the end.** A Done answer in words that is plainly a table, a long list or a comparison: Swift asks the same session once to show it. Judges the answer, so phrasing can't defeat it | Expected: catches what P2 misses | One extra turn, read tools only, never after a side effect; a refusal leaves the words | Unit tests of the detector on saved answers; a seam scenario; the added time measured |
+| **P4** | **`list_folder`'s `show`**: true when the list is any part of what was asked | Measured gap: combinations with a listing, 0 of 2 | None | `eval/toolmap` combo cases, more of them |
+| **P5** | **The table in the prompt** (`MAP`) | Measured: 24 to 27, three times the cost. Not alone | None changes | Only with P1 done, and 5 or more repeats |
+| **P6** | **A better tool at the moment of use.** A plain `ls`, `dir` or Glob `*` inside a read folder is turned back to `list_folder`, with no card | Less needed now: no mode with `list_folder` raised a card | Only a whole, single listing command, parsed as `step_grant` does. Needs another author's review. "Using the terminal, list…" is used by owner checks to raise a card: keep it | Parser tests with adversarial commands; those checks re-run |
+| **P7** | **Two pieces on one card**, or an agreed choice between them | Combinations shown, not only worked out | None | Seam scenarios; a Halo design decision first |
+| **P8** | **One presentation owner:** fold `present` into `show_result` | `base` used `present` for 2 folder listings, which kept the names in words | None | The executor contract; workflows that list `swift.present` |
+| **P9** | **Swift's own material** (projects, timers) as read tools for the worker | "what projects do I have", "is my timer running" | Reads only | Unit tests; `eval/intent` gains those rows |
+| **Not proposed** | Per-intent tool *removal* | Smaller prompts | A wrong intent becomes a dead end (IA-01) | none |
 
 Separate findings, not part of this: IA-05 ("show me …" beside another request), and junk before a fast-lane question.
 
 ## 6. Decisions for the owner
 
-1. **Run the measurement?** `eval/toolmap` in all four modes, two runs a case, is 160 short runs on your Claude account, on
-   Haiku. It shares the 5-hour limit with Swift itself, so run it when you aren't using Swift. P1 waits for it.
-   ```bash
-   PYTHONPATH=src python eval/toolmap/score.py --mode tool --reps 2
-   ```
-2. **Two pieces on one card** (P4): allowed, or always the one that answers best?
-3. **P3's card:** may Swift turn a plain listing of a read folder into its own list without asking? The rules already let reads there go without a card.
+1. **SHAPE-01 (P1):** fix it next? It's a small, separate fix, and it comes before any more measuring.
+2. **P2:** build the suggestion as a branch, kept only if it passes the held-out and wrong-suggestion tests?
+3. **Two pieces on one card** (P7): allowed, or always the one that answers best?
 
 ## 7. Limits
 
-I wrote the eval cases and their wanted forms, and they're few. `fit` scores the shape, not whether the content is right.
+I wrote the eval cases and their wanted forms, and they're few (20, two repeats, one model). One, preview, has a broken file and measures nothing. `fit` scores the shape, not whether the content is right.
 The log's 50 requests are mostly testing and system actions, so they say little about which shapes daily use would want. The
 worker's choices depend on the model version. No owner check was written, because campaign-1 is open (it forbids new checks).

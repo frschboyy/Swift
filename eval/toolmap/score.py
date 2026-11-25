@@ -120,6 +120,8 @@ async def main() -> None:
 
         async def run(case: dict[str, Any]) -> None:
             async with gate:
+                if any("limit" in r["said"] and r["status"] == "error" for r in rows):
+                    return  # the account's usage limit: it is Swift's too, so stop rather than try the rest
                 try:
                     got = await asyncio.wait_for(one(case, args.mode, args.model, root), 150)
                 except Exception as exc:  # a failed run is a row, not the end of the measurement

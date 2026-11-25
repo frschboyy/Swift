@@ -4100,3 +4100,19 @@
     folders.named_request now lets through; other "show me ..." requests still dead-end.
   test: null
   note: Likely fix, not built. A "show" that names no live request is a new request, not a hint. Needs its own seam scenario.
+- id: SHAPE-01
+  title: show_result's input schema refuses calls Swift's own check accepts, so they never reach Swift and nothing is logged.
+  source: the tree and tool mapping session, 2026-11-25 (eval/toolmap)
+  module: src/swift/shapes.py
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: shapes.SCHEMA is one flat object for seven shapes. root is capped at LABEL_MAX (60, for a mind map), so a tree
+    whose folder path is longer is refused, and pick is an integer (compare), so a chart's pick, a list, is refused. The
+    SDK validates first (claude_agent_sdk create_sdk_mcp_server) and answers isError, so _show_result never runs. Both
+    reproduced by validating SCHEMA against arguments that shapes.check accepts.
+  test: null
+  note: In eval/toolmap, 8 of 16 hint runs that used show_result needed two or more calls and 5 escalated ("tool calls kept
+    failing"). Whether this is why is unproven, because the refused calls weren't kept. list_folder isn't affected.

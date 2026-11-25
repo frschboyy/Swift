@@ -28,10 +28,13 @@ from virtual_clock import VIRTUAL, event_loop_policy, one_clock, wall_ms  # noqa
 
 from swift.executors.base import ExecEvent
 from swift.executors.claude_mapping import command_purpose, confirm_card
+from swift.executors.read_scope import ReadScope
+from swift.routing.local import LocalOpener
+from swift.settings import Settings
 from swift.ipc.protocol import Message
 from swift.parked import ParkedThreads
 from swift.wake_acoustic import AcousticWake
-from swift import shapes
+from swift import folders, shapes
 
 REPLAY = Path(__file__).resolve().parents[2] / "overlay" / "tests" / "seam" / "replay.ts"
 NODE = shutil.which("node")
@@ -1848,6 +1851,35 @@ async def test_b13_a_file_tree_reaches_the_done_card_as_one() -> None:
         if not long:
             assert screen["answerText"] == "Pictures\n2026/\n  beach.jpg  2 MB\nnotes.txt", screen["answerText"]
         await finish_all(session, agent)
+
+
+@pytest.mark.parametrize("busy", [False, True])
+@pytest.mark.parametrize("heard", ["show me files in downloads", "What in my downloads folder?"])  # owner, 2026-11-25
+async def test_b13_whats_in_a_folder_is_the_tree_on_the_done_card_with_no_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, heard: str, busy: bool
+) -> None:
+    """Swift lists a folder it may read itself: the Done card shows the tree, never the names in words, and no run,
+    card or command was needed (it took a worker, an approval for ``ls`` and 15 seconds)."""
+    async def here(fn: Any, *args: Any) -> Any:  # the virtual clock's loop can't wait for a real thread
+        return fn(*args)
+
+    monkeypatch.setattr(folders.asyncio, "to_thread", here)
+    (tmp_path / "Downloads" / "Old").mkdir(parents=True)
+    (tmp_path / "Downloads" / "song.mp3").write_bytes(b"x" * 2048)
+    session, out, agent, stt, _control, _sched = _lane()
+    session.opener = LocalOpener(Settings())
+    session.opener.folders["downloads"] = str(tmp_path / "Downloads")
+    session.opener.reads = ReadScope([str(tmp_path / "Downloads")], home=str(tmp_path))
+    if busy:  # "show me …" beside another request was taken for one named by what it's about, and found none
+        await started(session, out, agent, stt, "Hey Swift, research the history of tea")
+    asked = len(agent.requests)
+    await say(session, stt, f"Hey Swift, {heard}")
+    await until(lambda: out.last("result"))
+    screen = agree(session, out)
+    assert screen["stage"] == "result" and screen["answerKind"] == "tree", screen
+    assert screen["answerText"].splitlines() == ["Downloads", "Old/", "song.mp3  2.0 KB"], screen["answerText"]
+    assert out.last("result").get("details")["by"] == "swift" and len(agent.requests) == asked and not asks(out)
+    await finish_all(session, agent)
 
 
 async def test_a5_the_workers_caveat_reaches_the_done_card_and_nothing_else() -> None:

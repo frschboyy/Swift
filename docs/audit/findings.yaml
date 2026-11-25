@@ -4085,3 +4085,18 @@
     on main at 2ab947d; since 609d124 (2026-11-18). A tree with no root was not affected.
   test: tests/unit/test_tree_open.py::test_a_workers_tree_with_a_verified_root_reaches_the_done_card
   note: 'The unit tests checked verify_tree and extent apart. Check 436 has not passed. Fix label: root.'
+- id: IA-05
+  title: Beside another request, "show me ..." is taken for a request named by what it is about, and dead-ends.
+  source: the tree and tool mapping session, 2026-11-25
+  module: src/swift/routing/rules.py, src/swift/session.py
+  area: routing
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: rules.route_target reads "show me how the water cycle works" as ("show", "how the water cycle works"). While
+    another request is live, session._named finds none by those words and the owner gets NO_TARGET_HINT, so the request is
+    lost. Reproduced for "show me files in downloads" in the seam replay (test_b13_whats_in_a_folder_..., busy), which
+    folders.named_request now lets through; other "show me ..." requests still dead-end.
+  test: null
+  note: Likely fix, not built. A "show" that names no live request is a new request, not a hint. Needs its own seam scenario.

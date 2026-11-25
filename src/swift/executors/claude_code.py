@@ -209,6 +209,10 @@ NEVER_READ_MESSAGE = (
 CHANGED_MESSAGE = "That call changed after the user approved it, so it wasn't run. Ask again if it's still needed."
 # What a step card's approval is bound to: the command as listed, whichever shell runs it.
 STEP_TOOL = "command"
+LIST_REFUSED_MESSAGE = (
+    "Swift can list only a folder that exists in one of these, by name or absolute path: {folders}. If the one asked "
+    "for isn't there, say so in words."
+)
 SHAPE_SHOWN_MESSAGE = (
     "Swift will show this on the card with your answer. Now give the final answer: the conclusion in one or "
     "two sentences, without repeating the data."
@@ -653,6 +657,13 @@ class ClaudeCodeExecutor:
             return {"content": [{"type": "text", "text": await _show_result(run, args, self.reads, self.cwd)}]}
 
         sdk_tools.append(show_result)
+
+        @tool("list_folder", shapes.LIST_FOLDER_DESCRIPTION, shapes.LIST_FOLDER_SCHEMA)
+        async def list_folder(args: dict[str, Any]) -> dict[str, Any]:
+            run, _run_id = current()
+            return {"content": [{"type": "text", "text": await _list_folder(run, args, self.reads)}]}
+
+        sdk_tools.append(list_folder)
 
         @tool("add_caveat", shapes.CAVEAT_DESCRIPTION, shapes.CAVEAT_SCHEMA)
         async def add_caveat(args: dict[str, Any]) -> dict[str, Any]:
@@ -1202,6 +1213,28 @@ async def _show_result(run: _Run, args: Any, reads: ReadScope, cwd: str | None) 
         logger.info("document preview unavailable", reason=exc.reason)
         return "Swift couldn't prepare that document preview. Answer in words instead."
     return _accepted_shape(run, shape, preview)
+
+
+async def _list_folder(run: _Run, args: Any, reads: ReadScope) -> str:
+    """B13, the list_folder tool: Swift lists a read folder itself (files.list_tree) and, when the worker says the
+    list is the answer (``show``), shows it as the file tree; else the worker only gets the names, for another step.
+    Only the read folders: anywhere else is refused, and a shell command or Glob there asks on its card as before."""
+    said = args.get("folder") if isinstance(args, dict) else None
+    folder = files.named_folder(said, reads.read_dirs) if isinstance(said, str) else None
+    listed = await asyncio.to_thread(files.list_tree, folder, reads.verdict) if folder is not None else None
+    if listed is None:
+        logger.info("folder listing refused")  # no path in the log
+        return LIST_REFUSED_MESSAGE.format(folders=", ".join(Path(d).name for d in reads.read_dirs))
+    shape, total = listed
+    if shape is None:
+        return "That folder is empty."
+    rows = "; ".join(f"{e['name']} ({e['meta'] if 'meta' in e else 'folder'})" for e in shape["entries"])
+    held = f"It holds {total} items: {rows}"
+    if args.get("show") is not True:
+        return held
+    run.fallback = ""
+    run.preview = None
+    return f"{_accepted_shape(run, shape)} {held}"
 
 
 def _accepted_shape(

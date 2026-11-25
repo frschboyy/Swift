@@ -78,13 +78,14 @@ export type Cards = {
   by: "worker"; size: "card" | "expanded"; text?: string;
 };
 
-// B13: files and folders as the worker listed them (swift/shapes.py Tree): names only, never a path Swift acts on.
+// B13: files and folders as the worker listed them, or Swift did (swift/shapes.py Tree): names only, never a path Swift acts on.
 // found: Swift saw it on disk under ``root`` (files.py); only those rows get Open / Show in folder.
 export type TreeEntry = { name: string; folder?: boolean; meta?: string; open?: boolean; entries?: TreeEntry[]; found?: boolean };
 export type Tree = {
   // root: the folder Swift verified (in the read folders, on disk); without it, the tree has no actions.
   kind: "tree"; title?: string; entries: TreeEntry[]; root?: string;
-  by: "worker"; size: "card" | "expanded"; text?: string;
+  // "swift": Swift listed the folder itself (files.list_tree); every row is from the file system.
+  by: "worker" | "swift"; size: "card" | "expanded"; text?: string;
 };
 
 // ADR-010: what a run is working on, as typed, versioned snapshots (swift/workflows/artifacts.py).

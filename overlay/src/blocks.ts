@@ -263,6 +263,7 @@ const CARD_PROJECTS = 3;
 
 const TREE_BY = "Listed by the worker, not checked by Swift";
 const TREE_FOUND_BY = "Listed by the worker; Swift opens only what it found on disk";
+const TREE_SWIFT_BY = "Listed by Swift, from the folder";
 const CARD_TREE_ROWS = 10;  // swift/shapes.py CARD_TREE_ROWS
 
 // B13: how a tree row's Open / Show in folder reaches the backend (main.ts: the socket; pane.ts: the main window).
@@ -333,8 +334,9 @@ export function treeBlock(t: Tree, full: boolean): HTMLElement {
     drawStrip();
   };
   draw();
-  return el("div", { class: "tree-block facts-line--agent" },
-    el("span", { class: "confirm-purpose-by" }, t.root ? TREE_FOUND_BY : TREE_BY),
+  const swift = t.by === "swift";
+  return el("div", { class: `tree-block${swift ? "" : " facts-line--agent"}` },
+    el("span", { class: "confirm-purpose-by" }, swift ? TREE_SWIFT_BY : t.root ? TREE_FOUND_BY : TREE_BY),
     t.title ? el("p", { class: "compare-title" }, t.title) : null,
     list,
     strip,

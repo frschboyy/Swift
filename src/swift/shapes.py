@@ -354,6 +354,19 @@ DESCRIPTION = (
 )
 
 
+LIST_FOLDER_DESCRIPTION = (
+    "List a folder: Swift reads it and gives you its folders and files with their sizes. folder: a name (Documents, "
+    "Downloads, Documents/Taxes) or an absolute path. Use it, never the shell, to see what is in a folder. show: true "
+    "when the list is what the user asked for (\"what's in my documents\", \"pull up everything I downloaded\"): Swift "
+    "shows it on the card as a file tree, so don't call show_result too and don't repeat the list, answer in one "
+    "sentence. show: false when you only need the names for another step."
+)
+LIST_FOLDER_SCHEMA: dict[str, Any] = {
+    "type": "object", "required": ["folder", "show"],
+    "properties": {"folder": {"type": "string", "minLength": 1, "maxLength": 32767}, "show": {"type": "boolean"}},
+}
+
+
 def fallback(args: Any) -> str:
     """B4: the one grey line on a Done card whose shape Swift refused: why it reads as words. Swift's words."""
     name = args.get("shape") if isinstance(args, dict) else None
@@ -417,5 +430,5 @@ def details(shape: dict[str, Any], rest: str = "", preview: PreparedPreview | No
         }
     held, fits = extent(shape)
     size = "expanded" if held > fits else "card"
-    return {"kind": shape["shape"], **{k: v for k, v in shape.items() if k != "shape"}, "by": "worker", "size": size,
+    return {"kind": shape["shape"], **{k: v for k, v in shape.items() if k != "shape"}, "by": shape.get("by", "worker"), "size": size,
             **({"text": rest} if rest.strip() else {})}

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Literal
 
 from swift.desktop.base import PROGRAMS
+from swift.executors.read_scope import ReadScope
 from swift.routing.rules import DEICTIC, Route
 from swift.settings import Settings
 
@@ -57,6 +58,8 @@ class LocalOpener:
     def __init__(self, settings: Settings) -> None:
         cfg = settings.local
         self.enabled = cfg.enabled
+        # What the worker may read without a card (the executor's ReadScope, set by the backend): what Swift may list.
+        self.reads: ReadScope | None = None
         self.apps = {_key(k): v for k, v in cfg.apps.items()}
         home = Path(os.environ.get("USERPROFILE") or Path.home())
         self.folders = {name: str(home / name.title()) for name in ("documents", "downloads", "desktop")}

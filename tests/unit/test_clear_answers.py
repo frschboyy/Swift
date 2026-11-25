@@ -98,7 +98,7 @@ async def test_only_what_approves_level_3_clears(path):  # noqa: F811
     assert POLICY["clear_answers"] == "confirm" and intake.APPROVES[3] == {"gesture", "named_voice"}
 
 
-async def test_nothing_clears_while_the_owner_is_away_or_its_card_is_set_aside(path):  # noqa: F811
+async def test_nothing_clears_while_its_card_is_set_aside(path):  # noqa: F811
     t = await two(path)
     session = t[0]
     rid = await tray(t)
@@ -213,3 +213,108 @@ async def test_many_answers_go_at_once(path, n):  # noqa: F811
         worked(t[0], i)
     assert await reply(t, await tray(t), "approve") == f"Cleared {n} kept answer{'s' if n > 1 else ''}."
     assert not path.exists() and not [i for i in recent.history(t[0]) if i.title.startswith("request")]
+
+
+# ---- the independent review's cases -------------------------------------------------------------
+
+
+async def test_a_pin_moved_while_the_card_is_up_voids_it(path):  # noqa: F811
+    t = await two(path)
+    rid = await tray(t)
+    await act(t, "recent:a-2", "pin")
+    assert await reply(t, rid, "approve") == "They changed while the card was up, so nothing was deleted. Ask again."
+    assert len(saved(path)) == 2 and len(recent.pins(t[0])) == 2
+
+
+async def test_the_card_counts_what_the_file_holds(path):  # noqa: F811
+    t = boot(path)
+    for i in range(50):
+        run = worked(t[0], i, summary="\U0001f600" * 4000)
+        run.answer.data["details"] = {"kind": "text", "text": "\U0001f600" * 3900}
+    recent.extras(t[0])
+    n = len(saved(path))
+    assert n < 50
+    rid = await tray(t)
+    assert t[1].last("confirm.request")["title"] == f"Delete {n} kept answers?"
+    assert await reply(t, rid, "approve") == f"Cleared {n} kept answers."
+
+
+async def test_it_never_waits_behind_three_workers(path):  # noqa: F811
+    t = await two(path)
+    session, out, agent, stt = t
+    for topic in ("cocoa", "cola", "milk"):
+        await started(session, out, agent, stt, f"Hey Swift, research the history of {topic}")
+    rid = await tray(t)
+    assert rid and await reply(t, rid, "approve") == "Cleared 2 kept answers."
+    await finish_all(session, agent)
+
+
+async def test_a_second_click_brings_its_card_back(path):  # noqa: F811
+    t = await two(path)
+    session = t[0]
+    rid = await tray(t)
+    await session.handle(Message("stack.action", {"id": f"card:{rid}", "action": "skip"}))
+    assert session._open_confirm() is None
+    await tray(t)
+    assert session._open_confirm() == rid
+
+
+async def test_after_a_clear_nothing_of_it_is_on_screen_reopened_or_sent(path):  # noqa: F811
+    t = boot(path)
+    session, out, agent, stt = t
+    session.followup_s = 300.0
+    tea = await started(session, out, agent, stt, "Hey Swift, research the history of tea")
+    coffee = await started(session, out, agent, stt, "Hey Swift, research the history of coffee")
+    await act(t, f"recent:{tea}", "open")
+    agent.runs[coffee]["go"].set()  # ends behind: an unread row
+    await until(lambda: len(session._live()) == 1)
+    agent.runs[tea]["go"].set()
+    await until(lambda: not session._live())
+    assert any("history of" in r["title"] for r in out.last("runs")["rows"])  # one is still an edge
+    assert await reply(t, await tray(t), "approve") == "Cleared 2 kept answers."
+    await asyncio.sleep(0.1)
+    assert all("history of" not in r["title"] for r in out.last("runs")["rows"])
+    before = len(out.messages)
+    await act(t, f"recent:{coffee}", "open")
+    await say(session, stt, "Swift, show me the tea one")
+    await asyncio.sleep(0.3)
+    assert not [m for m in out.messages[before:] if m.type == "result" and m.data["summary"] in ("Done a-1.", "Done a-2.")]
+    await session.handle(Message("text", {"text": "research shorter versions of that", "thread_id": out.last("result")["thread_id"]}))
+    await until(lambda: len(agent.requests) == 3)
+    assert "Done a-" not in agent.requests[-1] and "history of" not in agent.requests[-1], agent.requests[-1]
+    await finish_all(session, agent)
+
+
+async def test_what_ended_while_the_card_was_up_stays_in_the_file_at_once(path, monkeypatch):  # noqa: F811
+    t = await two(path)
+    session, out, agent, stt = t
+    run = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    rid = await tray(t)
+    agent.runs[run]["go"].set()
+    await until(lambda: len(saved(path)) == 3)
+    monkeypatch.setattr(session, "_send_rows", lambda **k: asyncio.sleep(0))  # nothing saves after the clear itself
+    await reply(t, rid, "approve")
+    assert titles(path) == ["research the history of cocoa"]
+
+
+async def test_clear_logs_no_content(path):  # noqa: F811
+    from loguru import logger
+
+    lines: list[str] = []
+    sink = logger.add(lambda m: lines.append(str(m)), format="{message} {extra} {exception}", level="TRACE")
+    try:
+        t = await two(path)
+        await reply(t, await tray(t), "approve")
+        await reply(t, await tray(t), "approve")
+    finally:
+        logger.remove(sink)
+    log = "\n".join(lines)
+    assert "kept answers cleared by the owner" in log
+    assert not any(w in log for w in ("history of tea", "history of coffee", "Done a-1", "Done a-2", "Delete 2 kept"))
+
+
+async def test_a_cleared_request_is_not_in_kept_or_the_gone_list(path):  # noqa: F811
+    t = await two(path)
+    runs = [r for r in [*t[0]._runs, *t[0]._gone.kept, t[0]._focus] if r is not None and r.title.startswith("research")]
+    await reply(t, await tray(t), "approve")
+    assert not [r for r in runs if r in t[0]._gone.kept or r in t[0]._gone or r in t[0]._gone.pins]

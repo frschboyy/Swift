@@ -138,8 +138,8 @@ async def _keep_recordings(
     while True:
         await asyncio.sleep(every_s)
         try:
-            recordings.tick()
             await recent.tick(session)  # kept answers that got too old
+            recordings.tick()
             if time.monotonic() - swept >= 86400:
                 swept = time.monotonic()
                 await asyncio.to_thread(recordings.sweep)
@@ -174,7 +174,7 @@ def _recordings_action(
             await asyncio.to_thread(recordings.correct, clip, str(data.get("heard") or ""), str(data.get("said") or ""),
                                     str(data.get("kind") or ""))
         elif action == "clear_answers":
-            answers.ask()  # its own card first (ADR-022)
+            await answers.ask()  # its own card first (ADR-022)
         elif action == "clear":
             counts = await asyncio.to_thread(recordings.clear)
             n = counts["clips"] + counts["test_set"]

@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 from weakref import WeakKeyDictionary, WeakSet
@@ -24,7 +24,7 @@ from loguru import logger
 
 from swift import clock
 from swift.ipc.protocol import now_ms, outbound
-from swift.kept_answers import DAY_MS, MAX_PINS, KeptAnswers, entry_of
+from swift.kept_answers import DAY_MS, MAX_PINS, KeptAnswers, entry_of, prune
 from swift.stack import StackItem
 
 # Finished requests kept, with their answers, so Earlier today (and pins and History) can reopen them: in memory, and
@@ -45,6 +45,7 @@ class Gone(deque):  # type: ignore[type-arg]
         # The file they are kept in (None: in memory only), and the requests "Clear kept answers" deleted: not in
         # History, the pins or the file, even while one's card is still on screen.
         self.store: KeptAnswers | None = None
+        self.run_cls: Any = None
         self.forgotten: WeakSet[Any] = WeakSet()
         # A request a worker answered -> that answer, its entry in the file, and the run id it had. Taken as it ended:
         # a reminder drawn on its card later is not its answer.
@@ -53,6 +54,8 @@ class Gone(deque):  # type: ignore[type-arg]
         self.lines: dict[str | None, str] = {}
 
     def append(self, run: Any) -> None:
+        if run in self.forgotten:
+            return  # cleared: its card has left the screen now, and it isn't kept anywhere
         super().append(run)
         self.keep(run)
 
@@ -132,7 +135,7 @@ def _restore(run_cls: Any, entry: dict[str, Any]) -> Any:
 def attach(session: Any, store: KeptAnswers, run_cls: Any) -> None:
     """At start: the kept answers come back into History and the pins (oldest first, so the newest stay longest)."""
     gone = session._gone
-    gone.store = store
+    gone.store, gone.run_cls = store, run_cls
     entries = [(_restore(run_cls, e), e) for e in store.load()]
     for run, e in entries:
         gone.worked[run] = (run.answer, e, run.ui_id)
@@ -214,17 +217,25 @@ def _persist(session: Any) -> None:
     gone, store = session._gone, session._gone.store
     if store is None:
         return
-    oldest = _oldest(session)
-    for run in [r for r in gone.kept if r not in gone.pins]:
-        if (gone.worked[run][1]["since_ms"] if run in gone.worked else run.started_ms) < oldest:
-            gone.kept.remove(run)
+    for run in [r for r in gone.kept if _too_old(session, r)]:
+        gone.kept.remove(run)
     store.save(_entries(session))
 
 
+def _too_old(session: Any, run: Any) -> bool:
+    gone = session._gone
+    since = gone.worked[run][1]["since_ms"] if run in gone.worked else run.started_ms
+    return run not in gone.pins and since < _oldest(session)
+
+
 async def tick(session: Any) -> None:
-    """Every minute: what got too old leaves History and the disk while Swift keeps running."""
-    if session._gone.store is not None:
-        session._gone.store.tidy()
+    """Every minute: what got too old leaves History and the disk while Swift keeps running, and a file that couldn't be
+    read at start is tried again."""
+    gone = session._gone
+    if gone.store is not None:
+        if gone.store.unread:
+            attach(session, gone.store, gone.run_cls)
+        gone.store.tidy()
         await session._send_stack()
 
 
@@ -237,20 +248,27 @@ class Clearable:
     count: int
     pins: int
     nothing: bool
-    ids: tuple[str, ...]  # what the approval is bound to
 
 
 def clearable(session: Any) -> Clearable:
-    gone = session._gone
-    entries = _entries(session) if gone.store is not None and gone.store.keep_days > 0 else []
+    store = session._gone.store
+    entries = prune(_entries(session), store.keep_days) if store is not None and store.keep_days > 0 else []
     runs = tuple(_answered(session))
-    return Clearable(runs, len(entries), sum(e["pinned"] for e in entries),
-                     not runs and (gone.store is None or not gone.store.any()), tuple(_key(r) for r in runs))
+    return Clearable(runs, len(entries), sum(e["pinned"] for e in entries), not runs and (store is None or not store.any()))
 
 
-async def clear(session: Any, what: Clearable) -> bool:
-    """"Clear kept answers", approved: the file, then History and the pins. Requests still running, and those that ended
-    since ``what`` was shown, stay. False: the file couldn't be deleted, so nothing was forgotten."""
+def state(session: Any, what: Clearable) -> list[Any]:
+    """What ``what`` would delete, as it is now: what the approval is bound to (a pin moved or an answer changed while
+    its card was up voids it)."""
+    gone = session._gone
+    _note(session)
+    return [[r.started_ms, r.title, r in gone.pins, r in gone.forgotten, gone.worked[r][1] if r in gone.worked else None] for r in what.runs]
+
+
+def clear(session: Any, what: Clearable) -> bool:
+    """"Clear kept answers", approved: the file, then History, the pins, the rows behind the card and what a follow-up
+    would carry of them. Requests still running, and those that ended since ``what`` was shown, stay. False: the file
+    couldn't be deleted, so nothing was forgotten. Nothing is awaited, so a stop can't come in between."""
     gone, dropped = session._gone, set(what.runs)
     _note(session)
     ids = {gone.worked[r][1]["id"] for r in dropped if r in gone.worked}
@@ -261,8 +279,18 @@ async def clear(session: Any, what: Clearable) -> bool:
     gone.pins = [r for r in gone.pins if r not in dropped]
     for run in dropped:
         gone.worked.pop(run, None)
+        run.exchange = None
+        if run in gone:
+            gone.remove(run)  # "show me the tea one"
+        if run in session._runs and run is not session._focus:
+            session._runs.remove(run)
+    for run in [*session._runs, *gone, *gone.kept]:
+        if run.exchange is not None:  # it ended since: it stays, without what it went on from
+            run.exchange = replace(run.exchange, earlier=())
+    session._last_exchange = max((r.exchange for r in [*session._runs, *gone.kept] if r.exchange is not None), key=lambda e: e.at, default=None)
+    session.dialogue.forget()  # Swift's own last answer, which a follow-up could carry too
     logger.info("kept answers cleared by the owner", count=what.count)
-    await session._send_stack()
+    session._background(session._send_rows())
     return True
 
 
@@ -278,7 +306,7 @@ def history(session: Any) -> list[StackItem]:
     still be reopened, newest first, the reason its outcome. A pinned one is on the shelf instead: one place each."""
     out: list[StackItem] = []
     for run in _ended(session):
-        if run in _pins(session):
+        if run in _pins(session) or _too_old(session, run):
             continue
         outcome = "failed" if _failed(run) else "stopped" if run.answer.data.get("status") == "cancelled" else "done"
         out.append(StackItem(f"recent:{run.ui_id}", "past", run.title or run.summary or "An answer", outcome,
@@ -333,7 +361,7 @@ def _pin_ends(session: Any, run: Any) -> str:
     if gone.store is None or gone.store.keep_days <= 0 or run not in gone.worked:
         return "Pinned until Swift restarts: only finished answers Swift researched are kept longer."
     if run not in [r for r in gone.pins if r in gone.worked][-MAX_PINS:]:
-        return f"Swift keeps {MAX_PINS} pins through a restart: this one goes back to History then."
+        return f"Swift keeps {MAX_PINS} pins through a restart: this one is pinned until then."
     return ""
 
 
@@ -352,12 +380,18 @@ def found(session: Any, text: str) -> tuple[str, dict[str, Any] | None] | None:
     words = {w for w in re.findall(r"[\w']+", asked.casefold()) if w not in _SMALL and len(w) > 1}
     best, score = None, 0
     for run in sorted(_answered(session), key=lambda r: r.started_ms, reverse=True):
+        if _too_old(session, run) or _FIND.match(run.words or run.title):
+            continue  # asking again isn't an answer to find
         said = set(re.findall(r"[\w']+", f"{run.title} {run.words} {run.summary}".casefold()))
         hits = len(words & said)
         if hits > score:
             best, score = run, hits
-    if best is None or best.answer is None or best.answer.type != "result":
+    # Its own answer, not a reminder drawn on its card since.
+    answer, _, rid = session._gone.worked.get(best, (best.answer, None, "")) if best is not None else (None, None, "")
+    if answer is None or answer.type != "result":
         return f"I haven't kept anything about “{asked}”.", None
-    data = best.answer.data
-    said = str(data.get("summary") or "")
-    return (f"From before Swift restarted: {said}" if _restored(best) else said), data.get("details")
+    said, before = str(answer.data.get("summary") or ""), rid.startswith("kept-")
+    run = session._current()
+    if before and not any(r is not run and r.thread == run.thread for r in [*session._runs, *session._gone.kept]):
+        session._gone.lines[run.thread] = run.thread  # a reply to it is as one to the answer itself (``context``)
+    return (f"From before Swift restarted: {said}" if before else said), answer.data.get("details")

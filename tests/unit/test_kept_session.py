@@ -239,7 +239,7 @@ async def test_pins_come_back_in_their_order_and_one_too_many_says_so_and_goes_t
         await act(t, f"recent:w-{n}", "pin")
     assert hints(out) == []
     await act(t, f"recent:w-{MAX_PINS}", "pin")
-    assert hints(out) == [f"Swift keeps {MAX_PINS} pins through a restart: this one goes back to History then."]
+    assert hints(out) == [f"Swift keeps {MAX_PINS} pins through a restart: this one is pinned until then."]
     shown = [i.title for i in recent.pins(session)]
     t = boot(path)
     assert [i.title for i in recent.pins(t[0])] == shown[1:]  # the pins before it, in their order
@@ -290,6 +290,71 @@ async def test_an_old_answer_still_in_front_leaves_the_disk_too(path, monkeypatc
     monkeypatch.setattr(recent, "now_ms", lambda: now + 8 * DAY_MS)  # nothing about it changes, only the day
     await recent.tick(t[0])
     assert t[0]._focus.title == "research the history of tea" and not path.exists()
+
+
+async def test_an_old_answer_unread_behind_the_card_leaves_history_and_found(path):
+    t = boot(path)
+    run = worked(t[0], 1, age_days=8, summary="SECRET")
+    t[0]._runs.append(run)  # an edge not read yet
+    await recent.tick(t[0])
+    assert recent.history(t[0]) == [] and recent.found(t[0], "what did you find about request 1")[0].startswith("I haven't")
+
+
+async def test_found_doesnt_answer_with_its_own_earlier_reply(path):
+    t = boot(path)
+    session, out, agent, stt = t
+    cocoa = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await session.handle(Message("text", {"text": "what did you find about cocoa?"}))
+    await until(lambda: out.last("result")["summary"].startswith("I haven't"))
+    await until(lambda: len(session._live()) == 1)
+    agent.runs[cocoa]["go"].set()
+    await until(lambda: not session._live())
+    assert await type_(t, "what did you find about cocoa?") == "Done a-1."
+
+
+async def test_found_says_the_answer_not_a_reminder_drawn_on_its_card(path):
+    t = boot(path)
+    await ask(t, "tea")
+    t = boot(path)
+    await act(t, recent.history(t[0])[0].id, "open")
+    await t[0].notice("due-1", "Your timer is done.")
+    assert recent.found(t[0], "what did you find about tea")[0] == "From before Swift restarted: Done a-1."
+
+
+async def test_a_reply_to_found_from_before_carries_no_other_conversation(path):
+    t = boot(path)
+    await ask(t, "tea")
+    t = boot(path)
+    t[0].followup_s = 300.0
+    await ask(t, "coffee")
+    await hey(t, "what did you find about tea?")
+    await until(lambda: "From before" in t[1].last("result")["summary"] and not t[0]._live())
+    request = await sent(t, hey, "research that in more detail")
+    assert "coffee" not in request, request
+
+
+async def test_a_file_another_program_holds_is_never_written_over_and_comes_back_when_free(path):
+    """A real exclusive Windows handle at start (a backup or a virus scanner): nothing is lost."""
+    import ctypes
+    from ctypes import wintypes
+
+    t = boot(path)
+    await ask(t, "tea")
+    await act(t, "recent:a-1", "pin")
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    handle = kernel.CreateFileW(str(path), 0x80000000, 0, None, 3, 0x80, None)  # read, no sharing
+    try:
+        t = boot(path)
+        assert recent.pins(t[0]) == [] and t[0]._gone.store.unread
+        await ask(t, "coffee")
+        await recent.tick(t[0])
+    finally:
+        kernel.CloseHandle(wintypes.HANDLE(handle))
+    assert titles(path) == ["research the history of tea"] and not (path.parent / "answers.json.bad").exists()
+    await recent.tick(t[0])  # a minute later: free again
+    assert [i.title for i in recent.pins(t[0])] == ["research the history of tea"]
+    assert titles(path) == ["research the history of tea", "research the history of coffee"]
 
 
 async def test_an_old_pin_unpinned_by_mistake_has_its_days_again(path):

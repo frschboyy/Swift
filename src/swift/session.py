@@ -2886,15 +2886,16 @@ class Session:
                     record["override"] = decision.override
 
             # Only the agent takes one of the MAX_RUNS slots: local work never waits behind them (R-03).
-            if self._slots.locked():
+            if (waits := getattr(executor, "takes_slot", True)) and self._slots.locked():
                 # MAX_RUNS already: this one waits for a slot, as a row, and the card in front says so.
                 run.queued = True
                 record["queued"] = True
                 await self._send_rows()
                 with self._as(self._focus or self._none):
                     await self._run_phase("hint", QUEUED_HINT.format(n=MAX_RUNS))
-            await self._slots.acquire()
-            slot, run.queued = True, False
+            if waits:
+                await self._slots.acquire()
+            slot, run.queued = waits, False
             self._open_scope(record, workflow)
             try:
                 if decision is not None:

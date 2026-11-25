@@ -511,12 +511,32 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
     case "stack-item":
       if (payload.id && payload.item) stackAction(payload.id, payload.item);
       break;
-    case "type-send":
+    case "type-send": {
+      // TYPE-05: only an open box sends; the dying window's second Enter finds none.
+      if (!typing) break;
+      const text = payload.text ?? "";
+      if (text.trim() && !client.send({ type: "text", data: { text, thread_id: typing.follows ? typingThread : null } })) {
+        // TYPE-04: not connected. The box stays, the words are kept, and it says so.
+        typedDraft = text;
+        typing = { ...typing, draft: text, notice: "Reconnecting. Your words are kept." };
+        void syncPanes();
+        break;
+      }
       typedDraft = "";
-      if (payload.text?.trim()) client.send({ type: "text", data: { text: payload.text, thread_id: typing?.follows ? typingThread : null } });
       closeTyping();
       break;
+    }
+    case "type-draft":
+      // TYPE-03: the box tells its words as they change, so nothing depends on a dying window's last report.
+      if (!typing) break;
+      typedDraft = payload.text ?? "";
+      if (typing.notice) {
+        typing = { ...typing, notice: undefined };
+        void syncPanes();
+      }
+      break;
     case "type-close":
+      if (!typing) break;  // TYPE-03: a late report from a window already gone brings nothing back
       typedDraft = payload.text ?? typedDraft;
       closeTyping();
       break;

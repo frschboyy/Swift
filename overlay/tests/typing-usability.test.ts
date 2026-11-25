@@ -39,7 +39,7 @@ async function overlay({ buildMs = 0, connected = true } = {}) {
   const callbacks = new Map<number, (e: unknown) => void>();
   const listeners = new Map<string, number[]>();
   const shell: string[] = [];
-  const views: { draft: string }[] = [];
+  const views: { draft: string; notice?: string }[] = [];
   const sent: string[] = [];
   let next = 1;
   const invoke = async (cmd: string, a: Record<string, never> = {}): Promise<unknown> => {
@@ -113,7 +113,7 @@ test("TYPE-02: pressing again while the box is still opening doesn't close it", 
   assert.deepEqual(o.shell, ["open pane-type"], "the box was closed the moment it opened");
 });
 
-test("TYPE-03: words already sent don't come back in the box", { todo: `TYPE-03: ${open}` }, async () => {
+test("TYPE-03: words already sent don't come back in the box", async () => {
   // Enter closes the window; the window loses the keyboard as it goes, and reports its words as unsent.
   const o = await overlay();
   o.press();
@@ -126,7 +126,7 @@ test("TYPE-03: words already sent don't come back in the box", { todo: `TYPE-03:
   assert.equal(o.views.at(-1)!.draft, "", "the sent words are in the box again, and Enter sends them again");
 });
 
-test("TYPE-04: words typed while Swift is reconnecting are kept", { todo: `TYPE-04: ${open}` }, async () => {
+test("TYPE-04: words typed while Swift is reconnecting are kept", async () => {
   const o = await overlay({ connected: false });
   o.press();
   await wait(20);
@@ -138,7 +138,7 @@ test("TYPE-04: words typed while Swift is reconnecting are kept", { todo: `TYPE-
   assert.equal(o.views.at(-1)!.draft, "remind me to call mum", "the words are gone, and nothing said so");
 });
 
-test("TYPE-05: Enter pressed twice sends once", { todo: `TYPE-05: ${open}` }, async () => {
+test("TYPE-05: Enter pressed twice sends once", async () => {
   const o = await overlay();
   o.press();
   await wait(20);
@@ -156,4 +156,26 @@ test("HA-UI-06: a box whose window went away opens on the next press", { todo: `
   o.press();
   await wait(20);
   assert.equal(o.shell.at(-1), "open pane-type", "this press did nothing the owner can see");
+});
+
+test("TYPE-03: unsent words survive a close by the hotkey when the window never reports", async () => {
+  const o = await overlay();
+  o.press();
+  await wait(20);
+  o.box("type-draft", "abc");  // the box tells its words as they change; its blur never comes
+  o.press();
+  await wait(20);
+  o.press();
+  await wait(20);
+  assert.equal(o.views.at(-1)!.draft, "abc");
+});
+
+test("TYPE-04: a send that can't go keeps the box open with its words and says so", async () => {
+  const o = await overlay({ connected: false });
+  o.press();
+  await wait(20);
+  o.box("type-send", "remind me to call mum");
+  await wait(20);
+  assert.deepEqual(o.shell, ["open pane-type"], "the box closed");
+  assert.match(String((o.views.at(-1) as { notice?: string }).notice), /words are kept/);
 });

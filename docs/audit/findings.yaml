@@ -4192,9 +4192,9 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: 'The pane reports its words only on blur or Esc. type-send clears typedDraft, then a late type-close (pane.ts blur, its input still full) sets it again. toggleTyping''s close never asks for the words. So one of the two happens whichever way the dying window behaves; which one on the real PC is not known. The first half is reproduced, the second read.'
+  evidence: 'The pane reports its words only on blur or Esc. type-send clears typedDraft, then a late type-close (pane.ts blur, its input still full) sets it again. toggleTyping''s close never asks for the words. So one of the two happens whichever way the dying window behaves; which one on the real PC is not known. The first half is reproduced, the second read. Fixed 2026-11-26 (root): type-close is ignored when no box is open; the box now sends type-draft as its words change, so the hotkey close keeps them without a report from the dying window. Todo dropped; added a test where the window never reports.'
   test: 'overlay/tests/typing-usability.test.ts::"TYPE-03: words already sent don''t come back in the box"'
   note: 'todo test for the first half. Fix: a late type-close is ignored, and the box sends its words as they change.'
 - id: TYPE-04
@@ -4204,9 +4204,9 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: 'type-send clears the draft and ignores client.send''s false; push-to-talk shows the connection card in the same case. Harness: 0 sent, no card, next box empty.'
+  evidence: 'type-send clears the draft and ignores client.send''s false; push-to-talk shows the connection card in the same case. Harness: 0 sent, no card, next box empty. Fixed 2026-11-26 (root): a type-send that client.send refuses keeps the box open with its words and the line ''Reconnecting. Your words are kept.''. Todo dropped; a second test checks the notice.'
   test: 'overlay/tests/typing-usability.test.ts::"TYPE-04: words typed while Swift is reconnecting are kept"'
   note: 'todo test. Fix: keep the words and say so.'
 - id: TYPE-05
@@ -4216,9 +4216,9 @@
   area: screen
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: 'type-send does not check that the box is open. Harness: two sends. The A7-01 fix (ev.repeat) stops a held Enter only.'
+  evidence: 'type-send does not check that the box is open. Harness: two sends. The A7-01 fix (ev.repeat) stops a held Enter only. Fixed 2026-11-26 (root): type-send acts only on an open box (typing set); the second Enter from the dying window is ignored. Todo dropped.'
   test: 'overlay/tests/typing-usability.test.ts::"TYPE-05: Enter pressed twice sends once"'
   note: 'todo test. How long the window outlives the first Enter is not measured.'
 - id: TYPE-06

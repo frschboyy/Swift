@@ -121,7 +121,9 @@ function drawType(v: Extract<PaneView, { kind: "type" }>): void {
   }
   // Board 9 §2: a note strip only when the mode changes what Enter does.
   const notices = (): HTMLElement[] => ([
-    v.onCard
+    v.notice
+      ? el("p", { class: "type-note type-note--warn", role: "alert" }, icon("info"), v.notice)
+      : v.onCard
       ? el("p", { class: "type-note type-note--follow", role: "note" }, icon("keyboard"), `Enter presses “${v.onCard}” on the card · Tab for the next`)
       : v.confirm
         ? el("p", { class: "type-note type-note--warn", role: "note" }, icon("shield"), "Typing can't approve. Enter sends this as a change.")
@@ -171,6 +173,7 @@ function drawType(v: Extract<PaneView, { kind: "type" }>): void {
   // Typing again puts the keyboard back in the text.
   input.addEventListener("input", () => {
     typedSinceReach = true;
+    act("type-draft", { text: input.value });
     if (view?.kind === "type" && view.onCard) act("type-tab", { value: "0" });
   });
   root.replaceChildren(

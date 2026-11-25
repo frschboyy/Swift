@@ -4078,7 +4078,7 @@
   area: actions
   severity: critical
   product_rule: true
-  status: fixed
+  status: partial
   confidence: confirmed
   evidence: tests/unit/test_review_calls_sender.py::test_a_named_yes_heard_on_a_call_does_not_approve_the_held_card
     (xfail, strict; "Hey Swift, approve", "Swift, yes", "Hey Swift, yes"). Hold the card (hold_cards(True, "call")),
@@ -4088,8 +4088,7 @@
     so A3 did not create it, but a call is the case T2 names (a remote voice or a meeting says "Swift, yes"), and the owner
     can't see the card they are approving.
   test: tests/unit/test_review_calls_sender.py
-  note: 'Root fix, once, in the decider''s caller, compute in_front = request_id == _open_confirm() and not attention.held and seen, and pass it from _answer_text (and the beside/voice paths) as refused.click does for a click; refuse with the hold''s hint. A hold must never be answerable. Needs a different reviewer (product rule). Do not turn on explore.hold_during_calls before this.
-  fix: root. _answer_text passes in_front=not attention.held to intake.approves, as refused.click does; a held card is refused any voice yes. Needs a re-review by someone other than its author (product rule). FIXED, label root: _answer_text passes in_front=not attention.held to intake.approves (as refused.click does), so no voice yes approves a held card; the xfail is now a passing test (fails without the fix). Product-rule fix: needs a re-review by someone other than its author. Not tried on a real call.'
+  note: 'Root fix asked for by the review: compute in_front = request_id == _open_confirm() and not attention.held and seen, pass it from _answer_text and the other voice paths as refused.click does, and refuse with the hold''s hint. PARTIAL (06a897b, label partial, not root as that commit says): _answer_text passes in_front=not attention.held, so no spoken yes, named or hotkey, approves a card hidden by the away or call hold (probed for both; the xfail is now a passing test). Left: seen is not checked, so with require_seen a card the overlay never drew, or drew and hid, is still approved by Swift, yes (probed 2026-11-25); the refusal''s hint says to say Swift, approve, which is refused again. Product rule: needs a review by someone other than its author. Keep explore.hold_during_calls off. Not tried on a real call.'
 - id: RCS-02
   title: A call longer than 4 h stops holding while the microphone is still open (the stale limit fails open).
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4124,13 +4123,13 @@
   area: screen
   severity: low
   product_rule: false
-  status: fixed
+  status: partial
   confidence: suspected
   evidence: poll awaits asyncio.to_thread(probe.in_call) with no wait_for. The loop is not blocked (checked,
     test_the_probe_runs_off_the_event_loop), but a probe that hangs while not in a call means a call is never detected
     (fails open) and ties up one default-executor thread. Read from the code; not reproduced.
   test: null
-  note: 'asyncio.wait_for around the thread call, log once, keep the last state. FIXED, label root: CallWatch.poll waits at most probe_s (10 s) on the probe, keeps the last state, logs once, and starts no second probe while one still runs; test_a_hung_call_probe_keeps_the_state_and_is_not_started_again (fails without the fix). Not tried against a real hung registry.'
+  note: 'asyncio.wait_for around the thread call, log once, keep the last state. PARTIAL, label safeguard (not root as b54de9d says): CallWatch.poll waits at most probe_s (10 s) on the probe, keeps the last state, logs once, and starts no second probe while one still runs; test_a_hung_call_probe_keeps_the_state_and_is_not_started_again (fails without the fix). Left: a probe that hangs during a call keeps the hold on for as long as it hangs (probed), so the hold has no bound of its own; opening the held card from the stack lifts it. Not tried against a real hung registry.'
 - id: RCS-05
   title: Result and notice cards are still drawn during a call hold, so a shared screen shows them.
   source: independent review of A3 hold during calls, 2026-11-25

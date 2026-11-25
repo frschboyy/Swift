@@ -9,8 +9,9 @@ One plain JSON file, ``answers.json``, in the data folder: the worker's answers 
 - **Limits.** ``keep_days`` for recent ones (0 keeps nothing, pins included), ``MAX_PINS`` pins until unpinned,
   ``MAX_RECENT`` recent, ``MAX_FILE`` bytes (the oldest unpinned go first; ``MAX_PINS`` pins always fit).
 - **Never in ``swift.log``:** only counts, reasons and error classes are logged.
-- A corrupt, wrong-version or oversized file is set aside as ``answers.json.bad`` (gone after ``keep_days``, or when
-  the owner clears them); Swift starts with none.
+- A corrupt, wrong-version or oversized file is set aside as ``answers.json.bad`` (the last one; gone ``keep_days``
+  later, or when the owner clears them); Swift starts with none. One that can't be read or set aside (another program
+  has it open) is left alone and never written over: ``unread``, and the next minute tries again.
 """
 
 from __future__ import annotations
@@ -109,7 +110,7 @@ def prune(entries: list[dict[str, Any]], keep_days: int, now: float | None = Non
     cutoff = (now if now is not None else time.time()) * 1000 - keep_days * DAY_MS
     pins = [e for e in entries if e["pinned"]][:MAX_PINS]
     recent = sorted((e for e in entries if not e["pinned"] and e["since_ms"] >= cutoff),
-                    key=lambda e: e["started_ms"], reverse=True)[:MAX_RECENT]
+                    key=lambda e: e["since_ms"], reverse=True)[:MAX_RECENT]
     out: list[dict[str, Any]] = []
     size = 100  # the file's own braces
     for e in [*pins, *recent]:
@@ -127,12 +128,14 @@ class KeptAnswers:
         # What the last write was asked for; None: nothing yet, or it failed, so the next one is tried.
         self._asked: list[dict[str, Any]] | None = None
         self._failing = False
+        # The file is there and couldn't be read or set aside: what it holds isn't known, so it isn't written over.
+        self.unread = False
 
     def load(self) -> list[dict[str, Any]]:
         """What the file holds that is still within its limits; an unreadable file is set aside and counts as empty."""
         self.tidy()
+        self.unread = False
         if self.keep_days <= 0:
-            self.delete()
             return []
         try:
             if self.path.stat().st_size > MAX_FILE:
@@ -142,12 +145,18 @@ class KeptAnswers:
                 raise ValueError("version")
         except FileNotFoundError:
             return []
-        except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
+        except OSError as e:
+            logger.warning("kept answers not read: tried again later", error=type(e).__name__)
+            self.unread = True
+            return []
+        except (ValueError, KeyError, TypeError, RecursionError) as e:
             logger.warning("kept answers unreadable: set aside", error=type(e).__name__)
             try:
                 os.replace(self.path, self.bad)
+                os.utime(self.bad)  # its days start now, not when it was last written
             except OSError as left:
                 logger.warning("kept answers not set aside", error=type(left).__name__)
+                self.unread = self.path.exists()
             return []
         now_ms = int(time.time() * 1000)
         ok = {e["id"]: e for e in (_read(r, now_ms) for r in raw["answers"]) if e is not None}  # an id once
@@ -162,12 +171,17 @@ class KeptAnswers:
         file stays, and the next change tries again."""
         if self.keep_days <= 0 or entries == self._asked:
             return True
+        if self.unread:
+            return False
         self._asked = None
         kept = prune(entries, self.keep_days)
         try:
             if kept:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
-                self.tmp.write_text(json.dumps({"version": VERSION, "answers": kept}, ensure_ascii=False), encoding="utf-8")
+                with self.tmp.open("w", encoding="utf-8") as f:
+                    f.write(json.dumps({"version": VERSION, "answers": kept}, ensure_ascii=False))
+                    f.flush()
+                    os.fsync(f.fileno())  # or a power cut could leave an empty file where the pins were
                 os.replace(self.tmp, self.path)
             else:
                 self.path.unlink(missing_ok=True)  # nothing to keep: no file
@@ -181,8 +195,9 @@ class KeptAnswers:
         return True
 
     def tidy(self) -> None:
-        """The leftovers that hold answers: a half-written file goes now, one set aside after ``keep_days``."""
-        for p, days in ((self.tmp, 0), (self.bad, self.keep_days)):
+        """The leftovers that hold answers: a half-written file goes now, one set aside after ``keep_days``; with
+        ``keep_days`` 0, the file itself."""
+        for p, days in ((self.tmp, 0), (self.bad, self.keep_days), *(((self.path, 0),) if self.keep_days <= 0 else ())):
             try:
                 if days == 0 or p.stat().st_mtime <= time.time() - days * 86400:
                     p.unlink(missing_ok=True)
@@ -197,7 +212,7 @@ class KeptAnswers:
         """"Clear kept answers": the file holds only ``left`` (none: no file), and nothing set aside is left. False:
         something couldn't be deleted, and nothing is claimed."""
         self._asked, done = None, True
-        for p in (self.tmp, self.bad, *(() if left else (self.path,))):
+        for p in (self.tmp, self.bad, *(() if left and self.keep_days > 0 else (self.path,))):
             try:
                 p.unlink(missing_ok=True)
             except OSError as e:

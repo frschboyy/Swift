@@ -111,6 +111,50 @@ def test_a_corrupt_wrong_or_oversized_file_is_set_aside_and_swift_starts_with_no
     assert (path.parent / "answers.json.bad").exists() and not path.exists()
 
 
+def test_a_file_set_aside_has_its_days_from_then(path):
+    path.write_text("{corrupt", encoding="utf-8")
+    old = time.time() - 30 * 86400
+    os.utime(path, (old, old))
+    store = KeptAnswers(path)
+    store.load()
+    store.tidy()
+    assert (path.parent / "answers.json.bad").exists()
+
+
+def test_a_file_that_cant_be_read_or_set_aside_is_never_written_over(path, monkeypatch):
+    write(path, entry(1, pinned=True))
+    store = KeptAnswers(path)
+
+    def no(*a, **k):
+        raise PermissionError("SECRET")
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_text", lambda *a, **k: "{corrupt")
+        m.setattr(os, "replace", no)
+        assert store.load() == [] and store.unread
+    assert store.save([entry(2)]) is False and [e["id"] for e in saved(path)] == ["kept-1"]
+    assert [e["id"] for e in store.load()] == ["kept-1"] and not store.unread
+
+
+def test_an_unpinned_answer_counts_its_days_from_the_unpin(path):
+    old = {**entry(1, age_days=60), "since_ms": NOW}
+    KeptAnswers(path).save([old, *(entry(100 + i) for i in range(MAX_RECENT))])
+    assert "kept-1" in [e["id"] for e in saved(path)]
+
+
+def test_keep_days_zero_deletes_a_file_it_couldnt_at_start(path, monkeypatch):
+    write(path, entry())
+    store = KeptAnswers(path, 0)
+    with monkeypatch.context() as m:
+        m.setattr(Path, "unlink", lambda *a, **k: (_ for _ in ()).throw(PermissionError("SECRET")))
+        store.load()
+    assert path.exists()
+    store.tidy()
+    assert not path.exists()
+    write(path, entry())
+    assert store.delete([entry(2)]) and not path.exists()
+
+
 def test_bytes_that_are_not_text_are_set_aside(path):
     path.write_bytes(b"\xff\xfe\xff")
     assert KeptAnswers(path).load() == [] and not path.exists()

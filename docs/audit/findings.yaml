@@ -4103,8 +4103,7 @@
     so a stream open for 5 h counts as left behind by a crash; after the 5 s hysteresis the hold ends and cards show
     mid-call. Holding is the safe direction, showing is not.
   test: tests/unit/test_review_calls_sender.py
-  note: Drop the age test when the owning process is alive (the alive/exe check already drops stale keys), or keep it
-    only for keys whose app is not running. Label, partial.
+  note: 'Drop the age test when the owning process is alive (the alive/exe check already drops stale keys), or keep it only for keys whose app is not running. Label, partial. OWNER DECISION, not fixed: the strict xfail demands no age limit at all, but test_calls.py (review 7ab2b70 finding 3) keeps the 4 h limit so a key left behind by a crash for an app that is still running (a browser) can''t hold cards hidden for good. Dropping it fixes long calls and risks that; the escape today is opening the held card from the stack (open_held lifts the call hold). Options: no limit; a longer limit; no limit only while the mic app shows window or audio activity.'
 - id: RCS-03
   title: A due timer's chime sounds during a call hold (and while away); only its speech and card are held.
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4117,7 +4116,7 @@
   evidence: test_a_due_chime_is_held_during_a_call (xfail), control.chime(3) is called before any _away check. The A3 row
     says speech and due notices are held.
   test: tests/unit/test_review_calls_sender.py
-  note: Gate the chime on not self._away, or say in the A3 row that the sound is meant. Label, symptom.
+  note: 'Gate the chime on not self._away, or say in the A3 row that the sound is meant. Label, symptom. OWNER DECISION, not fixed: gating the chime on _away also silences it while the owner is away from the PC, where a timer''s chime is arguably the point (notify_due says ''a sound and its words now''). Options: keep the chime and say so in the A3 row; or silence it during a call only (needs the call reason kept on the session).'
 - id: RCS-04
   title: The call probe has no timeout; a hung registry or process read stalls detection with the last state kept.
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4146,7 +4145,7 @@
     during a call (hands-free rules untouched), so call audio can start requests; the Wi-Fi question went to the stack and
     "Swift, yes" did not approve it (pass).
   test: null
-  note: A hold for result cards, or a decision that screen-share exposure is accepted.
+  note: 'A hold for result cards, or a decision that screen-share exposure is accepted. OWNER DECISION, not fixed: whether result and notice cards are held during a call is a product choice (screen-share exposure against an answer the owner asked for and is waiting on). Nothing approves them either way.'
 - id: RCS-06
   title: A failed batch of due items is one card naming only the first item; the improvement pass's failed card carries the failure's detail text.
   source: independent review of §8.4 the sender, 2026-11-25

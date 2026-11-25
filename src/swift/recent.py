@@ -74,6 +74,14 @@ def _by_worker(run: Any) -> bool:
         run.sent is not None and answer is not None and answer.type == "result" and answer.data.get("agent") is not None)
 
 
+def _answered(session: Any) -> list[Any]:
+    """Every request that ended with an answer and Swift still has, pinned or in front too, each once and each request
+    by itself: several can share a run id (a follow-up, A2; "say that again")."""
+    gone = session._gone
+    return [r for r in dict.fromkeys([*gone.pins, *session._runs, session._focus, *gone.kept])
+            if r is not None and r.answer is not None and not r.alive and r not in gone.forgotten]
+
+
 def _ended(session: Any) -> list[Any]:
     """Requests that ended with an answer and aren't in front, newest first (each once)."""
     seen: set[int] = set()
@@ -216,8 +224,7 @@ class Clearable:
 def clearable(session: Any) -> Clearable:
     gone = session._gone
     entries = _entries(session) if gone.store is not None and gone.store.keep_days > 0 else []
-    runs = tuple(r for r in dict.fromkeys([*gone.pins, *session._runs, session._focus, *gone.kept])
-                 if r is not None and r.answer is not None and not r.alive and r not in gone.forgotten)
+    runs = tuple(_answered(session))
     return Clearable(runs, len(entries), sum(e["pinned"] for e in entries),
                      not runs and (gone.store is None or not gone.store.any()), tuple(_key(r) for r in runs))
 
@@ -276,8 +283,8 @@ def show(session: Any, text: str) -> tuple[str, None] | None:
 async def open_(session: Any, key: str, action: str) -> None:
     """Open: that request comes back to the front with its answer, the same run, so a reply goes on with it. Pin and
     Unpin: on or off the shelf (the card on screen pins itself this way too). Skip and End do nothing to an answer."""
-    found = [r for r in dict.fromkeys([*_pins(session), *_ended(session), *session._runs, session._focus]) if r is not None and key in (r.ui_id, _key(r))]
-    # Several requests can share a run id (a follow-up, A2; "repeat that"): the newest, a worker's answer first.
+    found = [r for r in dict.fromkeys([*_answered(session), *session._runs, session._focus]) if r is not None and key in (r.ui_id, _key(r))]
+    # Of several with one run id: the one still running, else the newest a worker answered.
     if action == "open":
         if found:
             await session._bring(max(found, key=lambda r: (r.alive, _by_worker(r), r.started_ms)))
@@ -325,7 +332,7 @@ def found(session: Any, text: str) -> tuple[str, dict[str, Any] | None] | None:
     asked = m.group("q").strip()
     words = {w for w in re.findall(r"[\w']+", asked.casefold()) if w not in _SMALL and len(w) > 1}
     best, score = None, 0
-    for run in dict.fromkeys([*_ended(session), *_pins(session)]):
+    for run in sorted(_answered(session), key=lambda r: r.started_ms, reverse=True):
         said = set(re.findall(r"[\w']+", f"{run.title} {run.words} {run.summary}".casefold()))
         hits = len(words & said)
         if hits > score:

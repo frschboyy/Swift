@@ -54,8 +54,6 @@ class Gone(deque):  # type: ignore[type-arg]
         self.lines: dict[str | None, str] = {}
 
     def append(self, run: Any) -> None:
-        if run in self.forgotten:
-            return  # cleared: its card has left the screen now, and it isn't kept anywhere
         super().append(run)
         self.keep(run)
 
@@ -279,10 +277,7 @@ def clear(session: Any, what: Clearable) -> bool:
     gone.pins = [r for r in gone.pins if r not in dropped]
     for run in dropped:
         gone.worked.pop(run, None)
-        run.exchange = None
-        if run in gone:
-            gone.remove(run)  # "show me the tea one"
-        if run in session._runs and run is not session._focus:
+        if run in session._runs and run is not session._focus:  # the Clear card is in front when it runs
             session._runs.remove(run)
     for run in [*session._runs, *gone, *gone.kept]:
         if run.exchange is not None:  # it ended since: it stays, without what it went on from

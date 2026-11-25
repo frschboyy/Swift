@@ -318,3 +318,35 @@ async def test_a_cleared_request_is_not_in_kept_or_the_gone_list(path):  # noqa:
     runs = [r for r in [*t[0]._runs, *t[0]._gone.kept, t[0]._focus] if r is not None and r.title.startswith("research")]
     await reply(t, await tray(t), "approve")
     assert not [r for r in runs if r in t[0]._gone.kept or r in t[0]._gone or r in t[0]._gone.pins]
+
+
+async def test_a_reply_naming_the_cleared_card_carries_nothing_and_it_is_gone(path):  # noqa: F811
+    t = boot(path)
+    session, out, agent, stt = t
+    session.followup_s = 300.0
+    await ask(t, "tea")
+    tea = session._focus
+    await reply(t, await tray(t), "approve")
+    await session.handle(Message("text", {"text": "research shorter versions of that", "thread_id": tea.thread}))
+    await until(lambda: len(agent.requests) == 2)
+    assert "Done a-1" not in agent.requests[-1] and "history of tea" not in agent.requests[-1], agent.requests[-1]
+    agent.runs["a-2"]["go"].set()
+    await until(lambda: not session._live())
+    await asyncio.sleep(60)  # the tea card has left the screen by now
+    assert tea not in session._gone and tea not in session._gone.kept
+    before = len(out.messages)
+    await say(session, stt, "Swift, show me the tea one")
+    await asyncio.sleep(0.3)
+    assert not [m for m in out.messages[before:] if m.type == "result" and m.data["summary"] == "Done a-1."]
+    await finish_all(session, agent)
+
+
+async def test_a_file_that_cant_be_read_isnt_cleared_blind(path, monkeypatch):  # noqa: F811
+    t = await two(path)
+    t[0]._gone.store.unread = True
+    monkeypatch.setattr(Path, "read_text", lambda *a, **k: (_ for _ in ()).throw(PermissionError("SECRET")))
+    assert await tray(t) is None
+    await until(lambda: t[1].last("error")["title"] == "Couldn't delete the kept answers")
+    monkeypatch.undo()
+    assert len(saved(path)) == 2
+

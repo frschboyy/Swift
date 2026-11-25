@@ -4006,6 +4006,7 @@
   test: null
   note: Reproduce with a real push-to-talk (owner check) or a debug.ask followed by say "stop" while transcribing.
     Not fixed here (not blocking; src/swift is out of this session's scope).
+    Re-checked 2026-11-25 on the real window and it reproduces. The backend started by hand was killed by the step and the overlay stayed on Reconnecting to Swift at 8 s until the backend was started again by hand.
 - id: LL-02
   title: 'Live loop driver assumptions that no longer hold - the engine step kills a backend by its config path, and the
     test copy has no backend supervisor.'
@@ -4023,6 +4024,7 @@
     port 1431, which another session''s vite held (now SWIFT_UI_PORT, SWIFT_TEST_EXE).'
   test: null
   note: Update live-ui-loop.md section 4 row 11, or restart the backend inside the step.
+    Re-checked 2026-11-25 on the real window and it reproduces. The backend started by hand was killed by the step and the overlay stayed on Reconnecting to Swift at 8 s until the backend was started again by hand.
 - id: IA-02
   title: Two owners of 'is it a question' and 'is it a retraction' for a system request - understand.py beside library.is_question,
     the router's cancel words and dialogue's never mind.
@@ -4071,3 +4073,62 @@
     review (F7, no change needed for merge). A guess question left in the stack resumes to the agent, because the
     resume uses system.claims, which is grammar-only (phase 5 or later). Seven eval texts are word for word in
     families.jsonl (radio-q02, vol-v03, vol-v07, vol-q01, theme-v01, lock-v01, lock-v02), and none is a guessed row.
+- id: LW-01
+  title: 'Live window pass 2026-11-25 - in forced colours the Working steps lose their state dots, so "done" and "now" differ
+    only by font weight.'
+  source: 'spikes/live_ui/walk.mjs forced (Emulation forced-colors active) on the real overlay; docs/testing/live-window-pass-2026-11.md'
+  module: overlay/src/styles.css (steps block)
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'forced-working.jpg: "Searched the web / Read 5 pages / Writing the summary" show no dot at all (the dots are
+    background-colour marks, forced to nothing). SPEC §5 Steps wants a 10 px dot per row; §13 wants every state mark kept
+    in forced colours. The amber band becoming Highlight (cyan here) is as specified.'
+  test: null
+  note: Give the dot a border in CanvasText/ButtonText (or forced-color-adjust none on the dot). Not fixed here (no product code).
+- id: LW-02
+  title: 'Live window pass 2026-11-25 - the Halo verify docs still call B5 "Show all / Show less"; the real card says Expand /
+    Minimize and opens a separate workspace window.'
+  source: docs/handoff/halo-b8/03-verify.md section 4, overlay/src/main.ts:1899-1920
+  module: docs/handoff/halo-b8/03-verify.md, spikes/live_ui/seq.mjs
+  area: process
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'The owner renamed it on 2026-11-24 (main.ts:1899). A sequence that clicks "Show all" finds nothing ("no Show all
+    on screen"). The expanded card is a second WebView2 target (560x696), so it can be read over CDP while open.'
+  test: null
+  note: Update 03-verify.md section 4 and any seq step to Expand / Minimize.
+- id: LW-03
+  title: 'Live window pass 2026-11-25 - paused pill at a right anchor: the Resume button touches the "Not listening" word
+    (no gap).'
+  source: dark d-pausedMic on the real window, top-right anchor; board 3-baseline frame 2
+  module: overlay/src/styles.css (capsule paused, mirrored at right anchors)
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: suspected
+  evidence: 'paused.jpg: Resume sits left of "Not listening · Mic off" with the sleeping orb on the right (mirrored at a right
+    anchor by 8.5, as designed) but the two have no gap; the board has Resume as a separate pill with space. Left anchors not
+    compared.'
+  test: null
+  note: Check the gap in the mirrored layout; compare a left anchor.
+- id: LW-04
+  title: 'Live window pass 2026-11-25 - the live-loop driver is fragile: back-to-back launches fail with "no CDP" (3 of ~12), and the
+    socket lookup gives up after 15 s, before vite''s first compile or a slow backend.'
+  source: spikes/live_ui/live.mjs launch and adopt, this pass
+  module: spikes/live_ui/live.mjs
+  area: tests
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'The CDP port 9230 is still held for several seconds after the previous overlay exits; launching at once fails. The first
+    launch after starting vite timed out in adopt (15 s). Ports 8765/9230 are fixed, so two sessions cannot run loops at once.
+    walk.mjs adds an 8 s gap as a workaround.'
+  test: null
+  note: Retry launch for 20 s, wait longer in adopt, take the ports from the environment.

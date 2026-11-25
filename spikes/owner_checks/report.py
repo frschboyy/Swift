@@ -507,6 +507,7 @@ def _checks(rows: list[dict[str, Any]], log: list[str], runs_dir: Path | None = 
         ("452 the orb grows with your voice at rest, never while paused", LOOK, "check on screen: blue dot, grey off, still while paused"),
         ("453 the card's mic button and Space: one follow-up, same conversation", LOOK, "check: ends by itself; no mic on an OK card"),
         ("454 Ctrl+Shift+Space on a card reopened from the stack", LOOK, "check: it listens; else paste the [overlay] hotkey lines"),
+        ("a2-followup-run-284469-1 a follow-up is the same run: one card, one Stop, one History entry (A2)", LOOK, "check on screen"),
         ("413 a correction of what Swift heard was kept", bool(fixes_kept),
          ", ".join(f"{k} {n}" for k, n in sorted(fix_kinds.items())) or "none"),
         # Fixes from the checks of 2026-11-04.

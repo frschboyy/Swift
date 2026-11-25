@@ -146,7 +146,7 @@ from typing import Any
 
 from loguru import logger
 
-from swift import background, calls, captions, clock, frames, memory, recent, refused, retrying, seen, stops, timers
+from swift import background, calls, captions, clock, frames, memory, recent, refused, retrying, seen, stops, threadrun, timers
 from swift.answer_window import AnswerWindow
 from swift.cleanup import in_turn, to_the_end  # a stop's clean-up runs to its end, even if stopped again meanwhile
 from swift import identity
@@ -706,7 +706,7 @@ class Session:
         on_heard: Callable[[str], None] | None = None,
     ) -> None:
         self._drawn = Drawn(send)  # the one door out, and what the overlay says it drew (review item 9)
-        self._raw_send = self._drawn.send
+        self._roots, self._raw_send = (roots := threadrun.Roots(self)), roots.sending(self._drawn.send)
         self.executor = executor
         # Requests running, or ended but still shown (in front, or as a finished row); oldest first.
         self._runs: list[Run] = []
@@ -1007,7 +1007,7 @@ class Session:
             # Waiting behind the card on screen: the overlay draws one card, and it must be that one (O-07).
             await self._send_rows()
             return
-        named = msg.data.get("run_id")
+        named = self._roots.shared(msg.data.get("run_id"))
         renamed = bool(named) and named != run.ui_id
         if renamed:
             run.ui_id = named
@@ -1050,7 +1050,7 @@ class Session:
         await self._raw_send(outbound("watch", run_id=run_id, title=run.title, words=run.words, open=True))
 
     def _run_by_ui(self, run_id: str) -> Run | None:
-        return next((r for r in (*self._runs, *self._gone) if r.ui_id == run_id or r.row()["run_id"] == run_id), None)
+        return self._roots.find((*self._runs, *self._gone), run_id)
 
     async def _stop_run(self, run_id: str, where: str = "live") -> None:
         """"Stop" in a request's live view, or "Stop request" on its question card: that request only."""
@@ -2692,7 +2692,7 @@ class Session:
         continuing = record.get("source") in CONTINUES_THREAD or continues is not None
         self._thread = previous if previous and continuing else uuid.uuid4().hex[:12]
         record["thread"] = self._thread
-        self.runs.begin(record)
+        self.runs.begin(record, root=self._roots.join(run, record, continuing))
         if run is self._focus:
             await self._close_followup()
         self._drop_question()

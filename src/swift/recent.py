@@ -13,12 +13,12 @@ its edge would; it is the same run, so nothing runs again, and a reply goes on w
 from __future__ import annotations
 
 import re
-import time
 import uuid
 from collections import deque
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
-from weakref import WeakKeyDictionary
+from weakref import WeakKeyDictionary, WeakSet
 
 from loguru import logger
 
@@ -42,10 +42,10 @@ class Gone(deque):  # type: ignore[type-arg]
         self.kept: deque[Any] = deque()
         # Pinned by the owner, newest first: never dropped while pinned, whatever ``kept`` lets go (owner, 2026-11-24).
         self.pins: list[Any] = []
-        # The file they are kept in (None: in memory only), and "Clear kept answers" (ms): anything started before it
-        # is forgotten everywhere here.
+        # The file they are kept in (None: in memory only), and the requests "Clear kept answers" deleted: not in
+        # History, the pins or the file, even while one's card is still on screen.
         self.store: KeptAnswers | None = None
-        self.floor = 0
+        self.forgotten: WeakSet[Any] = WeakSet()
         # A request a worker answered -> that answer, its entry in the file, and the run id it had. Taken as it ended:
         # a reminder drawn on its card later is not its answer.
         self.worked: WeakKeyDictionary[Any, tuple[Any, dict[str, Any], str]] = WeakKeyDictionary()
@@ -77,8 +77,8 @@ def _by_worker(run: Any) -> bool:
 def _ended(session: Any) -> list[Any]:
     """Requests that ended with an answer and aren't in front, newest first (each once)."""
     seen: set[int] = set()
-    runs = [r for r in [*session._runs, *getattr(session._gone, "kept", session._gone)]
-            if r.answer is not None and not r.alive and r.ui_id and r is not session._focus and r.started_ms > getattr(session._gone, "floor", 0)
+    runs = [r for r in [*session._runs, *session._gone.kept]
+            if r.answer is not None and not r.alive and r.ui_id and r is not session._focus and r not in session._gone.forgotten
             and not (id(r) in seen or seen.add(id(r)))]
     return sorted(runs, key=lambda r: r.started_ms, reverse=True)
 
@@ -88,7 +88,7 @@ def _key(run: Any) -> str:
 
 
 def _pins(session: Any) -> list[Any]:
-    return getattr(session._gone, "pins", [])
+    return session._gone.pins
 
 
 def _failed(run: Any) -> bool:
@@ -135,7 +135,7 @@ def _note(session: Any) -> list[Any]:
     """The finished requests a worker answered that Swift still has, each answer taken as it ended (or last changed)."""
     gone, out = session._gone, []
     for run in dict.fromkeys([*gone.pins, *session._runs, session._focus, *gone.kept]):
-        if run is None or run.alive:
+        if run is None or run.alive or run in gone.forgotten:
             continue
         have = gone.worked.get(run)
         if _by_worker(run) and not _restored(run) and (have is None or have[0] is not run.answer):
@@ -171,7 +171,7 @@ def _oldest(session: Any) -> float:
 def _persist(session: Any) -> None:
     """History and the file hold what they should now (an answer ended or changed, a pin moved, one got too old); the
     file is written only when that changed."""
-    gone, store = session._gone, getattr(session._gone, "store", None)
+    gone, store = session._gone, session._gone.store
     if store is None:
         return
     oldest = _oldest(session)
@@ -188,18 +188,46 @@ async def tick(session: Any) -> None:
         await session._send_stack()
 
 
-async def clear(session: Any) -> int:
-    """"Clear kept answers" (the tray, a gesture): the file, History and the pins; what had ended before is forgotten."""
+@dataclass(frozen=True)
+class Clearable:
+    """What "Clear kept answers" would delete, as its card shows it: the requests that have ended, and how many of them
+    (and of those, pinned) the file holds."""
+
+    runs: tuple[Any, ...]
+    count: int
+    pins: int
+    last: Any  # what "repeat that" would say again
+    nothing: bool
+    ids: tuple[str, ...]  # what the approval is bound to
+
+
+def clearable(session: Any) -> Clearable:
     gone = session._gone
-    n = len(_entries(session))
-    if gone.store is not None:
-        gone.store.delete()
-    gone.floor = max(int(time.time() * 1000), *(r.started_ms for r in [*gone.kept, *gone.pins, *session._runs]), 0)
-    gone.kept.clear()
-    gone.pins.clear()
-    logger.info("kept answers cleared by the owner", count=n)
+    entries = _entries(session) if gone.store is not None and gone.store.keep_days > 0 else []
+    runs = tuple(r for r in dict.fromkeys([*gone.pins, *session._runs, session._focus, *gone.kept])
+                 if r is not None and r.answer is not None and not r.alive and r not in gone.forgotten)
+    return Clearable(runs, len(entries), sum(e["pinned"] for e in entries), session._last_result,
+                     not runs and (gone.store is None or not gone.store.any()), tuple(_key(r) for r in runs))
+
+
+async def clear(session: Any, what: Clearable) -> bool:
+    """"Clear kept answers", approved: the file, then History, the pins and "repeat that". Requests still running, and
+    those that ended since ``what`` was shown, stay. False: the file couldn't be deleted, so nothing was forgotten."""
+    gone, dropped = session._gone, set(what.runs)
+    _note(session)
+    ids = {gone.worked[r][1]["id"] for r in dropped if r in gone.worked}
+    if gone.store is not None and not gone.store.delete([e for e in _entries(session) if e["id"] not in ids]):
+        return False
+    gone.forgotten.update(dropped)
+    gone.kept = deque(r for r in gone.kept if r not in dropped)
+    gone.pins = [r for r in gone.pins if r not in dropped]
+    for run in dropped:
+        gone.worked.pop(run, None)
+    if session._last_result is what.last:
+        session._last_result = None
+    logger.info("kept answers cleared by the owner", count=what.count)
     await session._send_stack()
-    return n
+    return True
 
 
 def extras(session: Any) -> dict[str, list[dict[str, Any]]]:
@@ -255,6 +283,7 @@ async def open_(session: Any, key: str, action: str) -> None:
             answer, entry, rid = gone.worked[old]
             gone.worked[old] = (answer, {**entry, "since_ms": now_ms()}, rid)
     if action == "pin":
+        gone.forgotten.discard(run)  # on screen since before a clear, and pinned by the owner now
         pins.insert(0, run)
     await session._send_stack()
     if action == "pin" and (why := _pin_ends(session, run)):

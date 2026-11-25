@@ -40,6 +40,7 @@ from swift.attention import Attention
 from swift.calls import CallWatch, WindowsProbe as WindowsCallProbe
 from swift.lifecycle import Lifecycle
 from swift.memory import Store
+from swift.clear_answers import ClearAnswers
 from swift.kept_answers import KeptAnswers
 from swift.parked import ParkedThreads
 from swift.presence import PresenceMonitor, WindowsProbe
@@ -161,8 +162,9 @@ def _last_pass(recordings: Recordings) -> float:
 def _recordings_action(
     recordings: Recordings, session: Session, improve: ImproveExecutor | None
 ) -> Callable[[dict[str, Any]], Awaitable[None]]:
-    """The tray's "Clear saved recordings" and "Improve speech recognition"; the card's correction of
-    what Swift heard (a label: it writes the recordings index and nothing else)."""
+    """The tray's "Clear saved recordings", "Clear kept answers" (which asks first) and "Improve speech recognition"; the
+    card's correction of what Swift heard (a label: it writes the recordings index and nothing else)."""
+    answers = ClearAnswers(session)
 
     async def act(data: dict[str, Any]) -> None:
         action, clip = data["action"], str(data.get("clip") or "")
@@ -172,8 +174,7 @@ def _recordings_action(
             await asyncio.to_thread(recordings.correct, clip, str(data.get("heard") or ""), str(data.get("said") or ""),
                                     str(data.get("kind") or ""))
         elif action == "clear_answers":
-            n = await recent.clear(session)
-            await session.notice("answers-cleared", f"Cleared {n} kept answer{'s' if n != 1 else ''}." if n else "There were no kept answers.")
+            answers.ask()  # its own card first (ADR-022)
         elif action == "clear":
             counts = await asyncio.to_thread(recordings.clear)
             n = counts["clips"] + counts["test_set"]
@@ -334,7 +335,7 @@ def _swift_s_own(settings: Settings) -> list[str]:
     paths, log, stt = app_paths(), settings.logging, settings.stt
     return [str(paths.config_dir), str(paths.data_dir), log.app_log_dir, log.interactions, log.journal, log.runs,
             stt.audio_dir, stt.test_set_dir,  # the recordings themselves
-            str(Path(log.interactions).parent / "answers.json"),  # kept answers (ADR-022)
+            *(str(Path(log.interactions).parent / f"answers.json{end}") for end in ("", ".bad", ".tmp")),  # ADR-022
             settings.demand_classifier.examples_file, settings.system.schedule_file]
 
 

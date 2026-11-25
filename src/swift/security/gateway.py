@@ -71,6 +71,7 @@ POLICY: dict[str, Literal["confirm", "reversible"]] = {
     # ADR-016 §3: a system action the owner asked for, done by the agent. Turning a radio off asks.
     "system_action": "reversible",
     "system_action_disruptive": "confirm",
+    "clear_answers": "confirm",  # the tray's Clear kept answers: a permanent delete, its own card (ADR-022)
 }
 
 

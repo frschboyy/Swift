@@ -189,6 +189,10 @@ class KeptAnswers:
             except OSError:
                 continue
 
+    def any(self) -> bool:
+        """Whether anything is on disk, one set aside included."""
+        return any(p.exists() for p in (self.path, self.bad, self.tmp))
+
     def delete(self, left: list[dict[str, Any]] | None = None) -> bool:
         """"Clear kept answers": the file holds only ``left`` (none: no file), and nothing set aside is left. False:
         something couldn't be deleted, and nothing is claimed."""

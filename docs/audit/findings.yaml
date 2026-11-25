@@ -1854,10 +1854,11 @@
   confidence: suspected
   evidence: lib.rs:421 open_pane returns Ok when Panes contains the label, even if get_webview_window is None. Only
     close_pane (lib.rs:487-494) removes entries. No window-destroyed handler.
-  test: null
+  test: 'overlay/tests/typing-usability.test.ts::"HA-UI-06: a box whose window went away opens on the next press"'
   note: 'The text box usually heals: its blur sends type-close, which runs close_pane. If no blur arrives, the owner
     has to press the type hotkey twice. Changing the check to "window exists" (and dropping a stale entry) would
-    fix it.'
+    fix it. 2026-11-26: a todo test on the real main.ts proves the wasted press once a window has gone
+    without a report; whether Alt+F4 or a crash sends none is still unproven.'
 - id: HA-INT-02
   title: Nine imports reach into another module's private names (_obj from workflows.tools three times, _kill_tree
     and _claude_children from claude_code, _normalize from routing.rules, _clip, _TRIM, _bare), so a private change
@@ -4160,3 +4161,123 @@
     limit and no dedupe while blocked.
   test: tests/unit/test_review_calls_sender.py
   note: 'FIXED, label root. A batch''s card names the first item and how many more; failures while the card waits join that one card and one wait (by item, so a repeat counts once); Swift''s own improvement card carries no detail, which stays in the local log (three tests, each fails without its fix). The wait has no time limit on purpose: it is one task, a due card waits the same way, and giving up would hide the failure from an owner who was away. A dropped or failed item still comes back only at restart, as the card says. Needs review by someone other than its author.'
+- id: TYPE-01
+  title: 'The typing hotkey''s default (Ctrl+Alt+Space), which ADR-015 and eight lines of the owner checks name, belongs to another app on the owner''s PC, and their own config.yaml has Ctrl+Space.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: src/swift/settings.py, config.example.yaml, docs/testing/owner-checks.md
+  area: config
+  severity: high
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'RegisterHotKey for Ctrl+Alt+Space failed with 1409 (already registered) on 2026-11-25 and again later, with no Swift overlay running; Ctrl+Space, Ctrl+Shift+Space, Ctrl+Alt+Enter and Ctrl+Alt+T were free. config.yaml: type Ctrl+Space, debug Ctrl+Alt+Space with debug false, so Swift doesn''t register it. README says the push-to-talk default was once Ctrl+Alt+Space and was taken on this laptop.'
+  test: null
+  note: 'No test can hold another app''s key; a settings test covers the new default. Which app owns it: not found. The key is an owner decision.'
+- id: TYPE-02
+  title: 'Pressing the typing hotkey again while the text box is still opening closes it as it appears, and nothing on screen says the first press was heard.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src/main.ts (toggleTyping)
+  area: screen
+  severity: high
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'toggleTyping closes when `typing` is set, which it is from the first press, before open_pane has built a window. Run with a slow open_pane in the harness (600 ms, second press at 400): opened, view sent, closed 1 ms later. The real opening time is not measured.'
+  test: 'overlay/tests/typing-usability.test.ts::"TYPE-02: pressing again while the box is still opening doesn''t close it"'
+  note: 'todo test on the real main.ts. Fix: ignore a press while the box is opening.'
+- id: TYPE-03
+  title: 'Words already sent come back in the text box if its window reports losing the keyboard as it closes; if it does not report, unsent words are lost when the hotkey closes the box.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src/main.ts (type-send, type-close, closeTyping), overlay/src/pane.ts (blur)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'The pane reports its words only on blur or Esc. type-send clears typedDraft, then a late type-close (pane.ts blur, its input still full) sets it again. toggleTyping''s close never asks for the words. So one of the two happens whichever way the dying window behaves; which one on the real PC is not known. The first half is reproduced, the second read.'
+  test: 'overlay/tests/typing-usability.test.ts::"TYPE-03: words already sent don''t come back in the box"'
+  note: 'todo test for the first half. Fix: a late type-close is ignored, and the box sends its words as they change.'
+- id: TYPE-04
+  title: 'Words typed and sent while Swift is reconnecting are thrown away, and nothing says so.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src/main.ts (type-send)
+  area: screen
+  severity: high
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'type-send clears the draft and ignores client.send''s false; push-to-talk shows the connection card in the same case. Harness: 0 sent, no card, next box empty.'
+  test: 'overlay/tests/typing-usability.test.ts::"TYPE-04: words typed while Swift is reconnecting are kept"'
+  note: 'todo test. Fix: keep the words and say so.'
+- id: TYPE-05
+  title: 'Enter pressed twice in the text box before its window goes sends the words twice.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src/main.ts (type-send)
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'type-send does not check that the box is open. Harness: two sends. The A7-01 fix (ev.repeat) stops a held Enter only.'
+  test: 'overlay/tests/typing-usability.test.ts::"TYPE-05: Enter pressed twice sends once"'
+  note: 'todo test. How long the window outlives the first Enter is not measured.'
+- id: TYPE-06
+  title: 'The typing hotkey draws nothing until a new window is built and loaded, and that window has the keyboard before its text field exists, so letters typed at once go nowhere.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src-tauri/src/lib.rs (open_pane), overlay/src/pane.ts (drawType)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: suspected
+  evidence: 'Read: the window is created focused, the input only when the view arrives after the pane''s "ready". The page alone took about 100 ms in the harness (five loads); the window''s own time is not measured.'
+  test: null
+  note: 'Not reproduced: needs the real window. Owner check C in the exploration doc.'
+- id: TYPE-07
+  title: 'If Windows refuses the text box the keyboard, the next press of the hotkey closes the box instead of focusing it, and the window library has sent a fake Alt tap to the app in front.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src-tauri/src/lib.rs (open_pane), overlay/src/main.ts (toggleTyping)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: suspected
+  evidence: 'Read: tao 0.37.1 force_window_active sends VK_LMENU down and up when SetForegroundWindow fails; set_focus''s result is dropped; open_pane returns Ok without focusing a box that is already open; no blur comes to a box that never had the keyboard, so `typing` stays set.'
+  test: null
+  note: 'Not reproduced; owner check 414 has no result yet. The fix touches the focus rule: independent review.'
+- id: TYPE-08
+  title: 'The text box doesn''t say what Enter will do over a question (it says Follows, but answers) or a working request, nor that Esc closes it or Tab reaches the card''s buttons.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src/pane.ts (drawType), overlay/src/main.ts (toggleTyping)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Harness views: questionWaiting gives follows = the question; working gives an empty view; `reach` is sent and never drawn by pane.ts, though owner check 394 expects the hint to start with Tab card.'
+  test: null
+  note: 'Seen in the dev harness; a wording and design change.'
+- id: TYPE-09
+  title: 'A typing hotkey that can''t be registered is told once in a notice that fades (not at all if push-to-talk failed too) and isn''t tried again until the overlay reconnects.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src/main.ts (registerHotkeys)
+  area: config
+  severity: low
+  product_rule: false
+  status: open
+  confidence: suspected
+  evidence: 'Read: renderProblem severity info without sticky, behind `typeKey && !ptt`; registerHotkeys runs only on hello.ok. lib.rs register calls every registration error in_use.'
+  test: null
+  note: 'Read, not run.'
+- id: TYPE-10
+  title: 'A hotkey pressed in the instant Swift registers or unregisters a key can freeze the overlay: each side waits for the other.'
+  source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
+  module: overlay/src-tauri/src/lib.rs (register, unregister, on_shortcut)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: suspected
+  evidence: 'Read: register and unregister hold the Hotkeys mutex while the plugin waits for the main thread (tauri-plugin-global-shortcut 2.4.1 run_main_thread); WM_HOTKEY runs on_shortcut on the main thread, which locks the same mutex. set_escape does this whenever Esc is taken or given back.'
+  test: null
+  note: 'Never seen, not reproduced. Fix: let the lock go before the call; a Rust test that the lock is free while the registrar runs.'

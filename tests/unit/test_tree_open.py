@@ -9,6 +9,9 @@ from typing import Any
 import pytest
 
 from swift import files, frames, shapes
+from swift.executors.claude_code import ClaudeCodeExecutor, _Run, _show_result
+from swift.executors.claude_mapping import Outcome
+from swift.executors.read_scope import ReadScope
 
 
 @pytest.fixture
@@ -61,3 +64,15 @@ async def test_nothing_is_opened_before_swift_has_verified_a_folder(tmp_path: Pa
     await frames.HANDLERS["tree.open"](None, {"path": str(tmp_path / "a.txt"), "how": "open"})
     assert opened == []
 
+
+async def test_a_workers_tree_with_a_verified_root_reaches_the_done_card(tmp_path: Path, opened: list[Any]) -> None:
+    """The whole way: the check, the root, the size and the result's details. ``found`` is Swift's own field, and
+    sizing the tree through the worker's strict model refused it, so the run ended with no answer (TREE-01)."""
+    (tmp_path / "Photos").mkdir()
+    (tmp_path / "Photos" / "beach.jpg").write_bytes(b"x")
+    run = _Run()
+    said = await _show_result(run, {"shape": "tree", "root": str(tmp_path), "entries": [
+        {"name": "Photos", "folder": True, "entries": [{"name": "beach.jpg"}]}]}, ReadScope([str(tmp_path)]), None)
+    assert "Swift will show this" in said
+    details = ClaudeCodeExecutor._final(run, Outcome("done", "In Photos."), None).details
+    assert details is not None and details["kind"] == "tree" and details["entries"][0]["entries"][0]["found"]

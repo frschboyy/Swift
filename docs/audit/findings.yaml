@@ -4071,3 +4071,17 @@
     review (F7, no change needed for merge). A guess question left in the stack resumes to the agent, because the
     resume uses system.claims, which is grammar-only (phase 5 or later). Seven eval texts are word for word in
     families.jsonl (radio-q02, vol-v03, vol-v07, vol-q01, theme-v01, lock-v01, lock-v02), and none is a guessed row.
+- id: TREE-01
+  title: A worker's file tree with a verified root never reached the card; the run ended with an error instead.
+  source: the tree and tool mapping session, 2026-11-25 (found while measuring the worker with list_folder)
+  module: src/swift/shapes.py, src/swift/executors/claude_code.py
+  area: screen
+  severity: high
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: files.verify_tree adds found to each entry, and shapes.extent sized the tree by validating it again with the
+    worker's strict model, which refuses found. show_result raised, and ClaudeCodeExecutor._final raised again. Reproduced
+    on main at 2ab947d; since 609d124 (2026-11-18). A tree with no root was not affected.
+  test: tests/unit/test_tree_open.py::test_a_workers_tree_with_a_verified_root_reaches_the_done_card
+  note: 'The unit tests checked verify_tree and extent apart. Check 436 has not passed. Fix label: root.'

@@ -377,6 +377,11 @@ def check(args: Any) -> tuple[dict[str, Any] | None, list[str]]:
     return shape.model_dump(exclude_none=True), []
 
 
+def _rows(entries: list[dict[str, Any]]) -> int:
+    """A checked tree's entries. Not the model again: ``verify_tree`` has added ``found``, which the worker may not send."""
+    return sum(1 + _rows(e.get("entries", [])) for e in entries)
+
+
 def extent(shape: dict[str, Any]) -> tuple[int, int]:
     """How much a checked shape holds, and how much of that a card shows (the rest opens with Read more)."""
     if shape["shape"] == "preview":
@@ -389,7 +394,7 @@ def extent(shape: dict[str, Any]) -> tuple[int, int]:
     if shape["shape"] == "chart":
         return len(shape["x"]), CARD_CHART_POINTS
     if shape["shape"] == "tree":
-        return _entries([TreeEntry.model_validate(e) for e in shape["entries"]]), CARD_TREE_ROWS
+        return _rows(shape["entries"]), CARD_TREE_ROWS
     if shape["shape"] == "cards":
         text_units = len(shape.get("title", "")) + sum(
             len(card["title"]) + len(card.get("detail", "")) + len(card.get("meta", "")) for card in shape["cards"]

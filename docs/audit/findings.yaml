@@ -4276,8 +4276,8 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: fixed
   confidence: suspected
-  evidence: 'Read: register and unregister hold the Hotkeys mutex while the plugin waits for the main thread (tauri-plugin-global-shortcut 2.4.1 run_main_thread); WM_HOTKEY runs on_shortcut on the main thread, which locks the same mutex. set_escape does this whenever Esc is taken or given back.'
-  test: null
+  evidence: 'Read: register and unregister hold the Hotkeys mutex while the plugin waits for the main thread (tauri-plugin-global-shortcut 2.4.1 run_main_thread); WM_HOTKEY runs on_shortcut on the main thread, which locks the same mutex. set_escape does this whenever Esc is taken or given back. Fixed 2026-11-26 (root): register and unregister take the table''s lock only to read and change it, never while the shortcut plugin runs (take_named, then the plugin, then insert). Rust test hotkey_tests::the_table_is_free_while_the_plugin_registers_and_unregisters checks the lock is free during every plugin call. The freeze itself was never seen, so the fix removes the cause that was read, not a reproduced hang.'
+  test: overlay/src-tauri/src/lib.rs
   note: 'Never seen, not reproduced. Fix: let the lock go before the call; a Rust test that the lock is free while the registrar runs.'

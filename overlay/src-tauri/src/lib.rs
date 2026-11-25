@@ -303,7 +303,7 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, state: ShortcutState) {
 }
 
 /// A hotkey that couldn't be registered, for the overlay to explain.
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 struct HotkeyProblem {
     name: String,
     spec: String,
@@ -318,32 +318,56 @@ impl std::fmt::Display for HotkeyProblem {
     }
 }
 
-fn register(app: &AppHandle, name: &str, spec: &str) -> Result<(), HotkeyProblem> {
+/// What the hotkey table needs from the shortcut plugin. The plugin waits for the main thread, and a hotkey
+/// arriving there takes the table's lock (`on_shortcut`): so the table is never held while the plugin is called
+/// (TYPE-10).
+trait ShortcutHost {
+    fn register(&self, shortcut: Shortcut) -> Result<(), String>;
+    fn unregister(&self, shortcut: Shortcut);
+}
+
+impl ShortcutHost for AppHandle {
+    fn register(&self, shortcut: Shortcut) -> Result<(), String> {
+        self.global_shortcut().register(shortcut).map_err(|e| format!("{e}"))
+    }
+    fn unregister(&self, shortcut: Shortcut) {
+        let _ = self.global_shortcut().unregister(shortcut);
+    }
+}
+
+type HotkeyMap = Mutex<HashMap<u32, (String, Shortcut)>>;
+
+/// Takes `name` out of the table and returns its shortcuts, holding the lock only for that.
+fn take_named(map: &HotkeyMap, name: &str) -> Vec<Shortcut> {
+    let mut map = map.lock().unwrap();
+    let ids: Vec<u32> = map.iter().filter(|(_, (n, _))| n == name).map(|(id, _)| *id).collect();
+    ids.into_iter().filter_map(|id| map.remove(&id)).map(|(_, sc)| sc).collect()
+}
+
+fn register_in(map: &HotkeyMap, host: &dyn ShortcutHost, name: &str, spec: &str) -> Result<(), HotkeyProblem> {
     let problem = |reason, detail: String| HotkeyProblem { name: name.into(), spec: spec.into(), reason, detail };
     let shortcut: Shortcut = spec.parse().map_err(|e| problem("invalid", format!("{e}")))?;
-    let keys = app.state::<Hotkeys>();
-    let mut map = keys.0.lock().unwrap();
-    if let Some((_, old)) = map.iter().find(|(_, (n, _))| n == name).map(|(id, v)| (*id, v.1)) {
-        let _ = app.global_shortcut().unregister(old);
-        map.retain(|_, (n, _)| n != name);
+    for old in take_named(map, name) {
+        host.unregister(old);
     }
-    app.global_shortcut()
-        .register(shortcut)
-        .map_err(|e| problem("in_use", format!("{e}")))?;
-    map.insert(shortcut.id(), (name.to_string(), shortcut));
+    host.register(shortcut).map_err(|e| problem("in_use", e))?;
+    map.lock().unwrap().insert(shortcut.id(), (name.to_string(), shortcut));
     eprintln!("[overlay] registered {name} = {spec}");
     Ok(())
 }
 
-fn unregister(app: &AppHandle, name: &str) {
-    let keys = app.state::<Hotkeys>();
-    let mut map = keys.0.lock().unwrap();
-    let ids: Vec<u32> = map.iter().filter(|(_, (n, _))| n == name).map(|(id, _)| *id).collect();
-    for id in ids {
-        if let Some((_, sc)) = map.remove(&id) {
-            let _ = app.global_shortcut().unregister(sc);
-        }
+fn register(app: &AppHandle, name: &str, spec: &str) -> Result<(), HotkeyProblem> {
+    register_in(&app.state::<Hotkeys>().0, app, name, spec)
+}
+
+fn unregister_in(map: &HotkeyMap, host: &dyn ShortcutHost, name: &str) {
+    for sc in take_named(map, name) {
+        host.unregister(sc);
     }
+}
+
+fn unregister(app: &AppHandle, name: &str) {
+    unregister_in(&app.state::<Hotkeys>().0, app, name);
 }
 
 // ---- commands (async, so they never run on the main thread) ----------------
@@ -1250,5 +1274,50 @@ mod log_tests {
         std::fs::write(dir.join("crash.log"), "Windows fatal exception").unwrap();
         assert_eq!(log_files(&dir), vec![dir.join("swift.log"), dir.join("crash.log")]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod hotkey_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// Records whether the table's lock was free each time the plugin was called.
+    struct Spy<'a> { map: &'a HotkeyMap, free: RefCell<Vec<bool>> }
+
+    impl ShortcutHost for Spy<'_> {
+        fn register(&self, _: Shortcut) -> Result<(), String> {
+            self.free.borrow_mut().push(self.map.try_lock().is_ok());
+            Ok(())
+        }
+        fn unregister(&self, _: Shortcut) {
+            self.free.borrow_mut().push(self.map.try_lock().is_ok());
+        }
+    }
+
+    #[test]
+    fn the_table_is_free_while_the_plugin_registers_and_unregisters() {
+        // TYPE-10: a hotkey arriving on the main thread takes this lock; the plugin waits for that thread.
+        let map: HotkeyMap = Mutex::default();
+        let spy = Spy { map: &map, free: RefCell::new(vec![]) };
+        register_in(&map, &spy, "type", "Ctrl+Alt+T").unwrap();
+        register_in(&map, &spy, "type", "Ctrl+Alt+Y").unwrap(); // replaces: unregisters the old one first
+        unregister_in(&map, &spy, "type");
+        assert_eq!(spy.free.borrow().len(), 4, "register, unregister + register, unregister");
+        assert!(spy.free.borrow().iter().all(|f| *f), "the table was held while the plugin ran");
+        assert!(map.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_key_the_plugin_refuses_is_reported_and_not_kept() {
+        struct Refuse;
+        impl ShortcutHost for Refuse {
+            fn register(&self, _: Shortcut) -> Result<(), String> { Err("already registered".into()) }
+            fn unregister(&self, _: Shortcut) {}
+        }
+        let map: HotkeyMap = Mutex::default();
+        let e = register_in(&map, &Refuse, "type", "Ctrl+Alt+Space").unwrap_err();
+        assert_eq!(e.reason, "in_use");
+        assert!(map.lock().unwrap().is_empty());
     }
 }

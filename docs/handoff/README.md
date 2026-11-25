@@ -298,6 +298,7 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 
 | Branch | What | State |
 |---|---|---|
+| `claude/tree-and-tool-mapping-51441e` | TREE-01 (a tree with a verified root crashed), folder listings as the tree card (`folders.py`, `list_folder`), `eval/toolmap`, [`intent-to-tools.md`](../explorations/intent-to-tools.md) (a proposal) | Waits for campaign-1 to end; no owner check written while it's open; not reviewed by another author |
 | `claude/phase3-review-1cfc51` | Review scratch for IA-01 phase 3 (one commit, "not for merge") | Can be deleted with the owner's OK |
 | `claude/intent-phases-3-4` | IA-01 phases 3 and 4 joined; its one extra commit fixes the grant test's scope leak, which `main` fixed its own way (`e1ac559`) | Can be deleted with the owner's OK |
 | `claude/dazzling-curie-f61a88` | ADR-019 §8.4's sender; its commit is on `main` (`git cherry` finds no new change) | Can be deleted with the owner's OK |

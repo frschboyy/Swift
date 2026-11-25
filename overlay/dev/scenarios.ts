@@ -500,6 +500,24 @@ const DESIGN: Record<string, (s: Shim) => Promise<void>> = {
     document.querySelector<HTMLElement>("#stack .stack")?.click();
     await sleep(250);
   },
+  // Halo A3: on a call, held cards are a moon pill on the orb (an amber OK badge when one needs an OK), no stack, no card;
+  // when the call ends, one digest card of what waited. (Replays into the real overlay; the backend holds, this draws.)
+  holdPill: async (s) => {
+    s.inject("presence", { ...HERE, call: true });
+    s.inject("stack", { items: [{ id: "due:7", kind: "due", title: "Tea research is ready to read", reason: "due", since_ms: Date.now() - 20 * 60_000, thread_id: null }, STACK[0], STACK[2]] });
+    await sleep(300);
+  },
+  holdQuiet: async (s) => {
+    s.inject("presence", { ...HERE, call: true });
+    s.inject("stack", { items: [STACK[2]] });
+    await sleep(300);
+  },
+  callDigest: async (s) => {
+    await DESIGN.holdPill(s);
+    s.inject("presence", HERE);
+    s.inject("call.end", { seconds: 42 * 60 });
+    await sleep(400);
+  },
   stackOpen: async (s) => {
     s.inject("stack", { items: STACK });
     await sleep(100);

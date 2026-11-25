@@ -122,7 +122,7 @@ _INBOUND: dict[str, dict[str, tuple[type, tuple[str, ...] | None]]] = {
 
 OUTBOUND_TYPES = frozenset(
     {"hello.ok", "state", "level", "transcript", "step", "confirm.request", "confirm.voice", "result", "error",
-     "artifact", "view", "run.voice", "followup", "presence", "confirm.hold", "resume.offer",
+     "artifact", "view", "run.voice", "followup", "presence", "confirm.hold", "call.end", "resume.offer",
      "runs", "stack", "heard", "speech", "live", "watch", "ask", "countdown", "timers", "history"}
 )
 

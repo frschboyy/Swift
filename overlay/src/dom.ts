@@ -46,6 +46,7 @@ const ICONS: Record<string, string> = {
   bell: "M6 16v-5a6 6 0 0112 0v5l2 2H4l2-2zM10 21a2 2 0 004 0",
   timer: "M12 21a8 8 0 100-16 8 8 0 000 16zM12 9v4l3 2M10 2h4",
   pause: "M9 6v12M15 6v12",
+  moon: "M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3",
   question: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.6 9.6a2.5 2.5 0 114.1 1.9c-.9.7-1.7 1.2-1.7 2.5M12 17v.01",
   play: "M8 5l11 7-11 7z",

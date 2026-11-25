@@ -142,6 +142,8 @@ export type Inbound =
   // ADR-014 §4: the owner is away, so the confirm card is put aside (hidden, its countdown stopped);
   // held false: they're back, and the card shows again.
   | { type: "confirm.hold"; data: { request_id: string; held: boolean } }
+  // A3: the call or presentation is over after this many seconds; the overlay draws the digest of what waited.
+  | { type: "call.end"; data: { seconds: number } }
   // T-08: a confirm card's countdown started or stopped, with the seconds left. The backend is its one
   // clock; the overlay only draws it.
   | { type: "countdown"; data: { request_id: string; left_s: number; running: boolean } }

@@ -102,6 +102,8 @@ class Lifecycle:
         self.in_call, self.call_lifted = on, False
         logger.info("call hold" if on else "call hold ended", seconds=round(seconds))
         await self._call_hold()
+        if not on:  # last: cards released and presence says the call is over; the overlay draws its digest
+            await self.send(outbound("call.end", seconds=round(seconds)))
 
     async def lift_call(self) -> None:
         """The owner opened the held card during a call (``calls.open_held``): shown until the next call."""

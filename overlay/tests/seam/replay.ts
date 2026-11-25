@@ -13,6 +13,12 @@ import { needsReader } from "../../src/panes.ts";
 import * as L from "../../src/live.ts";
 import * as P from "../../src/presenter.ts";
 import { pillText } from "../../src/timers.ts";
+import * as Hold from "../../src/calls.ts";
+import * as S from "../../src/stack.ts";
+// A3: the stack as main.ts keeps it, whether a call is on (presence.call), and the digest drawn when it ends.
+let stk = S.initialStack;
+let callOn = false;
+let digest: Hold.Digest | null = null;
 
 type Frame = { type: string; data: Record<string, any>; n?: number };
 
@@ -79,6 +85,13 @@ for (const { type, data: d, n } of frames) {
       break;
     case "presence":
       pres = P.onPresent(pres, d.state === "here");
+      callOn = !!d.call;
+      break;
+    case "stack":
+      stk = S.onStack(stk, [...d.items, ...(d.pins ?? []), ...(d.history ?? [])], now);
+      break;
+    case "call.end":
+      digest = pres.away ? null : Hold.digest(S.stackView(stk, now), d.seconds);
       break;
     case "followup":
       pres = P.onFollowup(pres, d.open, d.seconds, now);
@@ -148,6 +161,11 @@ process.stdout.write(JSON.stringify({
   // B14: what the orb's time pill says, against the soonest timer's own clock (the replay has none).
   timerPill: timerRows.length ? pillText(timerRows, timerRows[0].set_ms) : null,
   timerTitles: timerRows.map((t) => t.title),
+  // A3: the moon pill (null when no call or nothing waits), its amber OK, whether the stack is drawn, and the digest.
+  holdPill: callOn && Hold.held(S.stackView(stk, now)).n ? Hold.pillText(Hold.held(S.stackView(stk, now))) : null,
+  holdOk: callOn && Hold.held(S.stackView(stk, now)).ok,
+  stackShown: Hold.visible(callOn, S.stackView(stk, now)) !== null,
+  digest,
   // What main.ts would ask to bring forward by itself once the card in front fades (P.promotion, F2).
   promoted: P.promotion(P.tick(pres, Number.MAX_SAFE_INTEGER).p),
   lost,

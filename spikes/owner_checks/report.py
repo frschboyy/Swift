@@ -492,6 +492,7 @@ def _checks(rows: list[dict[str, Any]], log: list[str], runs_dir: Path | None = 
         ("439 speak answers and watch opens in the tray", LOOK, "check on screen: no voice with Never; the watch opening by itself"),
         ("440 the watch docked and mini", LOOK, "check on screen: the docked edge, windows making room, the mini corner"),
         ("441 hold during calls (A3, explore.hold_during_calls)", LOOK, "check on a real call: no card or sound while it lasts; back after; apps detected"),
+        ("a3-overlay-8654b0-1 the hold pill, OK badge and digest on a call (A3)", LOOK, "check on screen: moon pill, no card or stack, digest after"),
         ("422 'ask me about everything': it asks, volume doesn't, it stays on", LOOK, "check: the question and its line; on after a restart; off again"),
         ("423 the orb glance (A12, explore.orb_glance)", LOOK, "say whether to keep it; it never took the keyboard"),
         ("424 Approve fills, Copied, Pin, a caveat (A9, A4, A5)", LOOK, "check on screen"),

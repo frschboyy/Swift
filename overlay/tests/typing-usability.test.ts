@@ -103,7 +103,7 @@ test("the stand-in drives the real overlay: a press opens the box, Enter sends, 
 
 const open = "open finding";
 
-test("TYPE-02: pressing again while the box is still opening doesn't close it", { todo: `TYPE-02: ${open}` }, async () => {
+test("TYPE-02: pressing again while the box is still opening doesn't close it", async () => {
   // The window takes a moment and nothing shows meanwhile, so the owner presses again: the box came up and went.
   const o = await overlay({ buildMs: 150 });
   o.press();

@@ -4180,9 +4180,9 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: 'toggleTyping closes when `typing` is set, which it is from the first press, before open_pane has built a window. Run with a slow open_pane in the harness (600 ms, second press at 400): opened, view sent, closed 1 ms later. The real opening time is not measured.'
+  evidence: 'toggleTyping closes when `typing` is set, which it is from the first press, before open_pane has built a window. Run with a slow open_pane in the harness (600 ms, second press at 400): opened, view sent, closed 1 ms later. The real opening time is not measured. Fixed 2026-11-26 (root): toggleTyping ignores a press while the box''s window is being opened (typeOpening, cleared when open_pane answers). The todo is dropped; the test passes.'
   test: 'overlay/tests/typing-usability.test.ts::"TYPE-02: pressing again while the box is still opening doesn''t close it"'
   note: 'todo test on the real main.ts. Fix: ignore a press while the box is opening.'
 - id: TYPE-03

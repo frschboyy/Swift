@@ -424,7 +424,9 @@ const paneSync = new Panes.PaneSync(
       const r = spec.kind === "type" && card.classList.contains("card--in") ? card.getBoundingClientRect() : null;
       const edges = rowsEl.hidden ? r : rowsEl.getBoundingClientRect();  // the deck is part of the card
       const at = r && edges && r.height > 0 ? [Math.min(r.top, edges.top), Math.max(r.bottom, edges.bottom)] : null;
+      if (spec.kind === "type") typeOpening = true;
       return invoke("open_pane", { label: spec.label, kind: spec.kind, index: spec.index, w, h, card: at })
+        .finally(() => { if (spec.kind === "type") typeOpening = false; })
         // B9: a new watch opens where the last one was put (D3); beside is open_pane's own place.
         .then(() => (spec.kind === "live" && watchPlace !== "beside" ? invoke("place_watch", { label: spec.label, place: watchPlace }) : undefined));
     },
@@ -653,6 +655,8 @@ function onStackMessage(items: S.Stack["items"]): void {
 
 // The conversation the open text box follows up (the one on screen when it opened).
 let typingThread: string | null = null;
+/** The text box's window is being built: a press now is the same press again, not "close". */
+let typeOpening = false;
 
 /** A confirm card is open (and on screen): the text box says typing can't approve it. */
 const confirmOpen = (): boolean => pres.pendingConfirm !== null && pres.held === null;
@@ -660,6 +664,7 @@ const confirmOpen = (): boolean => pres.pendingConfirm !== null && pres.held ===
 /** The hotkey or the tray: open the text box (or close it, if it's open). */
 function toggleTyping(): void {
   if (typing) {
+    if (typeOpening) return;  // TYPE-02: the window is still being built; a second press isn't "close"
     closeTyping();
     return;
   }

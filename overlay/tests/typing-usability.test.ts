@@ -35,12 +35,13 @@ function anything(values: Record<PropertyKey, unknown> = {}): unknown {
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** The overlay, running: press keys, speak for the text box's window, and see what the shell was asked. */
-async function overlay({ buildMs = 0, connected = true } = {}) {
+async function overlay({ buildMs = 0, connected = true, takenFor = 0, hello = false } = {}) {
   const callbacks = new Map<number, (e: unknown) => void>();
   const listeners = new Map<string, number[]>();
   const shell: string[] = [];
   const views: { draft: string; notice?: string }[] = [];
   const sent: string[] = [];
+  const registered: string[] = [];
   let next = 1;
   const invoke = async (cmd: string, a: Record<string, never> = {}): Promise<unknown> => {
     if (cmd === "open_pane") { shell.push(`open ${a.label}`); await wait(buildMs); return null; }
@@ -48,7 +49,14 @@ async function overlay({ buildMs = 0, connected = true } = {}) {
     if (cmd === "plugin:event|listen") listeners.set(a.event, [...(listeners.get(a.event) ?? []), a.handler]);
     if (cmd === "plugin:event|emit_to" && a.event === "pane") views.push((a.payload as { view: { draft: string } }).view);
     if (cmd === "backend_info") return { port: 1, token: "" };
-    if (cmd === "register_hotkeys" || cmd === "pane_labels") return [];
+    if (cmd === "register_hotkeys") {
+      const spec = (a.hotkeys as Record<string, string>).type ?? "";
+      registered.push(spec);
+      // Another app has the key for the first `takenFor` tries.
+      return spec && registered.length <= takenFor ? [{ name: "type", spec, reason: "in_use", detail: "taken" }] : [];
+    }
+    if (cmd === "pane_labels") return [];
+    if (cmd === "get_prefs") return { anchor: "bottom-center", smart: true };
     if (cmd === "get_placement") return { anchor: "bottom-center", flipped: false };
     if (cmd === "overlay_ready") return { startup_ms: 1, backend_ms: 1 };
     return null;
@@ -56,13 +64,19 @@ async function overlay({ buildMs = 0, connected = true } = {}) {
   class Socket {
     static OPEN = 1;
     readyState = connected ? 1 : 3;
+    onopen: (() => void) | null = null;
+    onmessage: ((ev: { data: string }) => void) | null = null;
+    constructor() {
+      if (hello) setTimeout(() => this.onmessage?.({ data: JSON.stringify({ v: 1, type: "hello.ok", ts: 0, data: { version: "t", debug: false, hotkeys: { push_to_talk: "Ctrl+Shift+Space", type: "Ctrl+Alt+T" } } }) }), 5);
+    }
     send(raw: string): void { const m = JSON.parse(raw); if (m.type === "text") sent.push(m.data.text); }
   }
   const byId = new Map<string, unknown>();
   const element = { querySelectorAll: () => [], getAttribute: () => null, hasAttribute: () => false };
   const page: Record<string, unknown> = {
     console: { ...console, warn() {} }, performance, Math, JSON, Date, Promise, Map, Set, URL, URLSearchParams, AbortController,
-    setTimeout: (f: () => void, ms?: number) => setTimeout(f, ms).unref(), clearTimeout,
+    // The overlay's minute for retrying a taken key is 250 ms here.
+    setTimeout: (f: () => void, ms?: number) => setTimeout(f, ms === 60_000 ? 250 : ms).unref(), clearTimeout,
     setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, queueMicrotask,
     WebSocket: Socket, ResizeObserver: anything(), MutationObserver: anything(), IntersectionObserver: anything(),
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {} },
@@ -81,7 +95,8 @@ async function overlay({ buildMs = 0, connected = true } = {}) {
   await wait(30);
   const emit = (event: string, payload: unknown): void => (listeners.get(event) ?? []).forEach((id) => callbacks.get(id)!({ event, payload }));
   return {
-    shell, views, sent,
+    shell, views, sent, registered,
+    tray: (): void => emit("tray-open", null),
     /** What the orb says now (its presence name). */
     capsule: (): string => (byId.get("capsule") as { dataset: { p: string } }).dataset.p,
     press: (name = "type"): void => { emit("hotkey", { name, state: "down" }); emit("hotkey", { name, state: "up" }); },
@@ -207,4 +222,20 @@ test("TYPE-07: a press on a box that lacks the keyboard asks for it; with the ke
   o.press();
   await wait(20);
   assert.equal(o.shell.at(-1), "close pane-type");
+});
+
+test("TYPE-09: a typing key another app holds stays in the tray menu and is tried again each minute", async () => {
+  const o = await overlay({ hello: true, takenFor: 1 });
+  await wait(30);
+  assert.deepEqual(o.registered, ["Ctrl+Alt+T"]);
+  o.tray();
+  await wait(30);
+  const taken = o.views.at(-1) as unknown as { kind: string; typeKey: string; typeTaken: boolean };
+  assert.equal(taken.kind, "tray");
+  assert.deepEqual([taken.typeKey, taken.typeTaken], ["Ctrl+Alt+T", true], "the key was dropped from the menu");
+  await wait(300);  // the retry: the other app let go
+  assert.deepEqual(o.registered, ["Ctrl+Alt+T", "Ctrl+Alt+T"]);
+  assert.equal((o.views.at(-1) as unknown as { typeTaken: boolean }).typeTaken, false);
+  await wait(300);
+  assert.equal(o.registered.length, 2, "kept trying after it worked");
 });

@@ -302,6 +302,7 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 | `claude/intent-phases-3-4` | IA-01 phases 3 and 4 joined; its one extra commit fixes the grant test's scope leak, which `main` fixed its own way (`e1ac559`) | Can be deleted with the owner's OK |
 | `claude/dazzling-curie-f61a88` | ADR-019 §8.4's sender; its commit is on `main` (`git cherry` finds no new change) | Can be deleted with the owner's OK |
 | `claude/sweet-wu-339a74` | Why typing is hard to use: [`typing-usability.md`](../explorations/typing-usability.md), findings TYPE-01 to 10, todo tests; no product code | Waits for the owner's decisions (its §6) |
+| `claude/typing-fixes-ed9469` | The typing fixes (steps 1-8 of [`typing-usability.md`](../explorations/typing-usability.md) §5): key Ctrl+Alt+T, opening, sending, the orb, the box's words, the hotkey lock, the keyboard hand-over, a taken key. Steps 9 and 10 not built | Waits for an independent review of the focus-rule commit (step 7), then the owner's OK to merge; step 9 waits for the A7-01 fix |
 | `backup/wake-porcupine-trial-pre-rebase` | A backup of the wake trial before its rebase (ADR-021) | Kept on purpose |
 
 Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent architecture, the typed-Enter fix, A12/C9, the docs consolidation, the 11-19 UI fixes, listening feedback, cards and stack) is merged. Many worktrees under `.claude/worktrees/` still hold merged branches; they can be removed with the owner's OK.

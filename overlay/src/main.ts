@@ -115,6 +115,10 @@ let escapeActive = false;
 let debugEnabled = false;
 let pttSpec = "";
 let typeSpec = "";
+/** Another app has the typing key (TYPE-09): kept in the tray, tried again each minute until it is free. */
+let typeTaken = false;
+let typeRetry: number | null = null;
+const TYPE_RETRY_MS = 60_000;
 let scenarioIndex = 0;
 let lastRegions = "";
 // Startup times, measured once per launch and reported to every backend this overlay connects to.
@@ -945,7 +949,7 @@ async function openTray(): Promise<void> {
   if (!paneWindows) return;
   try {
     const prefs = await invoke<{ anchor: string; smart: boolean }>("get_prefs");
-    tray = { kind: "tray", status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking, anchor: prefs.anchor, smart: prefs.smart, typeKey: typeSpec || null, display };
+    tray = { kind: "tray", status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking, anchor: prefs.anchor, smart: prefs.smart, typeKey: typeSpec || null, typeTaken, display };
   } catch {
     return;  // an older shell: its native menu
   }
@@ -954,7 +958,7 @@ async function openTray(): Promise<void> {
 
 function refreshTray(): void {
   if (!tray) return;
-  tray = { ...tray, status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking };
+  tray = { ...tray, typeTaken, status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking };
   void syncPanes();
 }
 
@@ -2038,7 +2042,7 @@ function renderQuestion(): void {
 
 /** "Or press Ctrl+… to type" at a question's footer: it can be answered in the text box too. */
 const typeHint = (offered: boolean): HTMLElement =>
-  offered && typeSpec ? el("span", { class: "hint foot-gap" }, "Or press", keys(typeSpec), "to type") : el("span", { class: "foot-gap" });
+  offered && typeSpec && !typeTaken ? el("span", { class: "hint foot-gap" }, "Or press", keys(typeSpec), "to type") : el("span", { class: "foot-gap" });
 
 /** Swift's question while a request runs (ADR-016 §5.1): said, then waiting for the answer, said,
  * typed or clicked. The backend closes it; unanswered, it goes to the stack with its conversation. */
@@ -2720,6 +2724,25 @@ function onStatus(status: ConnectionStatus): void {
 
 type HotkeyProblem = { name: string; spec: string; reason: "invalid" | "in_use"; detail: string };
 
+/** TYPE-09: a typing key another app holds is tried again each minute, so it works as soon as the app lets go. */
+function trackTypeKey(problem: HotkeyProblem | undefined): void {
+  if (typeRetry !== null) window.clearTimeout(typeRetry);
+  typeRetry = null;
+  typeTaken = problem?.reason === "in_use";
+  if (typeTaken) typeRetry = window.setTimeout(() => void retryTypeKey(), TYPE_RETRY_MS);
+  refreshTray();
+}
+
+async function retryTypeKey(): Promise<void> {
+  typeRetry = null;
+  try {
+    const problems = await invoke<HotkeyProblem[]>("register_hotkeys", { hotkeys: { type: typeSpec } });
+    trackTypeKey(problems.find((p) => p.name === "type"));
+  } catch {
+    typeRetry = window.setTimeout(() => void retryTypeKey(), TYPE_RETRY_MS);  // the shell wasn't ready: again
+  }
+}
+
 async function registerHotkeys(hotkeys: Record<string, string>): Promise<void> {
   const wanted: Record<string, string> = {};
   if (hotkeys.push_to_talk) wanted.push_to_talk = hotkeys.push_to_talk;
@@ -2741,7 +2764,8 @@ async function registerHotkeys(hotkeys: Record<string, string>): Promise<void> {
     console.warn("hotkeys:", problems);
   }
   const typeKey = problems.find((p) => p.name === "type");
-  if (typeKey) typeSpec = "";
+  if (typeKey?.reason === "invalid") typeSpec = "";  // never works; a taken key stays in the tray (TYPE-09)
+  trackTypeKey(typeKey);
   if (typeKey && !ptt) {
     renderProblem({
       title: "The typing shortcut isn't working",

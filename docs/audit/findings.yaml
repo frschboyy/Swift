@@ -4264,10 +4264,10 @@
   area: config
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: suspected
-  evidence: 'Read: renderProblem severity info without sticky, behind `typeKey && !ptt`; registerHotkeys runs only on hello.ok. lib.rs register calls every registration error in_use.'
-  test: null
+  evidence: 'Read: renderProblem severity info without sticky, behind `typeKey && !ptt`; registerHotkeys runs only on hello.ok. lib.rs register calls every registration error in_use. Fixed 2026-11-26 (root): a typing key another app holds keeps its place in the tray menu (''Ctrl+Alt+T: used by another app''), the question footer stops offering it, and register_hotkeys is tried again each minute until it works (trackTypeKey / retryTypeKey in main.ts). A key Swift can''t parse is still dropped. The start-up notice is unchanged.'
+  test: 'overlay/tests/typing-usability.test.ts::"TYPE-09: a typing key another app holds stays in the tray menu and is tried again each minute"'
   note: 'Read, not run.'
 - id: TYPE-10
   title: 'A hotkey pressed in the instant Swift registers or unregisters a key can freeze the overlay: each side waits for the other.'

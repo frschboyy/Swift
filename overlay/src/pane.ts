@@ -242,7 +242,7 @@ let displayOpen = false;
 
 function drawTray(v: TrayView): void {
   const tray = (value: string, extra: Record<string, unknown> = {}) => () => act("tray", { value, ...extra });
-  const typeKeys = v.typeKey ? keys(v.typeKey) : null;
+  const typeKeys = v.typeKey ? (v.typeTaken ? el("span", { class: "hint" }, `${v.typeKey}: used by another app`) : keys(v.typeKey)) : null;
   root.replaceChildren(
     el(
       "section",

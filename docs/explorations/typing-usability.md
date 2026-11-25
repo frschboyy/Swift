@@ -1,6 +1,6 @@
 # Typing to Swift: why it's hard to use, and what to change
 
-**Status:** proposal, 2026-11-26. Nothing is built; no product code changed. The owner decides §6 first.
+**Status:** 2026-11-26: the owner said "yes, build all the fixes" and §6's recommended defaults hold (Ctrl+Alt+T; a second press closes and keeps the words; a click elsewhere still closes; tap-to-type not built). Steps 1-8 of §5 are built on `claude/typing-fixes-ed9469` (§9 says what, and what only the real PC can show). Steps 9 and 10 are not.
 The owner's words (2026-11-25): "I may press the hotkey but it might not respond on the first go, and am I supposed
 to press it or hold it".
 
@@ -147,3 +147,43 @@ Not in `owner-checks.md` yet: a test campaign takes no new checks (strategy §4.
 
 The real box window (Swift wasn't running, and no window was opened on the owner's screen); which app owns
 Ctrl+Alt+Space; the other PC's keys; the freeze in row 11; touch and screen readers.
+
+## 9. What was built (2026-11-26, branch `claude/typing-fixes-ed9469`)
+
+One commit per step, each labelled as `reliability.md` §3 asks.
+
+| Step | Commit says | Label | Findings |
+|---|---|---|---|
+| 1 | Default key Ctrl+Alt+T (settings, example config, ADR-015 §10, README, harness); the owner checks say "the typing hotkey" | root (for the default) | TYPE-01 |
+| 2 | A press while the window is opening is ignored | root | TYPE-02 |
+| 3 | `type-send` needs an open box; a late `type-close` is ignored; the box sends `type-draft` as its words change; a failed send keeps the box and says "Reconnecting. Your words are kept." | root | TYPE-03, 04, 05 |
+| 4 | The orb says "Type…" from the press | partial: the wait for the window is not shortened | TYPE-06 |
+| 5 | The box's words come from `typehint.ts`: answers / tells it / sends a change / sends; "Esc closes"; "Tab: card buttons"; a question's footer says "Or press <key> to type" | root | TYPE-08 |
+| 6 | The Hotkeys lock is let go before the plugin is called (`ShortcutHost`, Rust test) | root | TYPE-10 |
+| 7 | An open box that hasn't said it has the keyboard takes it on the next press; a register entry with no window opens a new one; key-to-page time logged. **Focus rule: needs an independent review** | partial for TYPE-07 (cause only read), root for HA-UI-06 | TYPE-07, HA-UI-06 |
+| 8 | A taken typing key stays in the tray ("…: used by another app") and is tried again each minute | root | TYPE-09 |
+
+**Not built:** step 9 (remove `hotkeys.card`) waits for the A7-01 fix on `claude/fix-a7-01-1876d9` to reach `main`. Step 10
+(a hidden window kept ready) waits for check C below. The box still closes on a click elsewhere, by design.
+
+**Differences from §4 worth knowing.** A second press with the box open and the keyboard *not* reported takes the keyboard
+(it does not close); with the keyboard it closes and keeps the words. If the keyboard report never comes (it should: the
+window sends `type-focus` when it takes focus), the first extra press asks for it and the next closes. The
+"Press … to type" wording is built only in a question's footer; the tray and orb hover texts still name the key as before.
+
+**Proposed owner checks (not in `owner-checks.md`: a test campaign takes no new checks).** A to G above, plus:
+
+- **H. The new key.** With Swift running, press Ctrl+Alt+T. *Expected:* the box opens at once and the orb says "Type…".
+  Type "what time is it" and press Enter. *Expected:* it answers; press the key again: the box is empty.
+- **I. Press twice.** Press the key twice quickly. *Expected:* one box, not a flash and nothing. Then press it once
+  more with the box in front: it closes; press again: your unsent words are back.
+- **J. The box's words.** Ask something that makes Swift ask a question, press the key. *Expected:* "Enter answers …".
+  During a long request: "Enter tells the request that's working". Over a card with buttons: "Tab: card buttons".
+- **K. A taken key.** Start another app that holds Ctrl+Alt+T (or set `hotkeys.type` in a copy of `config.yaml` to a key
+  you know is taken). *Expected:* the tray menu says "used by another app"; close the other app, wait a minute: the key works.
+- **L. Time.** After a few presses, open the overlay log: lines "typing box up N ms after the key". Say the usual N.
+  Over about 300 ms, step 10 is worth building.
+
+**What only the real PC shows:** whether the `type-focus` report arrives on a real window (check B, I); the real
+hand-over of the keyboard and the fake Alt tap; whether the freeze in TYPE-10 ever happened; how the 512 px box looks
+with the longer hint line (Esc and Tab text) and a long question; the wait the owner feels (check C, L).

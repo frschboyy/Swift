@@ -43,6 +43,8 @@ export type TrayView = {
   smart: boolean;
   // The typing hotkey as written in config.yaml ("ctrl+space"), or null when there is none.
   typeKey: string | null;
+  // Another app has that key (TYPE-09): the item says so instead of offering it.
+  typeTaken?: boolean;
   // A8: how Swift shows things (display.ts).
   display?: Display;
   // Modes §3: "ask me about everything" is on: the status says so and "Stop asking about everything" shows.

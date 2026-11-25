@@ -416,8 +416,7 @@ const wanted = (): Panes.PaneSpec[] => {
 };
 
 // One change at a time, and a window nobody wants is closed even if it opened late (bug 1).
-const paneSync = new Panes.PaneSync(
-  {
+const paneHost: Panes.PaneHost = {
     open: (spec) => {
       const { w, h } = Panes.paneSize(spec);
       // The text box opens clear of the card on screen ("Change" on a confirm card, owner checks 2026-11-04).
@@ -432,7 +431,9 @@ const paneSync = new Panes.PaneSync(
     },
     close: (label) => void invoke("close_pane", { label }).catch(() => {}),
     send: (label, view) => sendPane(label, view),
-  },
+};
+const paneSync = new Panes.PaneSync(
+  paneHost,
   wanted,
   (err) => {
     // No pane windows here (the dev harness, or an older shell): the stack beside the card instead.
@@ -481,6 +482,11 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
   switch (payload.action) {
     case "ready": {
       const view = panes.get(payload.label);
+      if (view && payload.label === Panes.paneLabel("type") && typeKeyAt) {
+        // How long the owner waited: the key to the box's page being up (owner check C).
+        void invoke("log_line", { line: `typing box up ${Math.round(performance.now() - typeKeyAt)} ms after the key` }).catch(() => {});
+        typeKeyAt = 0;
+      }
       if (view) sendPane(payload.label, view);
       else void invoke("close_pane", { label: payload.label }).catch(() => {});  // nothing for it to show
       break;
@@ -526,6 +532,9 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
       closeTyping();
       break;
     }
+    case "type-focus":
+      if (typing) typeFocused = true;
+      break;
     case "type-draft":
       // TYPE-03: the box tells its words as they change, so nothing depends on a dying window's last report.
       if (!typing) break;
@@ -675,6 +684,10 @@ function onStackMessage(items: S.Stack["items"]): void {
 
 // The conversation the open text box follows up (the one on screen when it opened).
 let typingThread: string | null = null;
+/** The text box's window has told us it has the keyboard (TYPE-07). Until it does, a press asks for it. */
+let typeFocused = false;
+/** When the typing key last arrived (performance.now), until the box's page is up: for the log. */
+let typeKeyAt = 0;
 /** The text box's window is being built: a press now is the same press again, not "close". */
 let typeOpening = false;
 
@@ -685,9 +698,18 @@ const confirmOpen = (): boolean => pres.pendingConfirm !== null && pres.held ===
 function toggleTyping(): void {
   if (typing) {
     if (typeOpening) return;  // TYPE-02: the window is still being built; a second press isn't "close"
+    if (!typeFocused && !typing.fix && paneWindows) {
+      // TYPE-07: open without the keyboard (Windows refused it, or the window died): this press takes it. The next closes.
+      typeFocused = true;
+      const spec = wanted().find((s) => s.kind === "type");
+      if (spec) void paneHost.open(spec).catch(() => { typeFocused = false; });
+      return;
+    }
     closeTyping();
     return;
   }
+  typeFocused = false;
+  typeKeyAt = performance.now();
   const onScreen = ["result", "error", "confirm", "working"].includes(pres.card.kind) ? pres.card.threadId ?? pres.threadId : null;
   typingThread = onScreen;
   const follows = onScreen && pres.lastAnswer?.threadId === onScreen ? pres.lastAnswer.text : null;
@@ -736,6 +758,7 @@ function enterCard(): void {
 function closeTyping(): void {
   if (!typing) return;
   typing = null;
+  typeFocused = false;
   typingThread = null;
   keyOn = null;
   drawCapsule();

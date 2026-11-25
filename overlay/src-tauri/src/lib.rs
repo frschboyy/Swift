@@ -538,8 +538,23 @@ async fn open_pane(
     if !label.starts_with("pane-") || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("bad pane label".into());
     }
-    if app.state::<Panes>().0.lock().unwrap().contains_key(&label) || app.get_webview_window(&label).is_some() {
-        return Ok(());
+    let registered = app.state::<Panes>().0.lock().unwrap().contains_key(&label);
+    match existing_pane(registered, app.get_webview_window(&label).is_some()) {
+        Existing::Live => {
+            // TYPE-07: the text box asked for again while open (the overlay thinks it lacks the keyboard): it takes it.
+            if kind == PaneKind::Type {
+                if let Some(window) = app.get_webview_window(&label) {
+                    let _ = window.set_focus();
+                }
+            }
+            return Ok(());
+        }
+        Existing::Stale => {
+            // HA-UI-06: the register says open but its window is gone and never said so: forget it, open a new one.
+            app.state::<Panes>().0.lock().unwrap().remove(&label);
+            app.state::<Bottoms>().0.lock().unwrap().remove(&label);
+        }
+        Existing::Gone => {}
     }
     let main = app.get_webview_window("overlay").ok_or("no overlay window")?;
     let (area, scale) = area_at(&main, win::cursor_pos()).ok_or("no monitor")?;
@@ -616,6 +631,24 @@ async fn open_pane(
         let _ = window.set_focus();
     }
     Ok(())
+}
+
+/// What `open_pane` finds under a label: a window that is there, a register entry whose window is gone, or nothing.
+#[derive(Debug, PartialEq)]
+enum Existing { Live, Stale, Gone }
+
+fn existing_pane(registered: bool, window: bool) -> Existing {
+    match (registered, window) {
+        (_, true) => Existing::Live,
+        (true, false) => Existing::Stale,
+        (false, false) => Existing::Gone,
+    }
+}
+
+/// A line for the overlay's log: timings only, from the overlay's own page, never content.
+#[tauri::command]
+async fn log_line(line: String) {
+    eprintln!("[overlay] {}", line.chars().take(120).collect::<String>());
 }
 
 /// B9: the watch's Dock button (or the last place reused, D3): beside the card, docked on the orb's edge as an app
@@ -1098,6 +1131,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             watchdog::overlay_alive,
             place_watch,
+            log_line,
             backend_info,
             register_hotkeys,
             set_escape,
@@ -1274,6 +1308,20 @@ mod log_tests {
         std::fs::write(dir.join("crash.log"), "Windows fatal exception").unwrap();
         assert_eq!(log_files(&dir), vec![dir.join("swift.log"), dir.join("crash.log")]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod pane_tests {
+    use super::{existing_pane, Existing};
+
+    #[test]
+    fn an_open_pane_is_live_only_if_its_window_is_there() {
+        assert_eq!(existing_pane(true, true), Existing::Live);
+        assert_eq!(existing_pane(false, true), Existing::Live);
+        // HA-UI-06: the register says open, the window died unreported: a new one opens.
+        assert_eq!(existing_pane(true, false), Existing::Stale);
+        assert_eq!(existing_pane(false, false), Existing::Gone);
     }
 }
 

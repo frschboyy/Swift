@@ -1850,7 +1850,7 @@
   area: screen
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: suspected
   evidence: lib.rs:421 open_pane returns Ok when Panes contains the label, even if get_webview_window is None. Only
     close_pane (lib.rs:487-494) removes entries. No window-destroyed handler.
@@ -1858,7 +1858,7 @@
   note: 'The text box usually heals: its blur sends type-close, which runs close_pane. If no blur arrives, the owner
     has to press the type hotkey twice. Changing the check to "window exists" (and dropping a stale entry) would
     fix it. 2026-11-26: a todo test on the real main.ts proves the wasted press once a window has gone
-    without a report; whether Alt+F4 or a crash sends none is still unproven.'
+    without a report; whether Alt+F4 or a crash sends none is still unproven. Fixed 2026-11-26 (root, with TYPE-07): open_pane tells a stale register entry (no window) from a live box and opens a new window for it (Rust test pane_tests); the overlay asks again when a press finds a box that has not reported the keyboard. The todo is dropped. Touches the focus rule: needs an independent review.'
 - id: HA-INT-02
   title: Nine imports reach into another module's private names (_obj from workflows.tools three times, _kill_tree
     and _claude_children from claude_code, _normalize from routing.rules, _clip, _TRIM, _bare), so a private change
@@ -4240,10 +4240,10 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: partial
   confidence: suspected
-  evidence: 'Read: tao 0.37.1 force_window_active sends VK_LMENU down and up when SetForegroundWindow fails; set_focus''s result is dropped; open_pane returns Ok without focusing a box that is already open; no blur comes to a box that never had the keyboard, so `typing` stays set.'
-  test: null
+  evidence: 'Read: tao 0.37.1 force_window_active sends VK_LMENU down and up when SetForegroundWindow fails; set_focus''s result is dropped; open_pane returns Ok without focusing a box that is already open; no blur comes to a box that never had the keyboard, so `typing` stays set. Partly fixed 2026-11-26 (partial: the cause is only read, so the fix is unproven on the real PC; owner check B). The box tells the overlay when it has the keyboard (type-focus). A press on an open box that hasn''t said so now asks open_pane for it (set_focus on the live window) instead of closing; with the keyboard, a press closes. Not changed: the library''s fake Alt tap when Windows refuses the keyboard. This touches the focus rule: needs an INDEPENDENT REVIEW (focus.test.ts now expects two set_focus sites, both the text box''s). The time from key to the box''s page is logged (''typing box up N ms after the key'').'
+  test: 'overlay/tests/typing-usability.test.ts::"TYPE-07: a press on a box that lacks the keyboard asks for it; with the keyboard, a press closes"'
   note: 'Not reproduced; owner check 414 has no result yet. The fix touches the focus rule: independent review.'
 - id: TYPE-08
   title: 'The text box doesn''t say what Enter will do over a question (it says Follows, but answers) or a working request, nor that Esc closes it or Tab reaches the card''s buttons.'

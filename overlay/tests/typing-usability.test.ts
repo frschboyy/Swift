@@ -151,7 +151,7 @@ test("TYPE-05: Enter pressed twice sends once", async () => {
   assert.deepEqual(o.sent, ["hello"]);
 });
 
-test("HA-UI-06: a box whose window went away opens on the next press", { todo: `HA-UI-06: ${open}` }, async () => {
+test("HA-UI-06: a box whose window went away opens on the next press", async () => {
   // The window was closed outside PaneSync (pane_labels lists none), and no blur came: the press only "closes" it.
   const o = await overlay();
   o.press();
@@ -165,6 +165,7 @@ test("TYPE-03: unsent words survive a close by the hotkey when the window never 
   const o = await overlay();
   o.press();
   await wait(20);
+  o.box("type-focus", "");
   o.box("type-draft", "abc");  // the box tells its words as they change; its blur never comes
   o.press();
   await wait(20);
@@ -193,4 +194,17 @@ test("the orb says Type… the moment the key arrives, before the window answers
   o.box("type-close", "");
   await wait(20);
   assert.notEqual(o.capsule(), "typing");
+});
+
+test("TYPE-07: a press on a box that lacks the keyboard asks for it; with the keyboard, a press closes", async () => {
+  const o = await overlay();
+  o.press();
+  await wait(20);
+  o.press();  // no "type-focus" came: Windows may have refused the keyboard
+  await wait(20);
+  assert.deepEqual(o.shell, ["open pane-type", "open pane-type"], "the press closed a box that never had the keyboard");
+  o.box("type-focus", "");
+  o.press();
+  await wait(20);
+  assert.equal(o.shell.at(-1), "close pane-type");
 });

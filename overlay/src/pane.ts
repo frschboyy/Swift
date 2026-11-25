@@ -188,6 +188,7 @@ function drawType(v: Extract<PaneView, { kind: "type" }>): void {
   warn();
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
+  if (document.hasFocus()) act("type-focus");  // the window was created focused, before this view came
 }
 
 /** Fix mode (heardfix.ts): the heard words, all selected, to type over; what kind of mistake; Enter saves
@@ -449,6 +450,9 @@ root.addEventListener("pointerdown", async (ev) => {
     act(click);
   }
 });
+
+// The text box tells the overlay when it has the keyboard, so a press of the hotkey can take it, not close the box.
+window.addEventListener("focus", () => { if (view?.kind === "type" && !view.fix) act("type-focus"); });
 
 // Clicking away from the text box closes it (it keeps what was typed for next time).
 window.addEventListener("blur", () => {

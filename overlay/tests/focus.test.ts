@@ -11,8 +11,10 @@ const lines = (src: string, re: RegExp): string[] => src.split(/\r?\n/).filter((
 test("only the text box's window takes the keyboard (Rust)", () => {
   const rust = read("../src-tauri/src/lib.rs") + read("../src-tauri/src/win.rs");
   const focus = lines(rust, /set_focus\(\)|SetForegroundWindow\(|SetFocus\(/).filter((l) => !l.startsWith("//"));
-  assert.deepEqual(focus, ["let _ = window.set_focus();"]);
+  // Two places, both the text box: its creation, and open_pane asked again for a box that is already up (TYPE-07).
+  assert.deepEqual(focus, ["let _ = window.set_focus();", "let _ = window.set_focus();"]);
   assert.match(rust, /if typing \{\s*\/\/[^\n]*\n\s*let _ = window\.set_focus\(\);/);
+  assert.match(rust, /Existing::Live => \{\s*\/\/[^\n]*\n\s*if kind == PaneKind::Type \{\s*if let Some\(window\) = app\.get_webview_window\(&label\) \{\s*let _ = window\.set_focus\(\);/);
 });
 
 test("A7: keyboard entry opens only from its hotkey; the text box only from a hotkey, the tray, Change or a click on the capsule", () => {

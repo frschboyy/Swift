@@ -73,7 +73,7 @@ Swift keeps **the worker's answers the owner can see again**, in one file, with 
   so does every reply after it with a card of that line in front, whatever became of the one before (misheard, a tap,
   Swift's own or the light lane's answer, a failure, "Try again", another request ending meanwhile). A spoken request
   made with the kept answer in front is taken as a reply to it: Swift can't tell them apart. The same holds for a
-  reply to "what did you find about …" when what it found is from before. "New topic" ends the line. Not covered, as
+  reply to "what did you find about …" when what it found is from before. "New topic" ends the line for what is said next; a reply on a card itself still goes on from that card, as on any card. Not covered, as
   for any conversation: a spoken request with a card of this session in front, opened after a line, carries the
   last exchange, which may be the line's (no kept text; typed on that card, it carries the card's own). "Continue" and
   "finish the …" still pick up an unfinished conversation, as they do anywhere: the owner asks for it by those words.

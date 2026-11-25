@@ -67,3 +67,30 @@ def test_a_call_longer_than_the_stale_limit_still_holds() -> None:
     now = 2_000_000_000.0
     start = int((now - STALE_S - 3600 + 11644473600) * 10_000_000)  # the stream opened 5 h ago and is still open
     assert opened_recently(start, now), "a stream still open after 4 h counts as left behind: the hold ends mid-call"
+
+
+async def test_a_hung_call_probe_keeps_the_state_and_is_not_started_again() -> None:
+    """RCS-04: poll gives up on a hung probe, keeps the last state, and starts no second probe on top of it."""
+    import threading
+
+    from swift.calls import CallWatch
+
+    release, started, seen = threading.Event(), [], []
+
+    class Hung:
+        def in_call(self) -> bool:
+            started.append(1)
+            release.wait(5)
+            return True
+
+    async def change(on: bool, seconds: float) -> None:
+        seen.append(on)
+
+    watch = CallWatch(Hung(), change, probe_s=0.05)
+    await watch.poll()
+    await watch.poll()
+    assert not watch.in_call and seen == [] and len(started) == 1
+    release.set()
+    await asyncio.sleep(0.05)
+    await watch.poll()
+    assert watch.in_call and seen == [True]

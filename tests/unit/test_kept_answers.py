@@ -1,204 +1,236 @@
-"""Answers kept on disk (ADR-022): pins and answers survive a restart, within limits, display only, no content in logs."""
+"""The kept answers' file (ADR-022): what may be in it, its limits, and that nothing in it can stop Swift starting.
+Which answers are kept, and what a restart shows: ``test_kept_session.py``, on the real ``Session``."""
 
-import asyncio
+import ast
 import json
+import os
 import time
+from pathlib import Path
 
-from loguru import logger
+import pytest
 
-from swift import recent
-from swift.ipc.protocol import Message, outbound
-from swift.kept_answers import MAX_FILE, MAX_PINS, MAX_RECENT, KeptAnswers, entry_of, prune
-from swift.session import MAX_RUNS, Run
+import swift.kept_answers as kept_answers
+from swift.kept_answers import DAY_MS, MAX_FILE, MAX_PINS, MAX_RECENT, MAX_SUMMARY, KeptAnswers, entry_of, prune
 
-DAY = 86400 * 1000
-
-
-def _run(n: int, *, age_days: float = 0, status: str = "done", summary: str | None = None) -> Run:
-    run = Run(title=f"request {n}", ui_id=f"a-{n}", words=f"words {n}", started_ms=int(time.time() * 1000 - age_days * DAY) + n,
-              ended=1.0, state="result")
-    run.answer = Message("result", {"run_id": f"a-{n}", "status": status, "summary": summary or f"answer {n}", "details": None,
-                                    "agent": {"name": "worker"}, "note": "a worker's aside"})
-    return run
+NOW = int(time.time() * 1000)
+DONE = {"status": "done", "summary": "s"}
 
 
-class FakeSession:
-    def __init__(self) -> None:
-        self._runs: list[Run] = []
-        self._gone = recent.Gone(MAX_RUNS)
-        self._focus = None
-        self.stacks = 0
-        self.brought: list[Run] = []
-
-    async def _send_stack(self) -> None:
-        self.stacks += 1
-        recent.extras(self)
-
-    async def _bring(self, run: Run) -> bool:
-        self.brought.append(run)
-        return True
+def entry(n: int = 1, *, age_days: float = 0, pinned: bool = False, **data):
+    e = entry_of(f"kept-{n}", f"request {n}", f"words {n}", int(NOW - age_days * DAY_MS) - n, {**DONE, **data})
+    assert e is not None
+    return {**e, "pinned": pinned}
 
 
-def _restart(path, keep_days: int = 7) -> FakeSession:
-    s = FakeSession()
-    recent.attach(s, KeptAnswers(path, keep_days), Run)
-    return s
+def write(path: Path, *entries, **extra) -> None:
+    path.write_text(json.dumps({"version": 1, "answers": list(entries), **extra}), encoding="utf-8")
 
 
-def _finish(s: FakeSession, *runs: Run) -> None:
-    for r in runs:
-        s._gone.append(r)
-    recent.extras(s)
+def saved(path: Path) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))["answers"] if path.exists() else []
 
 
-def test_an_answer_and_a_pin_survive_a_restart(tmp_path):
-    path = tmp_path / "answers.json"
-    s = _restart(path)
-    a, b = _run(1), _run(2)
-    _finish(s, a, b)
-    asyncio.run(recent.open_(s, "a-1", "pin"))
-    s2 = _restart(path)
-    assert [i.title for i in recent.pins(s2)] == ["request 1"]
-    assert [i.title for i in recent.history(s2)] == ["request 2"]
-    found = recent.found(s2, "what did you find about request 2")
-    assert found is not None and found[0].startswith("From before Swift restarted: answer 2")
+@pytest.fixture
+def path(tmp_path: Path) -> Path:
+    return tmp_path / "answers.json"
 
 
-def test_open_after_a_restart_replays_the_answer_marked_as_from_before(tmp_path):
-    path = tmp_path / "answers.json"
-    s = _restart(path)
-    _finish(s, _run(1))
-    s2 = _restart(path)
-    asyncio.run(recent.open_(s2, "recent:kept-a-1".split(":")[1], "open"))
-    (run,) = s2.brought
-    msgs = Run.replay(run)
-    assert [m.type for m in msgs] == ["state", "result"] and msgs[1].data["summary"] == "answer 1"
-    assert msgs[1].data["note"].startswith("From before Swift restarted")  # not the worker's own aside
-    assert run.ui_id == "kept-a-1" and not run.alive  # no clash with a new session's a-1; nothing runs
+# ---- what an entry holds ------------------------------------------------------------------------
 
 
-def test_restored_ids_do_not_clash_and_resave_without_stacking_the_mark(tmp_path):
-    path = tmp_path / "answers.json"
-    _finish(_restart(path), _run(1))
-    s2 = _restart(path)
-    _finish(s2, _run(1))  # the new session's own a-1
-    assert {i.id for i in recent.history(s2)} == {"recent:a-1", "recent:kept-a-1"}
-    saved = json.loads(path.read_text(encoding="utf-8"))["answers"]
-    assert {e["id"] for e in saved} == {"a-1", "kept-a-1"} and all("note" not in e["answer"] for e in saved)
+def test_only_a_done_answer_and_only_its_words():
+    assert entry_of("kept-1", "t", "w", 1, {"status": "error", "summary": "x"}) is None
+    assert entry_of("kept-1", "t", "w", 1, {"status": "cancelled", "summary": "x"}) is None
+    assert entry_of("kept-1", "t", "w", 1, {"status": "done", "summary": "  "}) is None
+    e = entry_of("kept-1", "t", "w", 1, {**DONE, "agent": {"name": "w"}, "note": "n", "artifact": "draft", "origin": "away"})
+    assert e is not None and e["answer"] == DONE  # no worker label, aside, artifact or origin
 
 
-def test_only_what_ended_done_is_kept_and_only_its_words(tmp_path):
-    assert entry_of("a-1", "t", "w", 1, {"status": "error", "summary": "x"}, False) is None
-    assert entry_of("a-1", "t", "w", 1, {"status": "cancelled", "summary": "x"}, False) is None
-    e = entry_of("a-1", "t", "w", 1, {"status": "done", "summary": "ok", "agent": {"name": "w"}, "note": "n", "artifact": "draft"}, False)
-    assert e is not None and set(e["answer"]) == {"status", "summary"}  # no worker label, aside or artifact
-    path = tmp_path / "answers.json"
-    s = _restart(path)
-    _finish(s, _run(1, status="error"), _run(2))
-    assert [e["id"] for e in json.loads(path.read_text(encoding="utf-8"))["answers"]] == ["a-2"]
+def test_long_details_go_whole_and_the_entry_says_so():
+    e = entry_of("kept-1", "t" * 999, "w" * 999, 1, {**DONE, "summary": "s" * 9000, "details": {"kind": "text", "text": "y" * 16_000}})
+    assert e is not None and "details" not in e["answer"] and e["answer"]["cut"] is True
+    assert (len(e["answer"]["summary"]), len(e["title"]), len(e["words"])) == (MAX_SUMMARY, 200, 500)
 
 
-def test_age_and_count_limits(tmp_path):
-    now = time.time()
-    old = entry_of("a-1", "t", "w", int(now * 1000 - 8 * DAY), {"status": "done", "summary": "s"}, False)
-    oldpin = entry_of("a-2", "t", "w", int(now * 1000 - 80 * DAY), {"status": "done", "summary": "s"}, True)
-    many = [entry_of(f"n-{i}", "t", "w", int(now * 1000) + i, {"status": "done", "summary": "s"}, False) for i in range(MAX_RECENT + 5)]
-    pins = [entry_of(f"p-{i}", "t", "w", int(now * 1000) + i, {"status": "done", "summary": "s"}, True) for i in range(MAX_PINS + 3)]
-    out = prune([old, oldpin, *many, *pins], 7, now)
-    ids = {e["id"] for e in out}
-    assert "a-1" not in ids and "a-2" in ids  # a recent answer ages out at keep_days; a pin does not
-    assert sum(e["pinned"] for e in out) == MAX_PINS and sum(not e["pinned"] for e in out) == MAX_RECENT
+@pytest.mark.parametrize("details", [
+    "a string", ["x"], {"kind": "text"}, {"kind": "text", "text": 3}, {"kind": "script", "text": "x"}, {"kind": ["text"]},
+    {"kind": "tree", "entries": "x"}, {"kind": "tree", "entries": [3]}, {"kind": "compare", "items": ["a"], "rows": []},
+    {"kind": "diagram", "source": "flowchart TD\n click A href \"https://x\""},
+    {"kind": "preview", "path": "C:\\a.pdf", "title": "a", "file_type": "pdf", "by": "swift", "size": "card", "excerpt": "the owner's file"},
+])
+def test_malformed_details_and_previews_are_not_kept(details):
+    e = entry_of("kept-1", "t", "w", 1, {**DONE, "details": details})
+    assert e is not None and "details" not in e["answer"]
 
 
-def test_size_limits_keep_pins_and_drop_the_oldest_unpinned():
-    big = "x" * 3900
-    now = time.time()
-    entries = [entry_of(f"a-{i}", "t", "w", int(now * 1000) - i, {"status": "done", "summary": big, "details": {"d": "y" * 15000}}, i == 0)
-               for i in range(60)]
-    out = prune([e for e in entries if e], 7, now)
-    assert len(json.dumps(out)) <= MAX_FILE and any(e["pinned"] for e in out) and len(out) < 60
-    huge = entry_of("a-1", "t", "w", 1, {"status": "done", "summary": "s" * 9000, "details": {"d": "y" * 20000}}, False)
-    assert huge is not None and "details" not in huge["answer"] and len(huge["answer"]["summary"]) == 4000
+def test_a_shape_comes_back_as_it_was_and_a_tree_as_names_only():
+    compare = {"kind": "compare", "items": ["a", "b"], "rows": [{"label": "cost", "values": ["1", "2"]}], "pick": 0, "by": "worker",
+               "size": "card", "text": "the rest"}
+    e = entry_of("kept-1", "t", "w", 1, {**DONE, "details": compare})
+    assert e is not None and e["answer"]["details"] == compare
+    tree = {"kind": "tree", "root": "C:\\docs", "entries": [{"name": "d", "folder": True, "open": True, "found": True,
+            "entries": [{"name": "a.txt", "folder": False, "open": False, "found": True, "entries": []}]}], "by": "worker", "size": "card"}
+    e = entry_of("kept-1", "t", "w", 1, {**DONE, "details": tree})
+    assert e is not None
+    text = json.dumps(e["answer"]["details"])
+    assert "a.txt" in text and "found" not in text and "docs" not in text  # a dead Open button isn't kept, nor its path
 
 
-def test_a_missing_corrupt_or_foreign_file_starts_empty_and_is_set_aside(tmp_path):
-    path = tmp_path / "answers.json"
+# ---- limits ---------------------------------------------------------------------------------------
+
+
+def test_age_and_count_limits_and_the_owners_order_of_pins():
+    many = [entry(100 + i) for i in range(MAX_RECENT + 5)]
+    pins = [entry(i, age_days=80 - i, pinned=True) for i in range(MAX_PINS + 3)]
+    out = prune([*pins, entry(99, age_days=8), *many], 7)
+    assert [e["id"] for e in out[:MAX_PINS]] == [e["id"] for e in pins[:MAX_PINS]]  # never by age, always in order
+    assert [e["id"] for e in out[MAX_PINS:]] == [e["id"] for e in many[:MAX_RECENT]]  # newest first, none too old
+
+
+def test_the_file_is_never_over_its_cap_and_every_pin_fits(path):
+    big = {"summary": "\x01" * MAX_SUMMARY, "caveat": "\x01" * 500, "details": {"kind": "text", "text": "\U0001f600" * 3900}}
+    pins = [entry(i, pinned=True, **big) for i in range(MAX_PINS)]
+    store = KeptAnswers(path)
+    assert all("details" in e["answer"] for e in pins)
+    assert store.save([*pins, *(entry(100 + i, **big) for i in range(MAX_RECENT))])
+    assert path.stat().st_size <= MAX_FILE
+    assert sum(e["pinned"] for e in saved(path)) == MAX_PINS
+    assert len(KeptAnswers(path).load()) == len(saved(path))
+
+
+# ---- starting -------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("text", [
+    "{not json", "[" * 200_000, "[]", "3", json.dumps({"version": 99, "answers": []}), json.dumps({"version": 1, "answers": "x"}),
+    json.dumps({"version": 1, "answers": {}}), json.dumps({"version": 1, "answers": [], "pad": "x" * 3_000_000}), "\x00\x01", '"\\ud83d',
+], ids=range(10))
+def test_a_corrupt_wrong_or_oversized_file_is_set_aside_and_swift_starts_with_none(path, text):
+    path.write_text(text, encoding="utf-8")
     assert KeptAnswers(path).load() == []
-    for text in ("{not json", json.dumps({"version": 99, "answers": []}), json.dumps({"version": 1, "answers": "x"}), "[]"):
-        path.write_text(text, encoding="utf-8")
-        assert KeptAnswers(path).load() == []
-        assert (tmp_path / "answers.json.bad").exists() and not path.exists()
-        (tmp_path / "answers.json.bad").unlink()
-    path.write_text(json.dumps({"version": 1, "answers": [{"id": 3}, "x", {"id": "a", "started_ms": 1, "title": "t",
-                    "answer": {"summary": "s"}}]}), encoding="utf-8")
-    assert [e["id"] for e in KeptAnswers(path, 100000).load()] == ["a"]  # the malformed entries are skipped, never a crash
+    assert (path.parent / "answers.json.bad").exists() and not path.exists()
 
 
-def test_keep_days_zero_keeps_nothing_and_deletes_the_file(tmp_path):
-    path = tmp_path / "answers.json"
-    _finish(_restart(path), _run(1))
-    assert path.exists()
-    s = _restart(path, keep_days=0)
-    assert not path.exists() and recent.history(s) == []
-    _finish(s, _run(2))
-    assert not path.exists()  # nothing is written either
+def test_bytes_that_are_not_text_are_set_aside(path):
+    path.write_bytes(b"\xff\xfe\xff")
+    assert KeptAnswers(path).load() == [] and not path.exists()
 
 
-def test_clear_forgets_the_file_history_and_pins_even_for_what_is_still_on_screen(tmp_path):
-    path = tmp_path / "answers.json"
-    s = _restart(path)
-    a = _run(1)
-    s._runs.append(a)  # ended, still in the session's list
-    _finish(s, _run(2))
-    asyncio.run(recent.open_(s, "a-2", "pin"))
-    assert path.exists() and recent.pins(s)
-    assert asyncio.run(recent.clear(s)) == 2
-    assert not path.exists() and recent.history(s) == [] and recent.pins(s) == []
-    recent.extras(s)
-    assert not path.exists()  # not written back
-    later = _run(3)
-    time.sleep(0.01)
-    later.started_ms = int(time.time() * 1000) + 5
-    _finish(s, later)
-    assert [e["id"] for e in json.loads(path.read_text(encoding="utf-8"))["answers"]] == ["a-3"]
+def test_a_missing_file_is_empty_and_an_unreadable_one_never_stops_the_start(path, monkeypatch):
+    assert KeptAnswers(path).load() == []
+    write(path, entry())
+
+    def no(*a, **k):
+        raise PermissionError("SECRET")
+
+    monkeypatch.setattr(Path, "read_text", no)
+    monkeypatch.setattr(os, "replace", no)
+    assert KeptAnswers(path).load() == []
 
 
-def test_swift_log_gets_counts_never_content(tmp_path):
-    lines: list[str] = []
-    sink = logger.add(lines.append, format="{message} {extra}")
-    try:
-        path = tmp_path / "answers.json"
-        s = _restart(path)
-        _finish(s, _run(1, summary="SECRET-ANSWER-TEXT"))
-        asyncio.run(recent.open_(s, "a-1", "pin"))
-        path.write_text("{SECRET-ANSWER-TEXT", encoding="utf-8")
-        _restart(path)
-        asyncio.run(recent.clear(s))
-    finally:
-        logger.remove(sink)
-    log = "\n".join(lines)
-    assert "kept answers" in log and "SECRET" not in log and "request 1" not in log and "words 1" not in log
+def test_hostile_entries_are_dropped_or_clamped_one_by_one(path):
+    good = entry(5)
+    raw = [3, "x", None, {"id": 3}, {"id": "kept-a"}, {**good, "id": "a-1"}, {**good, "started_ms": True}, {**good, "started_ms": "1"},
+           {**good, "started_ms": -(10**15)}, {**good, "answer": "x"}, {**good, "answer": {"status": "done"}},
+           {**good, "answer": {"status": "error", "summary": "x"}}, good, good,
+           {**good, "id": "kept-9", "started_ms": 10**30, "since_ms": 10**30, "pinned": "yes", "title": 3, "words": ["x"],
+            "answer": {**DONE, "agent": {"name": "x"}, "artifact": "a", "origin": "away", "note": "n", "type": "x", "details": "bad"}}]
+    write(path, *raw)
+    out = KeptAnswers(path).load()
+    assert sorted(e["id"] for e in out) == ["kept-5", "kept-9"]
+    odd = next(e for e in out if e["id"] == "kept-9")
+    assert odd["started_ms"] <= int(time.time() * 1000) and odd["since_ms"] <= int(time.time() * 1000)  # never in the future
+    assert odd["pinned"] is False and odd["title"] == "" and odd["words"] == ""
+    assert odd["answer"] == {**DONE, "cut": True}  # unknown fields never reach the card
+    assert saved(path) == out  # and what isn't Swift's leaves the disk
 
 
-def test_a_failed_write_is_logged_without_content_and_keeps_the_old_file(tmp_path, monkeypatch):
-    path = tmp_path / "answers.json"
-    s = _restart(path)
-    _finish(s, _run(1))
+def test_what_is_too_old_leaves_the_disk_at_start(path):
+    write(path, entry(1, age_days=8, summary="SECRET"), entry(2, age_days=8, pinned=True))
+    assert [e["id"] for e in KeptAnswers(path).load()] == ["kept-2"]
+    assert "SECRET" not in path.read_text(encoding="utf-8")
+
+
+def test_keep_days_zero_deletes_the_file_and_writes_none(path):
+    write(path, entry())
+    (path.parent / "answers.json.bad").write_text("x")
+    store = KeptAnswers(path, 0)
+    assert store.load() == [] and store.save([entry()])
+    assert list(path.parent.iterdir()) == []
+
+
+def test_leftovers_go_a_half_written_file_at_start_a_set_aside_one_after_keep_days(path):
+    tmp, bad = path.parent / "answers.json.tmp", path.parent / "answers.json.bad"
+    tmp.write_text("SECRET")
+    bad.write_text("SECRET")
+    KeptAnswers(path).load()
+    assert not tmp.exists() and bad.exists()  # set aside, so it can still be looked at
+    old = time.time() - 8 * 86400
+    os.utime(bad, (old, old))
+    KeptAnswers(path).load()
+    assert not bad.exists()
+
+
+# ---- writing --------------------------------------------------------------------------------------
+
+
+def test_a_lone_surrogate_is_written_as_a_question_mark(path):
+    store = KeptAnswers(path)
+    assert store.save([entry(summary="half \ud83d pair", details={"kind": "list", "items": ["\ud83d"]})])
+    assert saved(path)[0]["answer"]["summary"] == "half ? pair"
+
+
+def test_a_failed_write_keeps_the_old_file_leaves_no_leftover_and_is_tried_again(path, monkeypatch):
+    store = KeptAnswers(path)
+    assert store.save([entry(1)])
     before = path.read_text(encoding="utf-8")
-    monkeypatch.setattr("os.replace", lambda *a: (_ for _ in ()).throw(PermissionError("SECRET")))
-    _finish(s, _run(2))  # does not raise
-    assert path.read_text(encoding="utf-8") == before
+
+    def no(*a, **k):
+        raise PermissionError("SECRET")
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "replace", no)
+        assert store.save([entry(1), entry(2)]) is False
+    assert path.read_text(encoding="utf-8") == before and [p.name for p in path.parent.iterdir()] == ["answers.json"]
+    assert store.save([entry(1), entry(2)]) and len(saved(path)) == 2  # the same request, tried again
 
 
-def test_a_kept_answer_is_never_an_approval_or_a_target():
-    import swift.kept_answers as k
-
-    import ast
-
-    tree = ast.parse(open(k.__file__, encoding="utf-8").read())
-    mods = {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    assert not {m for m in mods if m.startswith("swift")}  # imports nothing of Swift: display only (ADR-022)
+def test_nothing_is_written_when_nothing_changed(path, monkeypatch):
+    store = KeptAnswers(path)
+    store.save([entry(1)])
+    monkeypatch.setattr(os, "replace", lambda *a: pytest.fail("written again"))
+    assert store.save([entry(1)])
 
 
-def test_the_overlay_frames_stay_valid():
-    outbound("result", run_id="kept-a-1", status="done", summary="s", note="From before Swift restarted", origin="asked")
+def test_no_entries_no_file_and_a_failed_delete_is_never_called_done(path, monkeypatch):
+    store = KeptAnswers(path)
+    store.save([entry(1)])
+
+    def no(*a, **k):
+        raise PermissionError("SECRET")
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "unlink", no)
+        assert store.save([]) is False and store.delete() is False
+    assert path.exists()
+    assert store.save([]) and not path.exists()
+
+
+def test_delete_leaves_only_what_it_is_told_and_nothing_set_aside(path):
+    store = KeptAnswers(path)
+    store.save([entry(1), entry(2)])
+    (path.parent / "answers.json.bad").write_text("SECRET")
+    assert store.delete([entry(2)])
+    assert [e["id"] for e in saved(path)] == ["kept-2"] and [p.name for p in path.parent.iterdir()] == ["answers.json"]
+    assert store.delete() and list(path.parent.iterdir()) == []
+
+
+# ---- rules ----------------------------------------------------------------------------------------
+
+
+def test_the_module_can_only_display():
+    """It imports nothing that approves, sends, opens or remembers: only the check a shape comes in by (ADR-022)."""
+    tree = ast.parse(Path(kept_answers.__file__).read_text(encoding="utf-8"))
+    names = {f"{n.module}.{a.name}" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+    names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert {n for n in names if n.startswith("swift")} == {"swift.shapes"}

@@ -1,15 +1,16 @@
 """Answers kept on disk, so pins and History survive a restart (ADR-022; owner, 2026-11-25).
 
-One plain JSON file, ``answers.json``, in the data folder: the answers the owner pinned, and the recent ones that
-ended ``done``. For each: the owner's words as the title, the answer text (summary, details, caveat) and when.
+One plain JSON file, ``answers.json``, in the data folder: the worker's answers that ended ``done``, pinned or recent
+(which ones: ``recent.py``). For each: the owner's words as the title, the answer (summary, details, caveat) and when.
 
 - **Display only.** Nothing here approves, chooses a recipient, address, path, memory or trust, or becomes a learned
-  example; this module imports nothing of the gateway, memory or intake. A restored answer is shown marked "From
-  before Swift restarted" (``note``); a reply to it is a new request.
+  example. The file is data: every field is read through the same checks as it is written with (``entry_of``), so a
+  changed file can't put a field on the card that Swift doesn't keep.
 - **Limits.** ``keep_days`` for recent ones (0 keeps nothing, pins included), ``MAX_PINS`` pins until unpinned,
-  ``MAX_RECENT`` recent, ``MAX_FILE`` bytes (the oldest unpinned go first).
-- **Never in ``swift.log``:** only counts and reasons are logged.
-- A corrupt or wrong-version file is set aside as ``answers.json.bad``; Swift starts with none.
+  ``MAX_RECENT`` recent, ``MAX_FILE`` bytes (the oldest unpinned go first; ``MAX_PINS`` pins always fit).
+- **Never in ``swift.log``:** only counts, reasons and error classes are logged.
+- A corrupt, wrong-version or oversized file is set aside as ``answers.json.bad`` (gone after ``keep_days``, or when
+  the owner clears them); Swift starts with none.
 """
 
 from __future__ import annotations
@@ -22,96 +23,180 @@ from typing import Any
 
 from loguru import logger
 
+from swift import shapes
+
 VERSION = 1
 MAX_PINS = 20
 MAX_RECENT = 50
 MAX_SUMMARY = 4000
-MAX_DETAILS = 16000
-MAX_FILE = 1_000_000
-# What of an answer's frame is kept: its words, never who ran it, a draft or a file.
-FIELDS = ("status", "summary", "details", "caveat")
+MAX_CAVEAT = 500
+MAX_DETAILS = 16_000  # bytes, as JSON
+MAX_FILE = 1_000_000  # bytes
+DAY_MS = 86_400_000
 
 
-def entry_of(ui_id: str, title: str, words: str, started_ms: int, data: dict[str, Any], pinned: bool) -> dict[str, Any] | None:
-    """One answer as kept, or None when it isn't worth keeping (not ``done``, or no words)."""
-    if data.get("status") != "done" or not str(data.get("summary") or "").strip():
+def _text(value: Any, limit: int) -> str:
+    """Text that can always be written as UTF-8 (a lone surrogate can't)."""
+    return value.encode("utf-8", "replace").decode("utf-8")[:limit] if isinstance(value, str) else ""
+
+
+def _bytes(value: Any) -> int:
+    return len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+
+
+def _names(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A file tree's rows as names only: ``found`` (a row that can be opened) holds in the session that checked it."""
+    return [{**{k: v for k, v in e.items() if k != "found"}, **({"entries": _names(e["entries"])} if e.get("entries") else {})}
+            for e in entries]
+
+
+def _details(value: Any) -> dict[str, Any] | None:
+    """The answer's details as a card may draw them again, or None. A shape goes through the check it came in by
+    (``shapes.check``). A preview isn't kept: it is a page of the owner's file."""
+    if not isinstance(value, dict):
         return None
-    answer = {k: data[k] for k in FIELDS if data.get(k)}
-    answer["summary"] = str(answer["summary"])[:MAX_SUMMARY]
-    if "caveat" in answer:
-        answer["caveat"] = str(answer["caveat"])[:MAX_SUMMARY]
-    if len(json.dumps(answer.get("details"), default=str)) > MAX_DETAILS:
-        answer.pop("details", None)  # the summary stays
-    return {"id": ui_id, "title": title[:200], "words": words[:500], "started_ms": started_ms, "pinned": pinned, "answer": answer}
+    kind, out = value.get("kind"), None
+    try:
+        if kind == "text" and isinstance(value.get("text"), str):
+            out = {"kind": "text", "text": _text(value["text"], MAX_DETAILS + 1)}
+        elif kind == "list" and isinstance(value.get("items"), list):
+            out = {"kind": "list", "items": [_text(i, MAX_DETAILS) for i in value["items"] if isinstance(i, str)]}
+        elif isinstance(kind, str) and kind in shapes.MODELS and kind != "preview":
+            fields = {k: v for k, v in value.items() if k not in ("kind", "by", "size", "text", "root")}
+            if kind == "tree":
+                fields["entries"] = _names(fields["entries"])
+            shape, _ = shapes.check({**fields, "shape": kind})
+            out = shapes.details(shape, _text(value.get("text"), MAX_DETAILS)) if shape else None
+        return out if out and _bytes(out) <= MAX_DETAILS else None
+    except (TypeError, ValueError, KeyError, AttributeError, RecursionError):
+        return None
+
+
+def entry_of(kept_id: str, title: Any, words: Any, started_ms: int, data: dict[str, Any]) -> dict[str, Any] | None:
+    """One answer as kept, or None when it isn't worth keeping (not ``done``, or no words)."""
+    summary = _text(data.get("summary"), MAX_SUMMARY)
+    if data.get("status") != "done" or not summary.strip():
+        return None
+    answer: dict[str, Any] = {"status": "done", "summary": summary}
+    if (details := _details(data.get("details"))) is not None:
+        answer["details"] = details
+    elif data.get("details") or data.get("cut") is True:
+        answer["cut"] = True  # only the summary was kept, and the card says so
+    if (caveat := _text(data.get("caveat"), MAX_CAVEAT)).strip():
+        answer["caveat"] = caveat
+    return {"id": _text(kept_id, 100), "title": _text(title, 200), "words": _text(words, 500), "started_ms": started_ms,
+            "since_ms": started_ms, "pinned": False, "answer": answer}
+
+
+def _read(raw: Any, now_ms: int) -> dict[str, Any] | None:
+    """An entry read back from the file, checked field by field; None when it isn't one Swift wrote."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("answer"), dict):
+        return None
+    rid, started, since = raw.get("id"), raw.get("started_ms"), raw.get("since_ms")
+    if not isinstance(rid, str) or not rid.startswith("kept-") or type(started) is not int or started <= 0:
+        return None
+    started = min(started, now_ms)  # a time in the future would never age out
+    entry = entry_of(rid, raw.get("title"), raw.get("words"), started, raw["answer"])
+    if entry is not None:
+        entry["pinned"] = raw.get("pinned") is True
+        entry["since_ms"] = min(since, now_ms) if type(since) is int and since > started else started
+    return entry
 
 
 def prune(entries: list[dict[str, Any]], keep_days: int, now: float | None = None) -> list[dict[str, Any]]:
-    """Newest first. Old unpinned ones go, then the extras past the caps, then the oldest unpinned until the file fits."""
-    cutoff = ((now if now is not None else time.time()) - keep_days * 86400) * 1000
+    """Pins first in the owner's order, then recent ones newest first: without the ones too old, past the caps, or
+    past what fits in the file."""
+    cutoff = (now if now is not None else time.time()) * 1000 - keep_days * DAY_MS
     pins = [e for e in entries if e["pinned"]][:MAX_PINS]
-    recent = [e for e in entries if not e["pinned"] and e["started_ms"] >= cutoff][:MAX_RECENT]
-    out = sorted(pins + recent, key=lambda e: e["started_ms"], reverse=True)
-    while len(json.dumps(out, default=str)) > MAX_FILE and any(not e["pinned"] for e in out):
-        out.pop(max(i for i, e in enumerate(out) if not e["pinned"]))
+    recent = sorted((e for e in entries if not e["pinned"] and e["since_ms"] >= cutoff),
+                    key=lambda e: e["started_ms"], reverse=True)[:MAX_RECENT]
+    out: list[dict[str, Any]] = []
+    size = 100  # the file's own braces
+    for e in [*pins, *recent]:
+        size += _bytes(e) + 2
+        if size > MAX_FILE:
+            break
+        out.append(e)
     return out
 
 
 class KeptAnswers:
     def __init__(self, path: Path, keep_days: int = 7) -> None:
         self.path, self.keep_days = path, keep_days
+        self.bad, self.tmp = path.with_name(path.name + ".bad"), path.with_name(path.name + ".tmp")
+        # What the last write was asked for; None: nothing yet, or it failed, so the next one is tried.
+        self._asked: list[dict[str, Any]] | None = None
+        self._failing = False
 
     def load(self) -> list[dict[str, Any]]:
         """What the file holds that is still within its limits; an unreadable file is set aside and counts as empty."""
+        self.tidy()
         if self.keep_days <= 0:
-            self.clear()
+            self.delete()
             return []
         try:
+            if self.path.stat().st_size > MAX_FILE:
+                raise ValueError("oversized")
             raw = json.loads(self.path.read_text(encoding="utf-8"))
-            assert raw["version"] == VERSION and isinstance(raw["answers"], list)
-            ok = [e for e in raw["answers"] if isinstance(e, dict) and isinstance(e.get("id"), str)
-                  and isinstance(e.get("started_ms"), int) and isinstance(e.get("answer"), dict)
-                  and isinstance(e["answer"].get("summary"), str) and isinstance(e.get("title"), str)]
-            for e in ok:
-                e["pinned"] = e.get("pinned") is True
-                e["words"] = str(e.get("words") or "")
+            if raw["version"] != VERSION or not isinstance(raw["answers"], list):
+                raise ValueError("version")
         except FileNotFoundError:
             return []
-        except (OSError, ValueError, KeyError, TypeError, AssertionError):
-            logger.warning("kept answers unreadable: set aside", reason="corrupt")
+        except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
+            logger.warning("kept answers unreadable: set aside", error=type(e).__name__)
             try:
-                os.replace(self.path, self.path.with_suffix(".json.bad"))
-            except OSError:
-                pass
+                os.replace(self.path, self.bad)
+            except OSError as left:
+                logger.warning("kept answers not set aside", error=type(left).__name__)
             return []
-        out = prune(ok, self.keep_days)
+        now_ms = int(time.time() * 1000)
+        ok = {e["id"]: e for e in (_read(r, now_ms) for r in raw["answers"]) if e is not None}  # an id once
+        out = prune(list(ok.values()), self.keep_days)
         logger.info("kept answers loaded", pins=sum(e["pinned"] for e in out), recent=sum(not e["pinned"] for e in out))
+        if out != raw["answers"]:
+            self.save(out)  # what is too old, or isn't Swift's, leaves the disk too
         return out
 
-    def save(self, entries: list[dict[str, Any]]) -> None:
-        """Write atomically; a failed write keeps the old file and is logged without content."""
-        if self.keep_days <= 0:
-            return
-        if not (entries := prune(entries, self.keep_days)):
-            self.path.unlink(missing_ok=True)  # nothing to keep: no file
-            return
-        tmp = self.path.with_suffix(".json.tmp")
+    def save(self, entries: list[dict[str, Any]]) -> bool:
+        """The file holds these now (within the limits), written atomically. False: it couldn't be written; the old
+        file stays, and the next change tries again."""
+        if self.keep_days <= 0 or entries == self._asked:
+            return True
+        self._asked = None
+        kept = prune(entries, self.keep_days)
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp.write_text(json.dumps({"version": VERSION, "answers": entries}, ensure_ascii=False, default=str), encoding="utf-8")
-            os.replace(tmp, self.path)
-        except OSError as e:
-            logger.warning("kept answers not written", error=type(e).__name__)
+            if kept:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.tmp.write_text(json.dumps({"version": VERSION, "answers": kept}, ensure_ascii=False), encoding="utf-8")
+                os.replace(self.tmp, self.path)
+            else:
+                self.path.unlink(missing_ok=True)  # nothing to keep: no file
+        except (OSError, ValueError) as e:
+            if not self._failing:  # once, not on every try
+                logger.warning("kept answers not written", error=type(e).__name__)
+            self._failing = True
+            self.tidy()
+            return False
+        self._asked, self._failing = entries, False
+        return True
 
-    def clear(self) -> int:
-        """Delete the file ("Clear kept answers"); how many answers it held."""
-        try:
-            n = len(json.loads(self.path.read_text(encoding="utf-8"))["answers"])
-        except (OSError, ValueError, KeyError, TypeError):
-            n = 0
-        for p in (self.path, self.path.with_suffix(".json.bad"), self.path.with_suffix(".json.tmp")):
+    def tidy(self) -> None:
+        """The leftovers that hold answers: a half-written file goes now, one set aside after ``keep_days``."""
+        for p, days in ((self.tmp, 0), (self.bad, self.keep_days)):
             try:
-                p.unlink()
+                if days == 0 or p.stat().st_mtime <= time.time() - days * 86400:
+                    p.unlink(missing_ok=True)
             except OSError:
-                pass
-        logger.info("kept answers cleared", count=n)
-        return n
+                continue
+
+    def delete(self, left: list[dict[str, Any]] | None = None) -> bool:
+        """"Clear kept answers": the file holds only ``left`` (none: no file), and nothing set aside is left. False:
+        something couldn't be deleted, and nothing is claimed."""
+        self._asked, done = None, True
+        for p in (self.tmp, self.bad, *(() if left else (self.path,))):
+            try:
+                p.unlink(missing_ok=True)
+            except OSError as e:
+                logger.warning("kept answers not deleted", error=type(e).__name__)
+                done = False
+        return done and (not left or self.save(left))

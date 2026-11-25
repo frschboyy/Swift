@@ -1,8 +1,9 @@
 """History and pins: finished requests, kept to be reopened (owner, 2026-11-24; it replaces Halo A1's Earlier today).
 
 ``found``: "what did you find about …" said or typed shows that earlier answer again, as this request's answer. The
-answers that ended ``done`` and the pins are also kept on disk (``kept_answers.py``, ADR-022), so they survive a
-restart, marked "From before Swift restarted"; ``attach`` loads them, ``extras`` saves what changed.
+answers a worker produced (``_by_worker``; owner, 2026-11-25), recent or pinned, are also kept on disk
+(``kept_answers.py``, ADR-022), so they survive a restart, marked "From before Swift restarted"; Swift's own answers
+never are. ``attach`` loads them, ``extras`` saves what changed.
 
 Requests that ended with an answer, newest first, sent with the stack as ``history``, and the ones the owner pinned
 as ``pins``. They never count as waiting. Open brings the request back to the front with its answer, as a click on
@@ -13,15 +14,17 @@ from __future__ import annotations
 
 import re
 import time
+import uuid
 from collections import deque
 from datetime import datetime
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from loguru import logger
 
 from swift import clock
-from swift.ipc.protocol import outbound
-from swift.kept_answers import KeptAnswers, entry_of
+from swift.ipc.protocol import now_ms, outbound
+from swift.kept_answers import DAY_MS, MAX_PINS, KeptAnswers, entry_of
 from swift.stack import StackItem
 
 # Finished requests kept, with their answers, so Earlier today (and pins and History) can reopen them: in memory, and
@@ -31,23 +34,44 @@ MAX_KEPT = 50
 
 class Gone(deque):  # type: ignore[type-arg]
     """``session._gone``: the last few requests that ended and aren't shown ("stop the research one" just after it
-    finished), and ``kept``: the last ``MAX_KEPT`` of them, for reopening."""
+    finished), and ``kept``: the last ``MAX_KEPT`` of them, for reopening (and the last ``MAX_KEPT`` a worker answered:
+    asking the time fifty times doesn't push one out)."""
 
     def __init__(self, maxlen: int) -> None:
         super().__init__((), maxlen)
-        self.kept: deque[Any] = deque(maxlen=MAX_KEPT)
+        self.kept: deque[Any] = deque()
         # Pinned by the owner, newest first: never dropped while pinned, whatever ``kept`` lets go (owner, 2026-11-24).
         self.pins: list[Any] = []
-        # The file they are kept in (None: in memory only), what it last held, and "Clear kept answers" (ms): anything
-        # started before it is forgotten everywhere here.
+        # The file they are kept in (None: in memory only), and "Clear kept answers" (ms): anything started before it
+        # is forgotten everywhere here.
         self.store: KeptAnswers | None = None
-        self.sig: tuple[Any, ...] | None = None
         self.floor = 0
+        # A request a worker answered -> that answer, its entry in the file, and the run id it had. Taken as it ended:
+        # a reminder drawn on its card later is not its answer.
+        self.worked: WeakKeyDictionary[Any, tuple[Any, dict[str, Any], str]] = WeakKeyDictionary()
 
     def append(self, run: Any) -> None:
         super().append(run)
+        self.keep(run)
+
+    def keep(self, run: Any) -> None:
         if run not in self.kept:
             self.kept.append(run)
+        mine = _by_worker(run)
+        for old in [r for r in self.kept if _by_worker(r) is mine][:-MAX_KEPT]:
+            self.kept.remove(old)
+
+
+def _restored(run: Any) -> bool:
+    return str(run.ui_id).startswith("kept-")
+
+
+def _by_worker(run: Any) -> bool:
+    """Whether its answer is a worker's: the request was handed to one (``sent``), and the answer carries the worker
+    Swift put there from the run that produced it. Never decided from the answer's words."""
+    answer = run.answer
+    return _restored(run) or (
+        run.sent is not None and answer is not None and answer.type == "result" and answer.data.get("agent") is not None)
 
 
 def _ended(session: Any) -> list[Any]:
@@ -82,18 +106,16 @@ def pins(session: Any) -> list[StackItem]:
     return out
 
 
-def _restored(run: Any) -> bool:
-    return str(run.ui_id).startswith("kept-")
-
-
 def _restore(run_cls: Any, entry: dict[str, Any]) -> Any:
     """A run for an answer read from the file: finished, its answer marked as from before (the card's note line)."""
-    rid = entry["id"] if entry["id"].startswith("kept-") else f"kept-{entry['id']}"
+    rid, answer = entry["id"], dict(entry["answer"])
     when = datetime.fromtimestamp(entry["started_ms"] / 1000).strftime("%d %b, %H:%M").lstrip("0")
-    data = {**entry["answer"], "run_id": rid, "note": f"From before Swift restarted · {when}", "origin": "asked"}
+    note = f"From before Swift restarted · {when}" + (" · only the summary was kept" if answer.pop("cut", False) else "")
+    thread = f"kept-{uuid.uuid4().hex[:8]}"  # a conversation of its own, so a reply to it goes on with no other
     run = run_cls(title=entry["title"], ui_id=rid, words=entry["words"], started_ms=entry["started_ms"], ended=clock.now(),
-              state="result", summary=entry["answer"]["summary"][:200])
-    run.answer, run.shown_state = outbound("result", **data), outbound("state", state="result", run_id=rid)
+                  state="result", summary=answer["summary"][:200], thread=thread)
+    run.answer = outbound("result", **{"details": None, **answer}, run_id=rid, agent=None, note=note, origin="asked", thread_id=thread)
+    run.shown_state = outbound("state", state="result", run_id=rid, agent=None, thread_id=thread)
     return run
 
 
@@ -101,47 +123,78 @@ def attach(session: Any, store: KeptAnswers, run_cls: Any) -> None:
     """At start: the kept answers come back into History and the pins (oldest first, so the newest stay longest)."""
     gone = session._gone
     gone.store = store
-    entries = store.load()
-    runs = {e["id"]: _restore(run_cls, e) for e in entries}
-    for e in reversed(entries):
-        gone.kept.append(runs[e["id"]])
-    gone.pins.extend(runs[e["id"]] for e in entries if e["pinned"])
-    gone.sig = _sig(_entries(session))
+    entries = [(_restore(run_cls, e), e) for e in store.load()]
+    for run, e in entries:
+        gone.worked[run] = (run.answer, e, run.ui_id)
+    gone.pins.extend(run for run, e in entries if e["pinned"])
+    for run, _ in sorted((x for x in entries if not x[1]["pinned"]), key=lambda x: x[1]["started_ms"]):
+        gone.keep(run)
 
 
-def _entries(session: Any) -> list[dict[str, Any]]:
-    pins, out, seen = _pins(session), [], set()
-    for run in [*pins, *_ended(session)]:
-        e = None if id(run) in seen else entry_of(_key(run), run.title or run.summary, run.words, run.started_ms,
-                                                  run.answer.data, run in pins)
-        seen.add(id(run))
-        if e is not None:
-            out.append(e)
+def _note(session: Any) -> list[Any]:
+    """The finished requests a worker answered that Swift still has, each answer taken as it ended (or last changed)."""
+    gone, out = session._gone, []
+    for run in dict.fromkeys([*gone.pins, *session._runs, session._focus, *gone.kept]):
+        if run is None or run.alive:
+            continue
+        have = gone.worked.get(run)
+        if _by_worker(run) and not _restored(run) and (have is None or have[0] is not run.answer):
+            entry = entry_of(f"kept-{run.started_ms}-{run.ui_id}", run.title or run.summary, run.words, run.started_ms, run.answer.data)
+            if entry is not None:
+                gone.worked[run] = have = (run.answer, entry, run.ui_id)
+        if have is not None:
+            out.append(run)
     return out
 
 
-def _sig(entries: list[dict[str, Any]]) -> tuple[Any, ...]:
-    return tuple((e["id"], e["pinned"]) for e in entries)
+def _entries(session: Any) -> list[dict[str, Any]]:
+    """What the file should hold: the pins in their order (the first ``MAX_PINS`` pinned), then the rest. A follow-up
+    shares its first request's run id (A2): one entry, the newest."""
+    gone, runs = session._gone, _note(session)
+    pins = [r for r in gone.pins if r in runs][-MAX_PINS:]
+    out = [{**gone.worked[r][1], "pinned": True} for r in pins]
+    once: set[str] = set()
+    for run in sorted((r for r in runs if r not in pins), key=lambda r: r.started_ms, reverse=True):
+        _, entry, rid = gone.worked[run]
+        if rid not in once and entry["since_ms"] >= _oldest(session):
+            once.add(rid)
+            out.append({**entry, "pinned": False})
+    return out
+
+
+def _oldest(session: Any) -> float:
+    """Answers from before this (ms) are too old to keep, in the file or in History; a pin never is."""
+    store = session._gone.store
+    return now_ms() - store.keep_days * DAY_MS if store is not None and store.keep_days > 0 else 0
 
 
 def _persist(session: Any) -> None:
-    """Write the file when what it should hold changed (an answer ended, a pin moved)."""
-    gone = session._gone
-    store = getattr(gone, "store", None)
+    """History and the file hold what they should now (an answer ended or changed, a pin moved, one got too old); the
+    file is written only when that changed."""
+    gone, store = session._gone, getattr(session._gone, "store", None)
     if store is None:
         return
-    entries = _entries(session)
-    if (sig := _sig(entries)) != gone.sig:
-        gone.sig = sig
-        store.save(entries)
+    oldest = _oldest(session)
+    for run in [r for r in gone.kept if r not in gone.pins]:
+        if (gone.worked[run][1]["since_ms"] if run in gone.worked else run.started_ms) < oldest:
+            gone.kept.remove(run)
+    store.save(_entries(session))
+
+
+async def tick(session: Any) -> None:
+    """Every minute: what got too old leaves History and the disk while Swift keeps running."""
+    if session._gone.store is not None:
+        session._gone.store.tidy()
+        await session._send_stack()
 
 
 async def clear(session: Any) -> int:
     """"Clear kept answers" (the tray, a gesture): the file, History and the pins; what had ended before is forgotten."""
     gone = session._gone
-    n = gone.store.clear() if gone.store is not None else len(gone.kept)
+    n = len(_entries(session))
+    if gone.store is not None:
+        gone.store.delete()
     gone.floor = max(int(time.time() * 1000), *(r.started_ms for r in [*gone.kept, *gone.pins, *session._runs]), 0)
-    gone.sig = None
     gone.kept.clear()
     gone.pins.clear()
     logger.info("kept answers cleared by the owner", count=n)
@@ -185,18 +238,38 @@ def show(session: Any, text: str) -> tuple[str, None] | None:
 async def open_(session: Any, key: str, action: str) -> None:
     """Open: that request comes back to the front with its answer, the same run, so a reply goes on with it. Pin and
     Unpin: on or off the shelf (the card on screen pins itself this way too). Skip and End do nothing to an answer."""
-    runs = [*_pins(session), *_ended(session), *session._runs]
-    run = next((r for r in runs if r.ui_id == key or _key(r) == key), None)
-    if run is None:
-        return
+    found = [r for r in dict.fromkeys([*_pins(session), *_ended(session), *session._runs, session._focus]) if r is not None and key in (r.ui_id, _key(r))]
+    # Several requests can share a run id (a follow-up, A2; "repeat that"): the newest, a worker's answer first.
     if action == "open":
-        await session._bring(run)
-    elif action in ("pin", "unpin") and run.answer is not None and not run.alive:
-        if run in _pins(session):
-            _pins(session).remove(run)
-        if action == "pin":
-            _pins(session).insert(0, run)
-        await session._send_stack()
+        if found:
+            await session._bring(max(found, key=lambda r: (r.alive, _by_worker(r), r.started_ms)))
+        return
+    run = max((r for r in found if r.answer is not None and not r.alive), key=lambda r: (_by_worker(r), r.started_ms), default=None)
+    if run is None or action not in ("pin", "unpin"):
+        return
+    pins, gone = _pins(session), session._gone
+    for old in [r for r in pins if r in found]:
+        pins.remove(old)
+        gone.keep(old)  # off the shelf it is in History, like any other, and its days start now
+        if old in gone.worked:
+            answer, entry, rid = gone.worked[old]
+            gone.worked[old] = (answer, {**entry, "since_ms": now_ms()}, rid)
+    if action == "pin":
+        pins.insert(0, run)
+    await session._send_stack()
+    if action == "pin" and (why := _pin_ends(session, run)):
+        focus = session._focus
+        await session._raw_send(outbound("run.voice", run_id=str((focus and focus.ui_id) or ""), phase="hint", text=why))
+
+
+def _pin_ends(session: Any, run: Any) -> str:
+    """Why a pin won't survive a restart, said as it's pinned (it isn't lost in silence), else ""."""
+    gone = session._gone
+    if gone.store is None or gone.store.keep_days <= 0 or run not in gone.worked:
+        return "Pinned until Swift restarts: only finished answers Swift researched are kept longer."
+    if run not in [r for r in gone.pins if r in gone.worked][-MAX_PINS:]:
+        return f"Swift keeps {MAX_PINS} pins through a restart: this one goes back to History then."
+    return ""
 
 
 # "What did you find about tea?", "what have you found on the trains", "what did you find out about Leeds".
@@ -213,7 +286,7 @@ def found(session: Any, text: str) -> tuple[str, dict[str, Any] | None] | None:
     asked = m.group("q").strip()
     words = {w for w in re.findall(r"[\w']+", asked.casefold()) if w not in _SMALL and len(w) > 1}
     best, score = None, 0
-    for run in _ended(session):
+    for run in dict.fromkeys([*_ended(session), *_pins(session)]):
         said = set(re.findall(r"[\w']+", f"{run.title} {run.words} {run.summary}".casefold()))
         hits = len(words & said)
         if hits > score:

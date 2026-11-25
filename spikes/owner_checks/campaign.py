@@ -29,7 +29,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import plan
 
-LOCAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Swift"
+
+
+def outside(p: Path) -> Path:
+    """The real folder, as Swift sees it. Claude Code in the Claude desktop app runs inside its MSIX package,
+    whose private copies of files under %LOCALAPPDATA% shadow the real ones (a stale swift.log from 2026-11-19
+    hid check 252's run on 2026-11-25). The drive share reads past them."""
+    share = Path(f"//localhost/{p.drive[0].lower()}$") / p.relative_to(p.anchor) if p.drive[1:] == ":" else p
+    return share if share.exists() else p
+
+
+LOCAL = outside(Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Swift")
 WORK = LOCAL / "campaign"
 OPEN = WORK / "open.json"
 SKIP = ("done", "retired", "blocked", "passive", "failing", "rough")  # nothing to learn from running these now
@@ -196,7 +206,8 @@ def done() -> None:
     c = current(led)
     day, hm = o["start"].split()
     env = {**os.environ, "PYTHONPATH": str(plan.ROOT / "src")}
-    out = subprocess.run([sys.executable, str(Path(__file__).parent / "report.py"), "--since", hm, "--date", day],
+    out = subprocess.run([sys.executable, str(Path(__file__).parent / "report.py"), "--since", hm, "--date", day,
+                          "--interactions", str(LOCAL / "interactions.jsonl"), "--log", str(LOCAL / "logs" / "swift.log")],
                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=plan.ROOT)
     report = out.stdout + out.stderr
     end_at = datetime.now()

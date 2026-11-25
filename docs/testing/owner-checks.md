@@ -13,7 +13,7 @@ something in that area changes.
 
 - **"Hey Swift"**: start a request hands-free, by saying "Hey Swift" and then the request in the same breath.
 - **The hotkey**: hold **Ctrl+Shift+Space**, say the request, then let go. "Hold the hotkey, say X" means exactly that.
-- **The text box**: press **Ctrl+Alt+Space** (or tray icon → **Type to Swift**) to type a request instead of saying it.
+- **The text box**: press **the typing hotkey** (Ctrl+Alt+T unless you changed it; or tray icon → **Type to Swift**) to type a request instead of saying it.
 - **The tray icon**: Swift's icon at the bottom right of the taskbar (click the **^** arrow if you can't see it).
   Left-click it for Swift's menu; right-click it for the plain menu with **Restart Swift** and **Quit Swift**.
 - **The capsule**: the small dot or pill where Swift sits on screen. Cards grow out of it.
@@ -208,8 +208,8 @@ Opened from the stack it's back with a fresh 0:45. (Saying "continue" also picks
 The report checks: a conversation picked up from the stack; a card that ran out went to the stack, then was answered.
 
 <a id="check-16b"></a>**Check 16b**
-1. Press **Ctrl+Alt+Space**. Type "what time is it" and press Enter.
-2. Within a few seconds press Ctrl+Alt+Space again. Type "and the date?" and press Enter.
+1. Press **the typing hotkey**. Type "what time is it" and press Enter.
+2. Within a few seconds press the typing hotkey again. Type "and the date?" and press Enter.
 3. Hold the hotkey, say "set up a meeting with Test Me on Sunday at ten", and let go.
 4. On its approval card, click **Change**, type "approve", and press Enter.
 5. Type "reject" and press Enter.
@@ -776,7 +776,7 @@ You should see: everything the same size relative to the screen, nothing cut off
 2. Keep typing while an approval card shows ("Hey Swift, add lunch with Test Me tomorrow at one"). Reject it.
 3. Take a screenshot (Win + Shift + S).
 
-You should see: your typing never stops; only the text box (Ctrl+Alt+Space) takes the keyboard. Swift is not in the screenshot.
+You should see: your typing never stops; only the text box (the typing hotkey) takes the keyboard. Swift is not in the screenshot.
 
 ### The hardening slice (audit B-02 to B-04)
 
@@ -1016,9 +1016,9 @@ You should see: the card is **read aloud** with how to approve. A bare "yes" doe
 The report checks: an approval card was read aloud.
 
 <a id="check-108"></a>**Check 108**
-1. Press Ctrl+Alt+Space, type "set a timer", and press Enter.
+1. Press the typing hotkey, type "set a timer", and press Enter.
 2. Without "Hey Swift", say "five minutes".
-3. Press Ctrl+Alt+Space, type "5 minutes", and press Enter.
+3. Press the typing hotkey, type "5 minutes", and press Enter.
 
 You should see: the question shows but isn't said, and the spoken "five minutes" is ignored: a typed request is answered by
 typing. The typed answer sets the timer.
@@ -1438,7 +1438,7 @@ The report checks: "turn it back on" done straight away (132).
 <a id="check-159"></a>**Check 159**
 1. Say "Hey Swift, research the history of tea".
 2. Say "Hey Swift, turn off the Wi-Fi", and say "yes".
-3. Press Ctrl+Alt+Space, type "turn it back on", and press Enter.
+3. Press the typing hotkey, type "turn it back on", and press Enter.
 
 You should see: Wi-Fi comes on beside the research, not "Say 'show me', 'stop'…".
 
@@ -1617,7 +1617,7 @@ You should see: the answer **comes forward by itself** and the research moves be
 <a id="check-181"></a>**Check 181**
 1. Start two research requests.
 2. Say "Hey Swift, turn off the Wi-Fi". While it asks, click a research edge to hide the question.
-3. Say "Swift, yes turn it off". Then press Ctrl+Alt+Space, type "yes", and press Enter.
+3. Say "Swift, yes turn it off". Then press the typing hotkey, type "yes", and press Enter.
 4. Click the question's edge to bring it back, and say "no".
 
 You should see: **Wi-Fi stays on** every time while the question is hidden. Brought back, it answers as usual.

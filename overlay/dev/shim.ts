@@ -114,7 +114,7 @@ if (!params.get("port")) {
       setTimeout(() => this.onopen?.(new Event("open")));
     }
     send(raw: string): void {
-      if (JSON.parse(raw).type === "hello") this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ v: 1, type: "hello.ok", ts: Date.now(), data: { version: "dev", debug: true, hotkeys: { push_to_talk: "Ctrl+Shift+Space", type: "Ctrl+Alt+Space" }, explore: { orb_glance: params.get("explore") === "1", follow_monitor: params.get("explore") === "1", next_steps: params.get("explore") === "1" }, ...(params.get("explore") === "1" ? { hints: HARNESS_HINTS } : {}) } }) }));
+      if (JSON.parse(raw).type === "hello") this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ v: 1, type: "hello.ok", ts: Date.now(), data: { version: "dev", debug: true, hotkeys: { push_to_talk: "Ctrl+Shift+Space", type: "Ctrl+Alt+T" }, explore: { orb_glance: params.get("explore") === "1", follow_monitor: params.get("explore") === "1", next_steps: params.get("explore") === "1" }, ...(params.get("explore") === "1" ? { hints: HARNESS_HINTS } : {}) } }) }));
     }
     close(): void {}
   } as unknown as typeof WebSocket;

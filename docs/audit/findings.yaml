@@ -4168,10 +4168,10 @@
   area: config
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: 'RegisterHotKey for Ctrl+Alt+Space failed with 1409 (already registered) on 2026-11-25 and again later, with no Swift overlay running; Ctrl+Space, Ctrl+Shift+Space, Ctrl+Alt+Enter and Ctrl+Alt+T were free. config.yaml: type Ctrl+Space, debug Ctrl+Alt+Space with debug false, so Swift doesn''t register it. README says the push-to-talk default was once Ctrl+Alt+Space and was taken on this laptop.'
-  test: null
+  evidence: 'RegisterHotKey for Ctrl+Alt+Space failed with 1409 (already registered) on 2026-11-25 and again later, with no Swift overlay running; Ctrl+Space, Ctrl+Shift+Space, Ctrl+Alt+Enter and Ctrl+Alt+T were free. config.yaml: type Ctrl+Space, debug Ctrl+Alt+Space with debug false, so Swift doesn''t register it. README says the push-to-talk default was once Ctrl+Alt+Space and was taken on this laptop. Fixed 2026-11-26 (root for the default; the key itself is still the owner''s to confirm, owner check A): the default is now Ctrl+Alt+T in settings.py, config.example.yaml, ADR-015 section 10, the dev harness and the owner checks (which say the typing hotkey). The owner''s own config.yaml is untouched.'
+  test: 'tests/unit/test_settings.py::test_the_typing_key_defaults_to_ctrl_alt_t_in_code_and_in_the_example'
   note: 'No test can hold another app''s key; a settings test covers the new default. Which app owns it: not found. The key is an owner decision.'
 - id: TYPE-02
   title: 'Pressing the typing hotkey again while the text box is still opening closes it as it appears, and nothing on screen says the first press was heard.'

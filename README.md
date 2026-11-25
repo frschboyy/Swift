@@ -80,7 +80,7 @@ Hold **Ctrl+Shift+Space** (configurable: `hotkeys.push_to_talk`), speak, and rel
   | Stream running (pre-roll) | next block, 4–35 ms; 0.5 s of audio already buffered | 1.4–4.4% of one core (varies between runs), RSS 45 MB, ring 16 KB |
 
   A stopped-but-open stream restarts quickly, but it still leaves ~45–60 ms unrecorded and holds the device, and I could not confirm from the development session whether Windows shows the mic indicator for a stopped stream, so it isn't implemented. Check by eye (open a stopped stream, look at the tray) before building on it.
-- **Hotkey conflicts.** If another app already owns the hotkey, Swift shows an error card naming it. Pick another key in `config.yaml`. The default used to be Ctrl+Alt+Space, but another app owned it on the development laptop.
+- **Hotkey conflicts.** If another app already owns the hotkey, Swift shows an error card naming it. Pick another key in `config.yaml`. The text-box default is Ctrl+Alt+T. It used to be Ctrl+Alt+Space, but another app owned that key on the development PCs.
 - **The mic stays open 0.3 s after you release,** so the last word isn't cut off.
 - **Silence is skipped.** If the loudest 32 ms of a recording is below -50 dBFS, Swift says "I didn't catch that" without running Whisper. The interaction log records each recording's `peak_db`, so you can check your mic level.
 - **Esc** after releasing cancels the transcription. A tap shorter than 0.3 s is ignored.

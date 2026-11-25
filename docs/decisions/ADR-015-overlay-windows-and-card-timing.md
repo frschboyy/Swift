@@ -185,7 +185,7 @@ So:
 
 ## 10. Typing to Swift
 
-- **Opened by** `hotkeys.type`, `Ctrl+Alt+Space` by default. It is configurable in `config.yaml`, and `""` turns it off. It is also opened from the tray: **Type to Swift…**. Pressing the hotkey again closes it.
+- **Opened by** `hotkeys.type`, `Ctrl+Alt+T` by default (it was Ctrl+Alt+Space until 2026-11-26: another app owns that key on the owner's PC). It is configurable in `config.yaml`, and `""` turns it off. It is also opened from the tray: **Type to Swift…**. Pressing the hotkey again closes it.
 - **A text box** (`pane-type`) where the cards appear. It is the one pane that takes the keyboard (`win::init_typing`: no `WS_EX_NOACTIVATE`). It stays on top, has no taskbar entry, and is excluded from screen capture.
   - **Enter** sends it. **Esc** or clicking away closes it, keeping what was typed for next time.
   - While it is open, Swift doesn't grab Esc system-wide (§ ADR-009), so Esc reaches the box.

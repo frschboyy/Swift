@@ -4117,7 +4117,9 @@
   note: 'Fix label: root for the schema, which now takes whatever check takes; a pick may be an index or a list for either
     shape. A refusal before Swift is logged by tool name (swift tool call refused by its schema). A first version widened
     pick in the schema only, which turned a comparison with pick [0] from a retry into words (0 of 6 real runs); fixed in
-    the same commit, 4 of 4 after. It did not explain the repeated comparison calls: see SHAPE-02.'
+    the same commit, 4 of 4 after. It did not explain the repeated comparison calls: see SHAPE-02.
+    Suspected, unproven: it made a mind map''s root look optional (mind maps in hint mode fitted 2 of 2 before it, 0 of 4
+    after, each with no root, and 4 of 4 with SHAPE-02). Never merge it without 8dab8c8.'
 - id: SHAPE-02
   title: The light model often sends a comparison malformed, so it takes two to four show_result calls or ends in words.
   source: the tree and tool mapping session, 2026-11-25 (real runs on made-up files)

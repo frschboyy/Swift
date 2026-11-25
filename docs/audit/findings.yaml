@@ -4071,3 +4071,17 @@
     review (F7, no change needed for merge). A guess question left in the stack resumes to the agent, because the
     resume uses system.claims, which is grammar-only (phase 5 or later). Seven eval texts are word for word in
     families.jsonl (radio-q02, vol-v03, vol-v07, vol-q01, theme-v01, lock-v01, lock-v02), and none is a guessed row.
+- id: ANS-01
+  title: Kept answers are a new kept-data category (plain file, answer text on disk).
+  source: owner decision 2026-11-25 (pins and answers survive a restart), ADR-022
+  module: src/swift/kept_answers.py, src/swift/recent.py
+  area: privacy
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: Before this change no answer was on disk. The file holds the owner's words and the worker's answer text
+    for up to 7 days (pins until unpinned), unencrypted, like interactions.jsonl.
+  test: null
+  note: Needs review by someone other than the author (display only; no approval, no learning, no log content). Open
+    for the owner - encrypt or not, the limits, a spoken forget, the native tray item.

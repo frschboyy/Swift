@@ -49,7 +49,7 @@ are in the saved file.
 | A6 captions (off by default, on/off by voice) and A1 earlier today in the stack (one commit: shared files) (+ checks -12, -13) | 94fb6f9 | built; A6 partial: no automatic default from muted sound or Windows captions |
 | A2 a follow-up on the same card (+ check -14) | 52dca0c | built (presentation; a follow-up is still a new run in the same thread) |
 | A8 how Swift shows things, in the tray (+ check -15) | 916377e | built (no "speak answers" / "watch opens": backend settings) |
-| A7 keyboard entry on the card's buttons (owner approved 2026-11-18) (+ check -16) | 943d42e | built; **focus rule: needs review**; uses the text box's existing exception, so CLAUDE.md is unchanged |
+| A7 keyboard entry on the card's buttons (owner approved 2026-11-18) (+ check -16) | 943d42e | built; **focus rule: needs review**; A7-01 (held hotkey pressed Approve) fixed on claude/fix-a7-01-1876d9: ring starts on the text, key repeat ignored (root; **product rule: needs a re-review by someone other than its author**); uses the text box's existing exception, so CLAUDE.md is unchanged |
 | "Ask me about everything": typed words can't turn it off; the true source is kept; fails closed (owner, 2026-11-18) | b3721d3 | root fix; **product rule: needs review** |
 | Test: a "yes" while a lapsed OK waits in the stack approves nothing | 806a75d | test only |
 | Text box: typed text then Enter never presses the card's button | 373e932 | root fix (found by the A7 test request); **product rule: needs review** |
@@ -162,7 +162,7 @@ design states (a stand-in socket); `?explore=1` turns the glance on.
   can only send one for a card it shows.
 - Not changed, worth a decision: memory facts ("remember that …") typed in the text box are still stored as `said`;
   only the asking setting now records `typed`.
-- **A7** (943d42e) is a focus-rule change: a hotkey opens the text box on the card's buttons. Tested by
+- **A7** (943d42e) is a focus-rule change: a hotkey opens the text box, ring on the text. Tested by
   `overlay/tests/focus.test.ts`.
 - A6 and A1 add optional fields to existing frames (`speech.text`, `stack.recent`); captions and "ask me about
   everything" are kept as records in the memory store (keys `captions-on`, `asking-everything`), left out of

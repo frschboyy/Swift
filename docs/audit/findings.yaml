@@ -4078,8 +4078,8 @@
   area: actions
   severity: high
   product_rule: true
-  status: open
-  confidence: suspected
+  status: fixed
+  confidence: confirmed
   evidence: enterCard() puts the ring on the card's first button, which is Approve, and the text box takes the keyboard
     while the owner is still holding the chord, whose last key is Enter. If the hold outlasts Windows' key-repeat
     delay, the repeating Enter keydowns reach the focused input. The Enter handler in pane.ts never checks ev.repeat or
@@ -4087,11 +4087,14 @@
     (approveReady) counts from when the card appeared, not from the hotkey, so it does not help on a card that has
     been up a while. Level 3 cards (send, run code) share this path. Read from the code; the OS focus and repeat
     behaviour was not run, so it is owner check material. The test shows the handler ignores ev.repeat.
-  test: overlay/tests/a7-review.test.ts::"A7-01"
+  test: overlay/tests/a7-review.test.ts
   note: 'Root fix: in pane.ts ignore Enter/Space keydowns with ev.repeat, and ignore an Enter that began before the box
     opened (accept Enter only after a keyup seen in the box, or after about 300 ms). Also have enterCard() start a new
     guard so Approve cannot be pressed in the first 400 ms after the hotkey. Add an owner check: hold the hotkey for
-    2 s over a Send card and see that nothing is sent. The test is marked todo; remove todo with the fix.'
+    2 s over a Send card and see that nothing is sent. The test is marked todo; remove todo with the fix.
+    FIXED (root, claude/fix-a7-01-1876d9): enterCard() leaves the ring on the text (a deliberate Tab reaches a button), and
+    pane.ts drops Enter and Space with ev.repeat. Owner check 429 covers the real held key. Product rule: needs a
+    re-review by someone other than the fix author.'
 - id: A7-02
   title: A7's focus test reads source text, so it proves neither that the hotkey is a gesture nor the front-and-visible rule.
   source: independent review of A7, 2026-11-25

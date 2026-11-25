@@ -156,12 +156,14 @@ function drawType(v: Extract<PaneView, { kind: "type" }>): void {
       act("type-tab", { value: ev.shiftKey ? "-1" : "1" });
     } else if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();
+      if (ev.repeat) return;  // A7-01: a held Enter (the hotkey's own) is never a press or a send
       const what = enterAction(on, typedSinceReach, input.value);
       if (what === "press") act("type-press", { text: input.value });
       else if (what === "send") act("type-send", { text: input.value });
     } else if (ev.key === " " && on && !typedSinceReach) {
       // A card has the keyboard: Space is its mic button (items 4 and 15; main.ts ignores it on a card without one).
       ev.preventDefault();
+      if (ev.repeat) return;
       act("type-space", { text: input.value });
     } else if (ev.key === "Escape") {
       ev.preventDefault();

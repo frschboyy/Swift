@@ -1922,7 +1922,7 @@ async def test_history_show_my_history_opens_the_panel_and_runs_nothing() -> Non
 
 async def test_a1_what_did_you_find_about_shows_that_answer_again_and_runs_nothing() -> None:
     """A1: "what did you find about tea" shows the tea answer again as this request's answer, with no worker run;
-    something never asked about says so (answers aren't kept across a restart)."""
+    something never asked about says so."""
     session, out, agent, stt, _control, _sched = _lane()
     answers = {}
     for topic in ("tea", "coffee"):
@@ -1938,6 +1938,81 @@ async def test_a1_what_did_you_find_about_shows_that_answer_again_and_runs_nothi
     await session.handle(Message("text", {"text": "what did you find about the moon landing"}))
     await until(lambda: "haven't kept anything" in out.last("result")["summary"])
     assert len(agent.requests) == asked
+    await finish_all(session, agent)
+
+
+def _kept_lane(path: Path) -> tuple[Any, Any, Any, Any]:
+    """Swift started on this file of kept answers (ADR-022), with the tray's Clear wired as the backend wires it."""
+    from swift import recent
+    from swift.backend.__main__ import _recordings_action
+    from swift.kept_answers import KeptAnswers
+    from swift.session import Run
+
+    session, out, agent, stt, _control, _sched = _lane()
+    recent.attach(session, KeptAnswers(path), Run)
+    session.on_recordings = _recordings_action(None, session, None)  # type: ignore[arg-type]
+    return session, out, agent, stt
+
+
+async def _answered(session: Any, out: Any, agent: Any, stt: Any, topic: str) -> str:
+    run = await started(session, out, agent, stt, f"Hey Swift, research the history of {topic}")
+    agent.runs[run]["go"].set()
+    await until(lambda: out.last("result") and out.last("result")["run_id"] == run and not session._live())
+    return run
+
+
+async def test_a_kept_answer_opened_after_a_restart_is_on_screen_and_a_reply_goes_on_from_it(tmp_path: Path) -> None:
+    """ADR-022: the pinned answer (in front when Swift quit) and its card come back; nothing runs until the owner asks,
+    and the reply's card takes its place, in its conversation."""
+    path = tmp_path / "answers.json"
+    session, out, agent, stt = _kept_lane(path)
+    tea = await _answered(session, out, agent, stt, "tea")
+    await session.handle(Message("stack.action", {"id": f"recent:{tea}", "action": "pin"}))
+
+    session, out, agent, stt = _kept_lane(path)  # quit and started again
+    await session._send_stack()
+    (pin,) = out.last("stack")["pins"]
+    assert pin["title"] == "research the history of tea"
+    await session.handle(Message("stack.action", {"id": pin["id"], "action": "open"}))
+    await asyncio.sleep(0.05)
+    screen = agree(session, out)
+    assert screen["stage"] == "result" and f"pinned:{screen['cardRun']}" == pin["id"] and agent.requests == [], screen
+    shown = out.last("result")
+    assert shown["note"].startswith("From before Swift restarted · ")
+    await session.handle(Message("text", {"text": "research shorter versions of that", "thread_id": shown["thread_id"]}))
+    await until(lambda: "a-1" in agent.runs)
+    agent.runs["a-1"]["go"].set()
+    await until(lambda: out.last("result")["run_id"] == "a-1" and not session._live())
+    screen = agree(session, out)
+    assert screen["cardRun"] == "a-1" and out.last("result")["thread_id"] == shown["thread_id"], screen
+    assert [p["id"] for p in out.last("stack")["pins"]] == [pin["id"]]  # the pin itself is untouched
+    await finish_all(session, agent)
+
+
+async def test_clear_kept_answers_asks_on_a_card_in_front_and_empties_the_shelf_only_when_approved(tmp_path: Path) -> None:
+    """ADR-022, level 3: the tray's click shows a card and deletes nothing; approved, the shelf and History are empty
+    and the request still running is untouched."""
+    path = tmp_path / "answers.json"
+    session, out, agent, stt = _kept_lane(path)
+    tea = await _answered(session, out, agent, stt, "tea")
+    await session.handle(Message("stack.action", {"id": f"recent:{tea}", "action": "pin"}))
+    await _answered(session, out, agent, stt, "coffee")
+    running = await started(session, out, agent, stt, "Hey Swift, research the history of cocoa")
+    await session.handle(Message("recordings", {"action": "clear_answers"}))
+    await until(lambda: out.last("confirm.request"))
+    rid = out.last("confirm.request")["request_id"]
+    assert agree(session, out)["confirm"] == rid
+    assert len(out.last("stack")["pins"]) == 1 and path.exists()
+    await session.handle(Message("confirm.reply", {"request_id": rid, "decision": "approve"}))
+    await until(lambda: any(m.type == "result" and m.data["summary"].startswith("Cleared 2") for m in out.messages)
+                or any(r["summary"].startswith("Cleared 2") for m in out.messages if m.type == "runs" for r in m.data["rows"]))
+    await asyncio.sleep(0.05)
+    stack = out.last("stack")
+    assert "pins" not in stack and not [h for h in stack.get("history", []) if "history of" in h["title"]], stack
+    assert not path.exists()
+    agent.runs[running]["go"].set()
+    await until(lambda: path.exists())
+    agree(session, out)
     await finish_all(session, agent)
 
 

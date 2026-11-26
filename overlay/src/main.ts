@@ -686,15 +686,16 @@ function syncTypingNotice(): void {
   void syncPanes();
 }
 
-/** A7, keyboard entry: the owner's hotkey (and only it, never a card appearing) opens the text box on the front
- * card's first button. The text box is the one window that takes the keyboard (CLAUDE.md); Tab walks only the
+/** A7, keyboard entry: the owner's hotkey (and only it, never a card appearing) opens the text box with the
+ * ring on the text, never on a button (A7-01: the chord ends in Enter, held or repeating, and the first button is
+ * Approve). The text box is the one window that takes the keyboard (CLAUDE.md); a deliberate Tab walks onto the
  * card's buttons, Enter presses the one reached as its own click (Approve keeps its 400 ms guard), and the box
  * closes after the press or on Esc, so Windows gives the keyboard back to the app it came from. */
 function enterCard(): void {
   const keys = keyedButtons().map((b) => b.dataset.key!);
   if (!keys.length || !paneWindows) return;  // nothing to press, or no text box here: nothing takes the keyboard
   if (!typing) toggleTyping();
-  keyOn = K.step(keys, null, 1);
+  keyOn = null;  // on the text: a second, deliberate key (Tab) is what reaches a button
   syncKeyed();
 }
 

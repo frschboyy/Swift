@@ -3232,12 +3232,15 @@ cutting anything; Less turns card movements into short fades; the choices surviv
    Notepad for a moment.
 2. Press Ctrl+Alt+Enter. Press Tab twice, then Shift+Tab, then Esc. Type a word.
 3. Press Ctrl+Alt+Enter again, Tab to **Reject**, press Enter. Type a word.
-4. Ask for another card, press Ctrl+Alt+Enter, and with Approve reached press Enter at once.
+4. Ask for another card (an email to Priya), then **hold** Ctrl+Alt+Enter for 3 seconds, long enough for the key to
+   repeat, and let go. Then Esc. Do the same over a Send card, and with Space held in the box.
+5. Ask for another card, press Ctrl+Alt+Enter, Tab to **Approve**, and press Enter once; Reject the next card.
 
 You should see: in step 1 your typing stays in Notepad (the card never takes the keyboard by itself). Ctrl+Alt+Enter
-opens the text box saying what Enter presses, with a ring on that card button; Tab moves only between the card's
-buttons; after Esc, and after Enter on Reject, your typing goes into Notepad again. In step 4 the card is approved
-only after its short guard (a press in the first moment does nothing); Reject the next one.
+opens the text box with no ring on any button (the box says Enter sends); Tab then rings the first button and
+moves only between the card's buttons; after Esc, and after Enter on Reject, your typing goes into Notepad again.
+In step 4 holding the keys approves, rejects and sends nothing (the card is still waiting after you let go). In step
+5 the single Enter on Approve is a deliberate press: it approves only after the card's short guard.
 
 ### Product-rule gaps (claude/rule-gaps, 2026-11-18)
 

@@ -110,8 +110,9 @@ code toward these rules, never away.
   `ask.reply`, source click). The overlay window never takes focus, so the text box holds the keyboard and tells
   the card which button is reached. Owner check 394 not run yet. **A7, keyboard entry** (Halo B8, owner approved
   2026-11-18 via the orchestrating session; not reviewed yet): its own hotkey (`hotkeys.card`, Ctrl+Alt+Enter) opens
-  the text box already on the front card's first button, never when a card appears; Tab walks only the card's
-  buttons, Enter presses the one reached as its own click (Approve keeps its 400 ms guard, typed words still never
+  the text box with the ring on the text, never on a button (A7-01: the chord ends in Enter, and its key repeat is
+  ignored), and never when a card appears; a deliberate Tab walks onto the card's buttons only, Enter (not a
+  repeat) presses the one reached as its own click (Approve keeps its 400 ms guard, typed words still never
   approve), and the box closes after the press or on Esc, giving the keyboard back to the app. It is the text box's
   exception, not a new one; `overlay/tests/focus.test.ts` checks the only `set_focus` is the text box's and that only
   the owner's hotkeys, the tray or Change open it. Owner check 429. The backend's typed-yes

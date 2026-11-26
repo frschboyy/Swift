@@ -18,8 +18,16 @@ from swift.executors.claude_mapping import command_purpose
 MIN_STEPS = 2  # one step is B2's step card
 MAX_STEPS = 8  # a card that has to be read whole stays readable
 
+MAX_COMMANDS = 20  # PLAN-05: what one card covers stays readable, however long the plan
+MAX_CHARS = 4000  # well under a file-change card's WRITE_MAX
+
 _DELETES = ("rm", "del", "erase", "rmdir", "rd", "remove-item")
 _SENDS = ("push", "send", "mail", "sendmail")
+
+
+def fit(commands: list[str], used_n: int = 0, used_chars: int = 0) -> bool:
+    """Whether these commands still fit on the card after ``used_n`` commands and ``used_chars`` characters."""
+    return used_n + len(commands) <= MAX_COMMANDS and used_chars + sum(len(c) + 1 for c in commands) <= MAX_CHARS
 
 
 def _why(commands: list[str]) -> str:
@@ -28,6 +36,10 @@ def _why(commands: list[str]) -> str:
         return "its commands aren't known yet"
     for command in commands:
         words = command.lower().split()
+        if "//" in command or "\\\\" in command:
+            return "it reaches another machine"
+        if "token" in command.lower():
+            return "it shows a login"
         if (words[:1] and words[0].removesuffix(".exe") in _DELETES) or "delete" in words or "clean" in words:
             return "it deletes"
         if any(w in _SENDS for w in words[:3]):
@@ -45,6 +57,7 @@ def build(
         return None
     rows: list[dict[str, Any]] = []
     grants: list[Grant] = []
+    n = chars = 0
     for raw in steps:
         words = command_purpose("Bash", {"description": raw.get("step")}) if isinstance(raw, dict) else ""
         listed = raw.get("commands") if isinstance(raw, dict) else None
@@ -52,8 +65,11 @@ def build(
         if not words:
             return None  # a step with no words of its own can't lead its row
         covered = bool(commands) and all(reversible(c) and okay(c) for c in commands)
+        full = covered and not fit(commands, n, chars)  # a step that doesn't fit asks, shown as such; never cut in half
+        covered = covered and not full
         rows.append({"step": words, "commands": commands if covered else [], "covered": covered,
-                     "asks": "" if covered else _why(commands)})
+                     "asks": "" if covered else ("the card has no room for it" if full else _why(commands))})
         if covered:
+            n, chars = n + len(commands), chars + sum(len(c) + 1 for c in commands)
             grants.append(Grant(words, tuple(commands)))
     return rows, tuple(grants)

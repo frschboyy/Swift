@@ -1,6 +1,6 @@
 // Minimal DOM builder. Text always goes through textContent, never innerHTML:
 // transcripts and agent output are untrusted.
-import type { Faces } from "./toggle";
+import { nextOn, type Faces } from "./toggle";
 type Child = Node | string | null | undefined | false;
 
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -136,7 +136,7 @@ export function paintToggle(b: HTMLElement, on: boolean, faces: Faces, attr: "ar
 
 /** A ghost toggle button: ``press`` is told the state it should go to. */
 export function toggleButton(cls: string, on: boolean, faces: Faces, press: (next: boolean) => void, attr: "aria-pressed" | "aria-expanded" = "aria-pressed"): HTMLElement {
-  const b = el("button", { class: `btn btn--ghost ${cls}`, onclick: (ev: Event) => { ev.stopPropagation(); press(b.getAttribute(attr) !== "true"); } });  // the state now, not at creation
+  const b = el("button", { class: `btn btn--ghost ${cls}`, onclick: (ev: Event) => { ev.stopPropagation(); press(nextOn(b.getAttribute(attr))); } });  // the state now, not at creation
   paintToggle(b, on, faces, attr);
   return b;
 }

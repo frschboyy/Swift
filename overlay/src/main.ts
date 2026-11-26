@@ -1955,7 +1955,7 @@ function renderResult(data: Extract<Inbound, { type: "result" }>["data"]): void 
   // "Check sources" (the board's ghost button) opens this request's watch, where its sources are; only when it has some.
   const watched = (): boolean => !!L.find(live, data.run_id)?.open;
   const checkSources = (): HTMLElement | null => (L.find(live, data.run_id)?.sources.length
-    ? toggleButton("caveat-sources", watched(), SOURCES, (next) => { if (next) openLive(data.run_id, request, request); else liveAction("live-close", data.run_id); }) : null);
+    ? toggleButton("caveat-sources", watched(), SOURCES, (next) => { if (next) openLive(data.run_id, "", ""); else liveAction("live-close", data.run_id); }) : null);
   const caveat = data.caveat
     ? el("div", { class: "caveat", role: "note" }, icon("scale"), el("p", {}, el("span", { class: "caveat-by" }, "The worker says: "), data.caveat), checkSources())
     : null;

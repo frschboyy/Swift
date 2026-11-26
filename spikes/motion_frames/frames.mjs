@@ -42,7 +42,6 @@ const cases = [
   { name: "minimize-in-place", design: "cardCapped", warm: `document.querySelector("#card .show-all").click(); await new Promise(r => setTimeout(r, 700));`, action: `document.querySelector("#card .show-all").click()`, sel: "#card", ms: 420 },
 ];
 const results = {};
-if (process.argv[2] === "--probe") { await connect(); await send("Page.navigate", { url: "http://localhost:1431/dev/harness.html" }); await sleep(2500); console.log(await run(process.argv[3])); edge.kill(); process.exit(0); }
 try {
   await connect();
   await send("Page.enable");

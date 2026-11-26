@@ -3594,7 +3594,7 @@ About 4 minutes, on the real PC. Motion feel can only be judged here; the number
 3. Open an answer that has a worker's caveat and sources, and click **Check sources**, then **Hide sources**.
 4. Turn Windows' "Animation effects" off (or set Swift's Motion to Less) and repeat step 1.
 
-You should see: (1) Expand opens the workspace at the edge with a short fade-and-settle, and Minimize brings the card back
+You should see: (1) Expand: the card goes at once and the workspace settles in at the edge with a short fade, and Minimize brings the card back
 fading in, in its old place; the reading bar starts again from full. (2) the button reads **Close watch** while the
 watch is open, and pressing it closes the watch while the request goes on; the same on the stack edge. (3) the button
 reads **Hide sources** while the watch is open. (4) nothing slides or grows: changes are instant or a short fade, and the

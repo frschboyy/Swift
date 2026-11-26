@@ -558,6 +558,14 @@ const DESIGN: Record<string, (s: Shim) => Promise<void>> = {
     document.querySelector<HTMLButtonElement>('#card button[aria-label="Shrink to one line"]')?.click();
     await sleep(150);
   },
+  // Toggle rule on an edge: a long-running request behind the card, its watch open, so its button says "Close watch".
+  deckEdgeWatching: async (s) => {
+    const id = await answer(s, "Give me a short history of tea", "Tea is old.");
+    const rows = behind().slice(0, 2).map((r) => ({ ...r, state: "working", activity: "reading", agent: AGENT, steps: 4 }));
+    s.inject("runs", { focus: id, waiting: 0, rows });
+    s.inject("watch", { run_id: rows[0].run_id, open: true, title: "Research", words: "" });
+    await sleep(SETTLED_MS);
+  },
   deckFoldedRunning: async (s) => {
     const id = await answer(s, "Give me a short history of tea", LONG);
     s.inject("runs", { focus: id, waiting: 0, rows: behind().slice(0, 2).map((r) => ({ ...r, state: "working", activity: "reading", agent: AGENT })) });

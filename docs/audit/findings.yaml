@@ -4349,7 +4349,7 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     hold_cards, _open_card and _skip_card clear Attention._seen only. Hold on and off before the overlay
@@ -4362,6 +4362,7 @@
     Two owners of one thing (action-authority section 4 says none). Root fix: Drawn owns seen; hiding a card
     clears it there with the frame number of the hide, ack ignores older frames, and Attention reads it. Needed
     before RCR-01 relies on it. Needs a seam scenario (screen change).
+    FIXED, label root. Drawn is the one owner of seen: Drawn.hide(key) (via Attention.unsee, at the six places the session hid a card) clears it at once and records the first frame that can show the hide; Drawn.ack ignores a seen of an older frame. Attention keeps no copy (it asks Drawn; refresh/unsee only start or stop the countdown). Tests: test_a_quick_hold_leaves_the_two_records_of_seen_agreeing, test_an_acknowledgement_of_a_frame_older_than_the_hide_does_not_count (fail without the fix). Seam scenario with a real overlay not run.
 - id: RCR-10
   title: >-
     intake.approves assumes in front when a caller says nothing, so a door that forgets approves.

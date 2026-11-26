@@ -19,7 +19,7 @@ line. ``set_queued`` stops a waiting card's countdown the same way, so each card
 when it is shown.
 
 Seen (ADR-015 §4.2): with ``require_seen``, a card counts down only once the overlay says it
-has drawn it (``set_seen``, from the overlay's ``screen`` acknowledgement), and stops again when the overlay
+has drawn it (``Drawn``, from the overlay's ``screen`` acknowledgement; ``refresh``), and stops again when the overlay
 hides it. A card the overlay never draws waits like a held card instead of running out unseen.
 
 The one clock (T-08): ``on_change`` hears each time a card's countdown starts or stops, with the
@@ -83,8 +83,8 @@ class Attention:
         self._waits: dict[str, _Wait] = {}
         # Cards waiting behind the one on screen: their countdown hasn't started.
         self._queued: set[str] = set()
-        # Cards the overlay says are drawn and visible (only matters with ``require_seen``).
-        self._seen: set[str] = set()
+        # What the overlay drew (``Drawn``: its one owner; only matters with ``require_seen``).
+        self.drawn: Any = None
         self._changed = asyncio.Event()
         # ADR-017: a countdown that ran out; True when the card was set aside instead of timing out.
         self.on_expire: Callable[[str], bool] | None = None
@@ -125,22 +125,24 @@ class Attention:
                 w.deadline, w.held_at = now + w.left, None
         self.check()
 
-    def set_seen(self, key: str, seen: bool) -> None:
-        """The overlay drew the card and it is visible (True), or it hid it (False)."""
-        if seen == (key in self._seen):
-            return
-        now = self.clock()
-        if seen:
-            self._seen.add(key)
-        else:
-            self._seen.discard(key)
+    def unsee(self, key: str) -> None:
+        """The backend hid the card: ``Drawn`` forgets it is seen, and its countdown stops."""
+        if self.drawn is not None:
+            self.drawn.hide(key)
+        self.refresh(key)
+
+    def refresh(self, key: str) -> None:
+        """``Drawn`` (the one owner of what is seen) changed for ``key``: start or stop its countdown."""
         w = self._waits.get(key)
         if w is not None:
-            if not seen:
-                self._freeze(w, now)
+            if not self._seen(key):
+                self._freeze(w, self.clock())
             elif self._runs(key):
-                w.deadline, w.held_at = now + w.left, None
+                w.deadline, w.held_at = self.clock() + w.left, None
         self.check()
+
+    def _seen(self, key: str) -> bool:
+        return self.drawn is not None and self.drawn.is_seen(key)
 
     def put_aside(self, key: str) -> None:
         """The card is set aside into the stack: it waits there ``aside_s`` (while the owner is here)."""
@@ -152,7 +154,7 @@ class Attention:
 
     def _runs(self, key: str) -> bool:
         """Whether the card's countdown should run now: on screen, seen, and the owner around."""
-        return not self.held and key not in self._queued and (not self.require_seen or key in self._seen)
+        return not self.held and key not in self._queued and (not self.require_seen or self._seen(key))
 
     @staticmethod
     def _freeze(w: _Wait, now: float) -> None:
@@ -205,7 +207,6 @@ class Attention:
         finally:
             self._waits.pop(key, None)
             self._queued.discard(key)
-            self._seen.discard(key)
 
 
 async def wait_answer(attention: Attention | None, key: str, future: asyncio.Future[Any], timeout_s: float) -> Any:

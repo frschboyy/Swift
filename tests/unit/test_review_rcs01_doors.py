@@ -335,17 +335,26 @@ async def test_a_second_confirmation_does_not_carry_over_a_hold() -> None:
     assert calendar.created == [], "one yes in a noisy room approved it"
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-09: Attention and Drawn each keep what is seen, and disagree after a quick hold")
 async def test_a_quick_hold_leaves_the_two_records_of_seen_agreeing() -> None:
-    """On and off before the overlay answers: ``Drawn`` still has the card, so the next ack is no change and
-    ``Attention`` never hears it is seen again: its countdown never runs."""
+    """On and off before the overlay answers: ``Drawn`` is the one record, so the next ack counts the card as seen
+    again and its countdown runs (before, ``Attention`` kept a copy that never heard it)."""
     session, _out, _calendar, _stt, rid = await _card()
     await session.hold_cards(True, "call")
+    assert session._drawn.seen is None  # hidden at once, not at the overlay's next word
     await session.hold_cards(False, "call")
     await session.handle(seen(rid))
-    counted, drawn = rid in session.attention._seen, session._drawn.seen
+    counted, drawn = session.attention._seen(rid), session._drawn.seen
     await _end(session)
-    assert counted == (drawn == rid)
+    assert counted and drawn == rid
+
+
+async def test_an_acknowledgement_of_a_frame_older_than_the_hide_does_not_count() -> None:
+    session, _out, _calendar, _stt, rid = await _card()
+    await session.hold_cards(True, "call")
+    older = Message("screen", {"n": session._drawn.n - 1, "stage": "confirm", "run_id": "", "confirm": rid, "ask_id": ""})
+    await session.handle(older)
+    assert session._drawn.seen is None and not session.attention._seen(rid)
+    await _end(session)
 
 
 @pytest.mark.xfail(strict=True, reason="RCR-10: in front is assumed unless a caller says otherwise")

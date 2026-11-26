@@ -812,6 +812,7 @@ class Session:
         # Holds confirm cards while the owner is away (ADR-014 §4); None: they time out as before.
         self.attention = attention
         if attention is not None:
+            attention.drawn = self._drawn  # what is seen has one owner
             # ADR-017: a countdown that runs out sets the card aside in the stack ("held"); it is
             # never approved or rejected for the owner.
             attention.on_expire = self._expire_card
@@ -1258,7 +1259,7 @@ class Session:
             return True
         if self.attention is not None:
             self.attention.set_queued(request_id, True)
-            self.attention.set_seen(request_id, False)
+            self.attention.unsee(request_id)
         if (entry := self._approval(request_id)) is not None:
             entry["queued"] = True
         logger.info("confirm card waits behind another", waiting=len(self._cards) - 1)
@@ -1430,7 +1431,7 @@ class Session:
         self._aside.append((run, request_id))
         if self.attention is not None:
             self.attention.set_queued(request_id, True)
-            self.attention.set_seen(request_id, False)
+            self.attention.unsee(request_id)
             self.attention.put_aside(request_id)  # in the stack for ``ASIDE_S`` at most, then parked
         await self._raw_send(outbound("confirm.hold", request_id=request_id, held=True))
         if self._cards:
@@ -1459,7 +1460,7 @@ class Session:
         if self._cards and self.attention is not None:
             before = self._cards[0][1]
             self.attention.set_queued(before, True)
-            self.attention.set_seen(before, False)
+            self.attention.unsee(before)
         self._cards.insert(0, entry)
         await self._show_next_card()
         await self._raw_send(outbound("confirm.hold", request_id=request_id, held=False))
@@ -3766,8 +3767,8 @@ class Session:
         due card leaves the schedule once drawn (B-03), and one it didn't draw waits in the stack (O-08)."""
         seen, drawn, refused, rest = self._drawn.ack(screen)
         self._sync_answer_capture()  # the question may have come into view or left it (OWN-04)
-        for key, visible in seen if self.attention is not None else ():
-            self.attention.set_seen(key, visible)  # type: ignore[union-attr]
+        for key, _ in seen if self.attention is not None else ():
+            self.attention.refresh(key)  # type: ignore[union-attr]
         for item, _, _ in drawn if self.system is not None else ():
             self.system.scheduler.shown(item.id)  # type: ignore[union-attr]
         if drawn:
@@ -4264,7 +4265,7 @@ class Session:
         """The overlay went (closed, reloading, crashed): nothing is drawn, so no card counts down (O-01)."""
         shown = self._open_confirm()
         if shown is not None and self.attention is not None:
-            self.attention.set_seen(shown, False)
+            self.attention.unsee(shown)
         # A due card sent and not confirmed may never have been drawn: back in line for the next overlay.
         self._due = self._drawn.gone() + self._due
         self._sync_answer_capture()  # no question is drawn either
@@ -4318,7 +4319,7 @@ class Session:
         for request_id in changed:
             if held:
                 # Hidden: back, it counts down again only once the overlay says it drew it.
-                self.attention.set_seen(request_id, False)
+                self.attention.unsee(request_id)
             if (entry := self._approval(request_id)) is not None and held:
                 entry[f"held_{why}"] = entry.get(f"held_{why}", 0) + 1  # held_away, or held_call (A3)
             logger.info("confirm card held" if held else "confirm card back", why=why)

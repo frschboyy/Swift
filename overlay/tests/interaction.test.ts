@@ -3,7 +3,8 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
 import { initial, onAnswer, onHold, restart, stays, tick, type Presenter } from "../src/presenter.ts";
-import { nextOn, EXPAND, PIN, SOURCES, WATCH } from "../src/toggle.ts";
+import { nextOn } from "../src/dom.ts";
+import { EXPAND, PIN, SOURCES, WATCH } from "../src/toggle.ts";
 
 test("B5: an expanded answer doesn't fade; folding restarts its whole reading time", () => {
   let p: Presenter = onAnswer(initial, { kind: "result", runId: "r-1", threadId: "t-1", ms: 6000 }, 0).p;

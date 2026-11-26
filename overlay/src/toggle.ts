@@ -6,9 +6,6 @@
 export type Face = { icon: string; label: string; title: string };
 export type Faces = { off: Face; on: Face };
 
-/** The state a toggle goes to when pressed, from the state it shows now (its aria attribute). */
-export const nextOn = (shown: string | null): boolean => shown !== "true";
-
 export const WATCH: Faces = {
   off: { icon: "play", label: "Watch", title: "Watch it work: sources, notes and what it writes" },
   on: { icon: "play", label: "Close watch", title: "Close the watch (the request goes on)" },

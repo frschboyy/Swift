@@ -33,6 +33,7 @@ Microsoft also says it isn't a security guarantee.
 | Does the mark work on this PC? | Yes. A marked test window was missing from both capture methods tried (GDI and desktop duplication); unmarked, both saw it | Measured here, 2026-11-25 (`spikes/calls/capture_probe.py`) |
 | Does a window lose it when it changes? | No: kept through click-through on and off, hide and show, and being placed again | Measured here, on the test window |
 | Is it put back if it is lost? | No. It's set once, and a failure only prints a warning nobody sees | Read in the code |
+| **WhatsApp desktop call, sharing the screen** | **Hidden.** Owner check, 2026-11-26 (Swift on `main`): the other person could not see Swift's overlays. Hover labels not tried | **Verified on the real PC** |
 | **Teams, Zoom, Meet, Discord, OBS, Snipping Tool** | Expected to be hidden. [One write-up](https://www.producthunt.com/p/jobpath/how-apps-hide-windows-from-screen-capture-and-what-broke-in-macos-15) lists them all as hidden; Microsoft names no apps | **Owner check** |
 | **Remote Desktop, virtual machines** | Not protected, or unpredictable ([IOActive](https://www.ioactive.com/the-drm-flag-that-isnt-drm/) and that write-up); unconfirmed by Microsoft | Treat as visible |
 | **A projector or TV copying the screen, an HDMI capture box, a camera on the screen** | **Visible.** They receive the monitor's own picture | Follows from Microsoft's rule; owner check |

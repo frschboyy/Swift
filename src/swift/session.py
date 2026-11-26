@@ -4321,6 +4321,7 @@ class Session:
                 self.attention.unsee(request_id)
             if (entry := self._approval(request_id)) is not None and held:
                 entry[f"held_{why}"] = entry.get(f"held_{why}", 0) + 1  # held_away, or held_call (A3)
+                entry.pop("held", None)  # a "say it again" asked before the hold is gone with the card (RCR-08)
             logger.info("confirm card held" if held else "confirm card back", why=why)
             if not held and (run := self._owner_of(request_id)) is not None and run is self._focus:
                 # Draw it again from the start: the overlay may have moved on while it was hidden
@@ -4681,13 +4682,12 @@ class Session:
                     owner.record["paused"] = True  # kept as unfinished; "go on" picks it up
                 owner.task.cancel()
             return
-        decision = (self.router or default_router)(text)
+        decision, held = (self.router or default_router)(text), entry.pop("held", None)  # a refused yes ends "say it again"
         if decision.route == "control" and decision.action == "approve" and not (
                 verdict := intake.approves(source, named=named, level=intake.CARD, in_front=onscreen.card(self, request_id, said_at=said_at))).allowed:
             logger.info("approval refused", reason=verdict.reason, source=source)  # RCS-01: a card not on screen and in front
-            await phase("hint", TYPED_APPROVE_HINT if verdict.reason == "typed" else HANDS_FREE_APPROVE_HINT)
+            await phase("hint", refused.card_hint(verdict.reason, TYPED_APPROVE_HINT, HANDS_FREE_APPROVE_HINT))
             return
-        held = entry.pop("held", None)
         if decision.route == "control" and decision.action == "approve" and held is None:
             if (doubt := self._approval_doubt(self._heard)) is not None:
                 # Approving is the one answer a mishearing can't undo: ask once more. Rejecting,

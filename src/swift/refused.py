@@ -14,6 +14,14 @@ from loguru import logger
 from swift import intake, onscreen
 
 STILL_WAITING = "Still waiting: click again to approve."  # a click the backend saw off the front
+# Said or pressed while the card wasn't on screen and in front (held, not drawn yet, or another card): saying the
+# same words again would be refused again, so the hint says why instead (RCR-07).
+NOT_SHOWN = "Not approved: this card wasn't on screen when you answered. Answer it again while you can see it."
+
+
+def card_hint(reason: str | None, typed_hint: str, hands_free_hint: str) -> str:
+    """What a card says when ``intake.approves`` refused an approve on it."""
+    return NOT_SHOWN if reason == "not_in_front" else typed_hint if reason == "typed" else hands_free_hint
 
 
 async def click(session: Any, request_id: str, approve: bool, source: str) -> bool:

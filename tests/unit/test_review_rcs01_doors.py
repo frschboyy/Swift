@@ -330,7 +330,6 @@ async def test_a_hotkey_yes_that_ends_after_the_screen_locked_approves_nothing()
     assert calendar.created == []
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-07: the refusal asks for the very words it refuses")
 @pytest.mark.parametrize("door", ["hands-free", "hotkey"])
 async def test_the_refusal_of_a_held_card_does_not_ask_for_the_words_it_refuses(door: str) -> None:
     session, out, _calendar, stt, _rid = await _card()
@@ -341,7 +340,6 @@ async def test_the_refusal_of_a_held_card_does_not_ask_for_the_words_it_refuses(
     assert hint != HANDS_FREE_APPROVE_HINT
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-08: a noisy first yes from before a hold counts as the first of two after it")
 async def test_a_second_confirmation_does_not_carry_over_a_hold() -> None:
     session, _out, calendar, stt, rid = await _card()
     stt.noise_db = -30.0
@@ -354,6 +352,19 @@ async def test_a_second_confirmation_does_not_carry_over_a_hold() -> None:
     await _read()
     await _say(session, stt, "Swift, approve")
     assert calendar.created == [], "one yes in a noisy room approved it"
+
+
+async def test_a_second_confirmation_does_not_survive_a_hold_with_nothing_said() -> None:
+    """The same with no yes during the hold: the card left the screen, so its "say it again" left with it."""
+    session, _out, calendar, stt, rid = await _card()
+    stt.noise_db = -30.0
+    await _say(session, stt, "Swift, approve")  # "say approve again"
+    await session.hold_cards(True, "away")
+    await session.hold_cards(False, "away")
+    await session.handle(seen(rid))
+    await _read()
+    await _say(session, stt, "Swift, approve")
+    assert calendar.created == []
 
 
 async def test_a_quick_hold_leaves_the_two_records_of_seen_agreeing() -> None:

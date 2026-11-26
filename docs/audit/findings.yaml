@@ -4313,7 +4313,7 @@
   area: actions
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     Hands-free and hotkey on a held card both send HANDS_FREE_APPROVE_HINT (To approve hands-free, say Swift,
@@ -4324,6 +4324,7 @@
     Root fix: as refused.click does, on not_in_front bring the card forward where that is allowed (away, not a
     held call) and say Still waiting; on a held call say where the card is. Put it in refused.py beside click
     and question.
+    FIXED, label partial. A refused approve with reason not_in_front says on the card: Not approved: this card wasn't on screen when you answered. Answer it again while you can see it (refused.card_hint, beside click and question), not the hands-free hint that asks for the refused words; the hotkey is no longer told how to approve hands-free. Not done: the reviewer's bring it forward on away (a voice, maybe a TV, would lift the away hold and show a card while the owner is away; left for the re-review) and say where the card is on a call. Test: test_the_refusal_of_a_held_card_does_not_ask_for_the_words_it_refuses (strict xfail before).
 - id: RCR-08
   title: >-
     A noisy first yes from before a hold counts as the first of two after it.
@@ -4333,7 +4334,7 @@
   area: actions
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     Noisy room: Swift, approve asks once more; the owner goes away, the card is hidden; a yes there is refused
@@ -4343,6 +4344,7 @@
   note: >-
     Cause: the refusal returns before entry.pop(held), and hiding the card does not clear it. Root fix: clear it
     when the card leaves the screen (or tie it to the drawing it was asked on).
+    FIXED, label root. The noisy-room second confirmation (entry[held]) is cleared when the card is held (hold_cards) and when an approve is refused, so a first yes from before a hold never counts after it. Tests: test_a_second_confirmation_does_not_carry_over_a_hold (strict xfail before), test_a_second_confirmation_does_not_survive_a_hold_with_nothing_said (fails without the fix). Set aside with Later keeps it (the same card, back from the stack): not changed.
 - id: RCR-09
   title: >-
     Attention and Drawn each keep which card is seen and can disagree; after a quick hold the card's countdown

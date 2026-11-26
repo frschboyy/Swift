@@ -60,7 +60,7 @@ So the premise fails for sharing in a call, holds for a copied screen, and has o
 | A due timer | Waits until the call ends | Its card shows and stays until Done is pressed (already so) |
 | What tells the owner | Tray line only | Orb and tray: "On a call · type to me", with **Resume** |
 | Full screen on its own | Counts as presenting; holds | Nothing special |
-| Screen copied to a projector | Not detected | Cards held, as when away (decision 4) |
+| A projector or second screen | Swift opens where the pointer is | Swift stays on the main display; nothing hidden (decision 4) |
 
 ## 4. Against the product rules
 

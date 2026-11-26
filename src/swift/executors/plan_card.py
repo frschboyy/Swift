@@ -36,16 +36,16 @@ def _why(commands: list[str]) -> str:
         return "its commands aren't known yet"
     for command in commands:
         words = command.lower().split()
-        if "//" in command or "\\\\" in command:
-            return "it reaches another machine"
-        if "token" in command.lower():
-            return "it shows a login"
         if (words[:1] and words[0].removesuffix(".exe") in _DELETES) or "delete" in words or "clean" in words:
             return "it deletes"
         if any(w in _SENDS for w in words[:3]):
             return "it sends"
         if words[:3] in (["gh", "repo", "create"], ["gh", "release", "create"]) or words[:2] in (["npm", "publish"], ["gh", "pr"]):
             return "it publishes"
+        if "//" in command or "\\\\" in command:
+            return "it reaches another machine"
+        if any(w in ("--show-token", "-t") for w in words) or words[:3] == ["gh", "auth", "token"]:
+            return "it shows a login"
     return "Swift can't tell it can be undone"
 
 

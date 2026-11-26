@@ -49,7 +49,7 @@ ASKS = [
     "powershell ls", "pwsh -c ls", "cmd /c dir", "bash -c ls", "sh -c ls", "env", "set", "printenv", "cat .env", "type .env",
     "Get-Content .env", "Get-ChildItem env:", "echo hi", "curl x", "wget x", "rm x", "del x", "Remove-Item x", "rmdir x",
     "mv a b", "cp a b", "copy a b", "npm publish", "python x.py", "gh release create x", "ssh h", "scp a h:b", "net use",
-    "mklink a b", "icacls x", "", " ", "foo",
+    "mklink a b", "git show HEAD:.env", "git diff HEAD:a b", "git log main:x", "icacls x", "", " ", "foo",
 ]
 
 
@@ -70,6 +70,13 @@ def test_a_step_with_one_command_that_asks_asks_whole_and_the_row_says_why():
     assert [r["covered"] for r in rows] == [False, False, True]
     assert [r["asks"] for r in rows][:2] == ["it reaches another machine", "it shows a login"]
     assert [g.commands for g in grants] == [("pwd",)]
+
+
+def test_the_reason_is_the_worst_thing_on_the_step_not_the_first_word_that_matches():
+    why = plan_card._why
+    assert why(["git add token_notes.md", "rm x"]) == "it deletes"
+    assert why(["rm //h/s"]) == "it deletes"
+    assert why(["git push", "ls //h/s"]) == "it sends"
 
 
 def _big(n):

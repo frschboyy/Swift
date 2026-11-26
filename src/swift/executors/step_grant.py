@@ -38,7 +38,7 @@ _OPTS = {
 _PATH = re.compile(r"[\w.~+@,=:/ -]+")
 _NAME = re.compile(r"[\w][\w.-]*")
 _URL = re.compile(r"https://[\w.-]+(:\d+)?/[\w./-]+|git@[\w.-]+:[\w./-]+")  # not file://, ext:: or a bare path
-_LS = re.compile(r"-[alh1]+")
+_LS = {"-a", "-l", "-h", "-1", "-la", "-al", "-lh", "-lah", "-alh"}
 
 
 def _unquote(word: str) -> str:
@@ -70,6 +70,8 @@ def _git(words: list[str]) -> bool:
         return args == ["-v"] or (len(args) == 3 and args[0] == "add" and bool(_NAME.fullmatch(args[1])) and bool(_URL.fullmatch(args[2])))
     if sub == "commit":  # the message is one word or one quoted string; nothing else, so no --amend, --no-verify or --template
         return len(args) in (2, 3) and args[-2] == "-m" and (len(args) == 2 or args[0] == "-a") and "//" not in args[-1] and not args[-1].startswith("-")
+    if sub in ("show", "diff", "log") and any(":" in a for a in args):  # "HEAD:.env" reads a file by name, past the read folders
+        return False
     return sub in _OPTS and _args(args, _OPTS[sub], 1 if sub == "init" else 8)
 
 
@@ -92,5 +94,5 @@ def reversible(command: str) -> bool:
     if lead == "mkdir":
         return _args(args, {"-p"})
     if lead in ("ls", "dir"):
-        return all(_LS.fullmatch(a) or (not a.startswith("-") and _path(a)) for a in args) and len(args) <= 8
+        return _args(args, _LS)
     return lead == "pwd" and not args

@@ -22,6 +22,8 @@ export type EdgeView = {
   times?: number;
   // Steps taken: Watch only from live.WATCH_STEPS.
   steps?: number;
+  // Its watch is open: the same button closes it (toggle.ts).
+  watching?: boolean;
 };
 
 function edgeMark(v: EdgeView): HTMLElement {
@@ -42,7 +44,7 @@ export function edgeContent(v: EdgeView, watch: () => void): HTMLElement[] {
       el("span", { class: "edge-sub edge-said" }, `“${v.words}”`),
     ];
   }
-  const watchable = v.running && v.state !== "confirm" && v.state !== "queued" && longWork(v.steps);
+  const watchable = v.running && v.state !== "confirm" && v.state !== "queued" && (v.watching || longWork(v.steps));
   return [
     edgeMark(v),
     el("span", { class: "edge-title" }, v.title),
@@ -50,7 +52,7 @@ export function edgeContent(v: EdgeView, watch: () => void): HTMLElement[] {
     el("span", { class: "edge-sub" }, v.label),
     v.more ? el("span", { class: "edge-time edge-more" }, `+${v.more}`) : v.running ? el("span", { class: "edge-time", "aria-hidden": "true", "data-started": String(v.startedMs) }, elapsed(v.startedMs)) : null,
     watchable
-      ? el("span", { class: "edge-watch", role: "button", title: "Watch it work", onclick: (ev: Event) => { ev.stopPropagation(); watch(); } }, "Watch")
+      ? el("span", { class: "edge-watch", role: "button", "aria-pressed": String(!!v.watching), title: v.watching ? "Close the watch" : "Watch it work", onclick: (ev: Event) => { ev.stopPropagation(); watch(); } }, v.watching ? "Close watch" : "Watch")
       : null,
     el("span", { class: "edge-open" }, "Open"),
   ].filter((n): n is HTMLElement => n !== null);

@@ -1,6 +1,6 @@
 // Minimal DOM builder. Text always goes through textContent, never innerHTML:
 // transcripts and agent output are untrusted.
-
+import type { Faces } from "./toggle";
 type Child = Node | string | null | undefined | false;
 
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -124,4 +124,19 @@ export function withKeys(text: string, spec: string): DocumentFragment {
   }
   out.append(rich(text.slice(0, hit.i)), keys(spec), rich(text.slice(hit.i + hit.v.length)));
   return out;
+}
+
+/** Show ``on``'s face on ``b`` and mark it for assistive tech (aria-pressed, or aria-expanded where it opens a view). */
+export function paintToggle(b: HTMLElement, on: boolean, faces: Faces, attr: "aria-pressed" | "aria-expanded" = "aria-pressed"): void {
+  const f = on ? faces.on : faces.off;
+  b.setAttribute(attr, String(on));
+  b.title = f.title;
+  b.replaceChildren(icon(f.icon), f.label);
+}
+
+/** A ghost toggle button: ``press`` is told the state it should go to. */
+export function toggleButton(cls: string, on: boolean, faces: Faces, press: (next: boolean) => void, attr: "aria-pressed" | "aria-expanded" = "aria-pressed"): HTMLElement {
+  const b = el("button", { class: `btn btn--ghost ${cls}`, onclick: (ev: Event) => { ev.stopPropagation(); press(b.getAttribute(attr) !== "true"); } });  // the state now, not at creation
+  paintToggle(b, on, faces, attr);
+  return b;
 }

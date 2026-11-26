@@ -4170,7 +4170,7 @@
   area: actions
   severity: critical
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     Reproduced with Attention(require_seen=True), as backend/__main__.py builds it, through hear_wake (Swift,
@@ -4188,6 +4188,7 @@
     the answer was judged, so a named yes by an owner who was only reading would be refused once; either report
     drawn and idle apart, or say the card is back and to say it again. (2) A click needs no seen check (the rule
     says so). Both read, not run in the real overlay.
+    FIXED, label root. onscreen.card (src/swift/onscreen.py) is the one place that says a card is on screen and in front: request_id == _open_confirm(), not held (away or call), screen not locked, and, when the overlay reports what it draws (require_seen, as the backend runs), Drawn.seen is that card. _answer_text passes it to intake.approves for every door that reaches it (hands-free, hotkey, typed, debug); refused.click asks it with clicked=True (a click was on the thing: no drawn check). The reviewer's trap: Drawn.seen stays set while the card stays drawn, so an owner who only read is not refused (test_a_card_drawn_long_ago_still_takes_a_yes); when the overlay's idle away empties seen the backend's away hold is on too and refuses as before (06a897b). Tests: test_a_card_the_overlay_does_not_show_takes_no_yes (8 cases), test_a_worker_card_the_overlay_does_not_show_takes_no_yes (strict xfail before). Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
 - id: RCR-02
   title: >-
     A yes said before a card came on screen approves it: the hands-free answer is judged against the card in
@@ -4198,7 +4199,7 @@
   area: actions
   severity: critical
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     Two reproductions. Swift, yes said while card A is on screen; A is rejected with a click while the words are
@@ -4215,6 +4216,7 @@
     hands-free yes whose words started before it, in the same one place as RCR-01. Likelihood is low for a call
     ending (5 s of hysteresis against about 1 s of transcription), higher for a click or an expiry between two
     cards and for open_held lifting a call hold mid-call.
+    FIXED, label root. Drawn.seen_at is when the card came into view; onscreen.card refuses a yes whose said_at is earlier. Hands-free: said_at is when the utterance began (_hear_transcribed to _hear_busy; on the wake path through the record, popped before anything is kept); after a bare wake phrase, the earlier of that and the capture start; the hotkey: when it was pressed. A yes begun while card A was in front never approves card B, even if B is drawn mid-sentence, and a yes said during a hold never approves the card redrawn after it. Cost: a yes begun within the instant the card is drawn is refused (no human reads that fast); the tests let the owner read 150 ms first. Tests: test_a_yes_said_before_a_card_came_on_screen_is_not_for_it (2), test_a_yes_heard_while_the_card_was_held_is_not_for_it_after_the_hold (strict xfail before). Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
 - id: RCR-03
   title: >-
     The hotkey approves the card it was pressed on after that card was set aside and another took the front.
@@ -4224,7 +4226,7 @@
   area: actions
   severity: critical
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     One run with two cards at once (parallel tool calls, as s04 in test_seams_audit_state.py). Hotkey held on
@@ -4236,6 +4238,7 @@
     Cause: 06a897b left out request_id == _open_confirm(), which the RCS-01 note asked for and refused.click
     has. Root fix: RCR-01's one method, taking the request id the hotkey was pressed on. Say why it was refused
     instead of dropping the words.
+    FIXED, label root. The hotkey's answer asks onscreen.card with the request it was pressed on, so request_id == _open_confirm() is checked at release: a card set aside while the key was held is refused. Test: test_the_hotkey_never_approves_a_card_set_aside_while_it_recorded (strict xfail before). The silent drop when another run is in front (_confirm_ids) is left as it was. Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
 - id: RCR-04
   title: >-
     A hidden card is still rejected, stopped or changed by what is heard or typed.
@@ -4288,7 +4291,7 @@
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     Hotkey held on a drawn card, locked_now() true, approve released: the event is created. The hands-free doors
@@ -4299,6 +4302,7 @@
   test: tests/unit/test_review_rcs01_doors.py::test_a_hotkey_yes_that_ends_after_the_screen_locked_approves_nothing
   note: >-
     Root fix: the lock is part of RCR-01's one method (locked_now), not another check at a door.
+    FIXED, label root. The lock is part of onscreen.card (locked_now), so the hotkey's yes after the screen locked approves nothing, before the presence poll starts the hold. Listening paused is not part of it: whether the hotkey may approve while listening is paused is the owner's decision (lifecycle.py allows it; CLAUDE.md's presence rule says listening not paused), left unchanged. Test: test_a_hotkey_yes_that_ends_after_the_screen_locked_approves_nothing (strict xfail before). Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
 - id: RCR-07
   title: >-
     The refusal of a card that isn't in front tells the owner to say the words it just refused.

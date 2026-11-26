@@ -14,6 +14,7 @@ from typing import Any
 
 from loguru import logger
 
+from swift import clock
 from swift.ipc.protocol import Message
 
 
@@ -25,6 +26,7 @@ class Drawn:
         self.stage = "idle"
         # The one owner of "this card is on screen" (RCR-09): Attention and the doors ask here, nothing keeps a copy.
         self.seen: str | None = None
+        self.seen_at = 0.0  # when it came into view (``swift.clock``): words said before it were not said to it
         # Cards the backend hid, by the first frame that can show the hide: an ack of an older frame is no news.
         self._hidden: dict[str, int] = {}
         # The question the overlay last said it drew in front: the one owner of a question on screen (OWN-04).
@@ -59,6 +61,8 @@ class Drawn:
         if refused:
             logger.info("due card not drawn", items=len(refused), stage=screen["stage"])
         rest = screen["stage"] == "idle" and self.stage != "idle"
+        if seen is not None and seen != self.seen:
+            self.seen_at = clock.now()
         self.seen, self.stage, self.ask = seen, screen["stage"], screen.get("ask_id") or None
         self.front = screen["run_id"] if screen["stage"] != "idle" and screen["run_id"] else None
         return changes, drawn, refused, rest

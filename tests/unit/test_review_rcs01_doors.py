@@ -33,6 +33,7 @@ async def _card(drawn: bool = True) -> tuple[Any, Any, Any, Any, str]:
     rid = out.last("confirm.request")["request_id"]
     if drawn:
         await session.handle(seen(rid))
+        await _read()
     return session, out, calendar, stt, rid
 
 
@@ -53,7 +54,13 @@ async def _two_workers() -> tuple[Any, Any, Any, Any, str, str]:
     agent.runs[b]["ask"].set()
     await runs.until(lambda: len(session._cards) == 2)
     await session.handle(seen(f"{a}:1"))
+    await _read()
     return session, out, agent, stt, f"{a}:1", f"{b}:1"
+
+
+async def _read() -> None:
+    """The owner sees the card before answering it: words begun before it was drawn are not for it (RCR-02)."""
+    await asyncio.sleep(0.15)
 
 
 async def _say(session: Any, stt: Any, text: str) -> None:
@@ -117,6 +124,24 @@ async def test_a_yes_on_a_drawn_card_still_approves(door: str) -> None:
     assert calendar.created
 
 
+@pytest.mark.parametrize("door", ["hands-free", "hotkey"])
+async def test_a_card_drawn_long_ago_still_takes_a_yes(door: str) -> None:
+    """The rule is "on screen and in front now", not "the owner touched it lately": an owner who only read for ten
+    minutes, with the card still drawn, is not refused."""
+    session, _out, calendar, stt, _rid = await _card()
+    session._drawn.seen_at -= 600
+    await _door(door, session, stt)
+    assert calendar.created
+
+
+async def test_a_click_on_a_card_not_yet_acknowledged_still_approves() -> None:
+    """It was on the thing: a click needs no check of what was drawn."""
+    session, _out, calendar, _stt, rid = await _card(drawn=False)
+    await session.handle(Message("confirm.reply", {"request_id": rid, "decision": "approve"}))
+    await asyncio.sleep(0.1)
+    assert calendar.created
+
+
 @pytest.mark.parametrize("why", ["away", "call"])
 @pytest.mark.parametrize("door", ["hands-free", "hotkey", "typed", "debug", "click"])
 async def test_a_held_card_takes_no_yes_from_any_door(door: str, why: str) -> None:
@@ -145,6 +170,7 @@ async def test_a_worker_card_is_refused_while_held_and_taken_once_redrawn() -> N
     assert agent.answers == {}
     await session.hold_cards(False, "call")
     await session.handle(seen(a))
+    await _read()
     await _say(session, stt, "Swift, yes")
     assert agent.answers == {a: True}
     await _end(session)
@@ -176,7 +202,6 @@ async def test_a_hands_free_yes_while_locked_approves_nothing() -> None:
 # ---- what doesn't ------------------------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-01: a card the overlay hasn't drawn is approved")
 @pytest.mark.parametrize("door", ["hands-free", "hotkey"])
 @pytest.mark.parametrize("how", ["never drawn", "drawn, then hidden", "overlay gone", "hold over, not redrawn"])
 async def test_a_card_the_overlay_does_not_show_takes_no_yes(how: str, door: str) -> None:
@@ -193,7 +218,6 @@ async def test_a_card_the_overlay_does_not_show_takes_no_yes(how: str, door: str
     assert calendar.created == [], f"{how}: {door} approved it"
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-01: the same for a worker's card")
 async def test_a_worker_card_the_overlay_does_not_show_takes_no_yes() -> None:
     session, _out, agent, stt, _a, _b = await _two_workers()
     session.overlay_gone()
@@ -203,7 +227,6 @@ async def test_a_worker_card_the_overlay_does_not_show_takes_no_yes() -> None:
     assert answers == {}
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-02: a yes said to one card approves the card that replaced it")
 @pytest.mark.parametrize("drawn", [False, True])
 async def test_a_yes_said_before_a_card_came_on_screen_is_not_for_it(drawn: bool) -> None:
     """Said while the first card was on screen; it was rejected with a click while the words were transcribed."""
@@ -221,13 +244,13 @@ async def test_a_yes_said_before_a_card_came_on_screen_is_not_for_it(drawn: bool
     assert answers == {a: False}
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-02: a yes heard while the card was hidden approves it once the hold is over")
 async def test_a_yes_heard_while_the_card_was_held_is_not_for_it_after_the_hold() -> None:
     session, _out, calendar, _stt, rid = await _card()
     await session.hold_cards(True, "call")
     await session.handle(seen(""))
 
     async def back() -> None:
+        await asyncio.sleep(0.05)  # the clock ticks in 15 ms steps on Windows; the owner is slower than that
         await session.hold_cards(False, "call")
         await session.handle(seen(rid))
 
@@ -254,7 +277,6 @@ class _TwoAtOnce(runs.Agent):
             run["queue"].put_nowait(None)
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-03: the hotkey approves the card it was pressed on after that card left the front")
 async def test_the_hotkey_never_approves_a_card_set_aside_while_it_recorded() -> None:
     session, out, agent, stt = await _worker_cards(_TwoAtOnce)
     run = await runs.started(session, out, agent, stt, "Hey Swift, tidy the readme")
@@ -299,7 +321,6 @@ async def test_the_correction_offer_takes_no_yes_during_a_hold(why: str) -> None
     assert began == 0
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-06: the hotkey's yes approves on a locked screen")
 async def test_a_hotkey_yes_that_ends_after_the_screen_locked_approves_nothing() -> None:
     session, _out, calendar, stt, _rid = await _card()
 
@@ -331,6 +352,7 @@ async def test_a_second_confirmation_does_not_carry_over_a_hold() -> None:
     await _say(session, stt, "Swift, approve")  # refused, as it should be
     await session.hold_cards(False, "away")
     await session.handle(seen(rid))
+    await _read()
     await _say(session, stt, "Swift, approve")
     assert calendar.created == [], "one yes in a noisy room approved it"
 

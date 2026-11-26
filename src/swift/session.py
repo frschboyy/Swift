@@ -154,7 +154,7 @@ from swift.attention import Attention, wait_answer
 from swift.audio.recorder import MAX_SECONDS, SAMPLE_RATE, MicError, Recorder, save_wav
 from swift.connectors.base import ConnectorError
 from swift.desktop.base import Desktop, DesktopContext
-from swift import intake
+from swift import intake, onscreen
 from swift.dialogue import Answer, Dialogue, Question, Turn, elide, reask_text
 from swift.dialogue import resolve as resolve_answer
 from swift.drawn import Drawn
@@ -2166,7 +2166,7 @@ class Session:
                     self._heard = heard
                     self._start_beside(match.remainder)
                     return
-                await self._hear_busy(heard, addressed)
+                await self._hear_busy(heard, addressed, said_at=started_at)
             elif match is not None and self._can_queue(started_at):
                 await self._queue_wake(heard, match, audio, ended_at)
             else:
@@ -2196,8 +2196,8 @@ class Session:
         if peeked is None or ended_at - peeked > PEEK_SHOWN_S:
             await self._signal_heard("wake")
         record: dict[str, Any] = {
-            "source": "wake", "executor": getattr(self.executor, "name", "?"), "stt_ms": heard.stt_ms, **back,
-        }
+            "source": "wake", "executor": getattr(self.executor, "name", "?"), "stt_ms": heard.stt_ms, **back, "said_at": started_at,
+        }  # said_at: words begun before a card was drawn are not for it (RCR-02)
         if not match.remainder:
             record["greeted"] = self._greet()
         self._wake_launch(heard, match, audio, ended_at, record)
@@ -2401,7 +2401,7 @@ class Session:
         )
         return voice_idle and self._front_busy() and started
 
-    async def _hear_busy(self, heard: Transcription, match: WakeMatch | None) -> None:
+    async def _hear_busy(self, heard: Transcription, match: WakeMatch | None, said_at: float | None = None) -> None:
         """Hands-free during a run: the mid-run phrases, and answers on a confirm card.
 
         An open microphone mostly hears other speech, so anything that isn't one of these
@@ -2445,7 +2445,7 @@ class Session:
             if entry is not None:
                 entry["hands_free"] = True
                 await self._answer_text(open_request, entry, text, self._confirm_phase(open_request),
-                                        source="beside", named=True)
+                                        source="beside", named=True, said_at=said_at)
             return
         self._heard = heard
         if open_request is not None:
@@ -2454,7 +2454,7 @@ class Session:
                 return
             entry["hands_free"] = True
             await self._answer_text(open_request, entry, text, self._confirm_phase(open_request),
-                                    source="beside", named=match is not None)
+                                    source="beside", named=match is not None, said_at=said_at)
         elif decision.action in HANDS_FREE_MIDRUN:
             await self._midrun_text(text, self._run_phase, source="beside", named=match is not None)
         elif decision.action == "approve" and self._fix_offer is not None:
@@ -2698,7 +2698,7 @@ class Session:
             await self._close_followup()
         self._drop_question()
         started = self._heard_at = clock.now()
-        fix, self._fix_offer = self._fix_offer, None
+        fix, self._fix_offer, said_when = self._fix_offer, None, record.pop("said_at", started)  # RCR-02
         if self.desktop is not None and record.get("source") in ("voice", "debug.ask", "retry", "wake", "beside", "typed"):
             # Where the owner is when they start speaking, read while they talk.
             self._context = asyncio.create_task(self._read_context())
@@ -2730,7 +2730,7 @@ class Session:
                 # needs the name in the same breath, so this passes no name.
                 run.title, record["status"], record["route"] = "", "done", "control"
                 with self._as(self._focus or self._none):
-                    await self._hear_busy(replace(self._heard, text=transcript) if self._heard else Transcription(transcript, 0, 0.0), None)
+                    await self._hear_busy(replace(self._heard, text=transcript) if self._heard else Transcription(transcript, 0, 0.0), None, said_when)
                 return
             if record.get("named") and self._open_confirm() is not None and not self._new_request(transcript, strict=True):
                 # "Hey Swift" ... "make it Friday": a change to the card, with the name said just before.
@@ -2738,7 +2738,7 @@ class Session:
                 with self._as(self._focus or self._none):
                     await self._hear_busy(
                         replace(self._heard, text=transcript) if self._heard else Transcription(transcript, 0, 0.0),
-                        WakeMatch(NAME, transcript),
+                        WakeMatch(NAME, transcript), said_when,
                     )
                 return
             if record.get("source") in FRESH_SOURCES:
@@ -4642,7 +4642,7 @@ class Session:
 
     async def _answer_by_voice(self, request_id: str) -> None:
         """Push-to-talk on an open confirm card: approve, reject, or stop the run."""
-        entry = self._approval(request_id)
+        entry, pressed = self._approval(request_id), clock.now()
         assert entry is not None and self._record is not None
         capture: dict[str, Any] = {"id": f"{self._record['id']}-c{len(entry.get('heard', [])) + 1}"}
 
@@ -4654,7 +4654,7 @@ class Session:
             return
         if text is None:
             return
-        await self._answer_text(request_id, entry, text, phase, source="voice", named=False)  # the hotkey: a gesture
+        await self._answer_text(request_id, entry, text, phase, source="voice", named=False, said_at=pressed)  # the hotkey: a gesture
 
     def _confirm_phase(self, request_id: str) -> Callable[..., Awaitable[None]]:
         async def phase(name: str, text: str = "") -> None:
@@ -4663,10 +4663,10 @@ class Session:
         return phase
 
     async def _answer_text(
-        self, request_id: str, entry: dict[str, Any], text: str, phase: Callable[..., Awaitable[None]], *, source: str, named: bool,
+        self, request_id: str, entry: dict[str, Any], text: str, phase: Callable[..., Awaitable[None]], *,
+        source: str, named: bool, said_at: float | None = None,
     ) -> None:
-        """What was said or typed on an open confirm card: approve, reject, stop, show / hide, or a hint.
-        ``intake.approves`` decides an "approve" (the hotkey is a gesture: foundation decision 3)."""
+        """Said or typed on an open card: approve, reject, stop, show / hide, a hint. ``intake.approves`` decides an approve."""
         entry.setdefault("heard", []).append(text)
         if request_id not in self._confirm_ids:  # answered by click meanwhile
             return
@@ -4684,8 +4684,8 @@ class Session:
             return
         decision = (self.router or default_router)(text)
         if decision.route == "control" and decision.action == "approve" and not (
-                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=not (self.attention is not None and self.attention.held))).allowed:
-            logger.info("approval refused", reason=verdict.reason, source=source)  # RCS-01: a held card isn't on screen
+                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=onscreen.card(self, request_id, said_at=said_at))).allowed:
+            logger.info("approval refused", reason=verdict.reason, source=source)  # RCS-01: a card not on screen and in front
             await phase("hint", TYPED_APPROVE_HINT if verdict.reason == "typed" else HANDS_FREE_APPROVE_HINT)
             return
         held = entry.pop("held", None)

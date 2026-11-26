@@ -11,7 +11,7 @@ from typing import Any
 
 from loguru import logger
 
-from swift import intake
+from swift import intake, onscreen
 
 STILL_WAITING = "Still waiting: click again to approve."  # a click the backend saw off the front
 
@@ -20,7 +20,7 @@ async def click(session: Any, request_id: str, approve: bool, source: str) -> bo
     """A click on a card's Approve: True when it was refused (the card is brought forward instead)."""
     if not approve or source != "click":
         return False  # the other doors already asked ``approves`` about the card in front
-    in_front = request_id == session._open_confirm() and not (session.attention is not None and session.attention.held)
+    in_front = onscreen.card(session, request_id, clicked=True)
     verdict = intake.approves(source, named=False, level=intake.CARD, in_front=in_front)
     if verdict.allowed:
         return False

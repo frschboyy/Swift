@@ -3531,7 +3531,7 @@ class Session:
                 await self._reask(q)
             case "wait":
                 await self._reask(q, f"Okay, take your time. {q.text}")  # the question stays (D-02)
-            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record)):
+            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record, in_front=self._on_screen(q))):
                 if again == "yes":  # the request said again (A7, check 204; the owner's A+B of 2026-11-14)
                     self._settle(q, Answer("yes", named=named))
                 else:
@@ -3882,9 +3882,8 @@ class Session:
 
     def _fix_refused(self, offered: str | None, on_card: str | None, source: str, *, named: bool) -> str | None:
         """Why a yes from ``source`` can't take the correction offered on ``offered``'s card, or None if it can."""
-        if offered != on_card:
-            return FIX_HIDDEN_HINT
-        return None if intake.approves(source, named=named, level=1).allowed else TYPED_YES_HINT
+        verdict = intake.approves(source, named=named, level=1, in_front=offered == on_card and onscreen.present(self))
+        return None if verdict.allowed else FIX_HIDDEN_HINT if verdict.reason == "not_in_front" else TYPED_YES_HINT
 
     def _answer_fix(
         self, decision: Route, fix: tuple[str, str | None, float] | None, record: dict[str, Any], run: Run, said: str,

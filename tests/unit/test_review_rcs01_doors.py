@@ -307,7 +307,6 @@ async def test_what_is_heard_on_a_call_does_not_answer_the_hidden_card(said: str
     assert front == rid, f"{said!r} answered a card nobody can see"
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-05: the correction offer takes a plain yes during a hold")
 @pytest.mark.parametrize("why", ["away", "call"])
 async def test_the_correction_offer_takes_no_yes_during_a_hold(why: str) -> None:
     from test_front_rules import _correction_offered
@@ -379,7 +378,6 @@ async def test_an_acknowledgement_of_a_frame_older_than_the_hide_does_not_count(
     await _end(session)
 
 
-@pytest.mark.xfail(strict=True, reason="RCR-10: in front is assumed unless a caller says otherwise")
 def test_every_caller_of_approves_says_whether_the_thing_is_in_front() -> None:
     silent = [
         f"{path.name}:{node.lineno}"

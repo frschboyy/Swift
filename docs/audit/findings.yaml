@@ -4270,7 +4270,7 @@
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: >-
     After an email was sent and a correction offered, hold_cards(True, away or call), then yes with no name: the
@@ -4281,6 +4281,7 @@
     Cause: approves is called without in_front (RCR-10). Root fix: in_front = the offer's card is drawn in front
     and nothing is held; or hold_cards drops the offer, as it settles questions (_away_questions) and as
     _drop_heard drops _unclear_offer, on a lock only.
+    FIXED, label root. _fix_refused asks intake.approves with in_front = the offer is on the card in front and onscreen.present (nothing held for away or a call, screen not locked), and says the offer isn't on screen when refused. The offer is kept, not dropped: back from the hold, a yes takes it while it is still within FIX_OFFER_S. Test: test_the_correction_offer_takes_no_yes_during_a_hold (away, call; strict xfail before). Product rule: needs a re-review by someone other than its author.
 - id: RCR-06
   title: >-
     A hotkey yes that ends after the screen locked approves the card until the presence poll starts the hold (up
@@ -4376,7 +4377,7 @@
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: fixed
   confidence: design-concern
   evidence: >-
     in_front defaults to True. That default is how RCS-01 happened and how RCR-05 still does. Two callers pass
@@ -4385,3 +4386,4 @@
   test: tests/unit/test_review_rcs01_doors.py::test_every_caller_of_approves_says_whether_the_thing_is_in_front
   note: >-
     Root fix: make in_front required, and have test_one_decider record and check it per door.
+    FIXED, label root. intake.approves takes in_front as a required keyword, with no default: a door that forgets it fails at the call. restated.py's caller passes _on_screen(q) (what _take_answer checked just before); _fix_refused passes the RCR-05 check. test_one_decider's stand-in requires in_front and refuses when it is False, as the real one does. Test: test_every_caller_of_approves_says_whether_the_thing_is_in_front (strict xfail before).

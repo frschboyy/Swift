@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import replace
+from weakref import WeakKeyDictionary
 from typing import Any
 
 # Only a follow-up joins: a correction, a retry and an answer to a lane's question are runs of their own.
@@ -21,7 +22,7 @@ class Roots:
     def __init__(self, session: Any) -> None:
         self._session = session
         self._first: OrderedDict[str, tuple[Any, str]] = OrderedDict()  # thread → its first run, its record id
-        self._joined: dict[Any, str] = {}  # a joined run → the shared run id
+        self._joined: WeakKeyDictionary[Any, str] = WeakKeyDictionary()  # a joined run → the shared run id (never keeps a run alive)
         self._alias: OrderedDict[str, str] = OrderedDict()  # a joined run's provider id → the shared run id
 
     def join(self, run: Any, record: dict[str, Any], continuing: bool) -> str | None:
@@ -42,6 +43,8 @@ class Roots:
             # their own, so the same question asked again is still folded as one edge with a count (F5).
             return None
         shared = root.ui_id or root.row()["run_id"]
+        if any(r.alive and sid == shared for r, sid in list(self._joined.items())):
+            return None  # an earlier follow-up is still going: two alive runs under one id would make Stop ambiguous
         run.ui_id = self._joined[run] = shared
         # Its card and the root's finished row are one: the root leaves the rows (kept for "stop the … one").
         if root in s._runs and root is not s._focus:
@@ -51,12 +54,14 @@ class Roots:
         return root_id
 
     def shared(self, run_id: Any) -> Any:
-        """The id the overlay knows ``run_id`` by: a joined run's provider id is the shared one."""
-        run = self._session._current()
-        if run in self._joined and run.active is not None and run.active[1] == run_id:
-            self._alias[run_id] = self._joined[run]
-            while len(self._alias) > KEEP * 4:
-                self._alias.popitem(last=False)
+        """The id the overlay knows ``run_id`` by: a joined run's provider id is the shared one, whichever task asks."""
+        if run_id and run_id not in self._alias:
+            for run, sid in list(self._joined.items()):
+                if run.active is not None and run.active[1] == run_id:
+                    self._alias[run_id] = sid
+                    while len(self._alias) > KEEP * 4:
+                        self._alias.popitem(last=False)
+                    break
         return self._alias.get(run_id, run_id)
 
     def sending(self, send: Any) -> Any:

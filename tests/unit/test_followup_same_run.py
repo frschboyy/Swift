@@ -146,3 +146,48 @@ def test_a_shared_id_finds_the_run_still_going_not_the_finished_first_one() -> N
     assert Roots(None).find([done, going], "spy-1") is going
     assert Roots(None).find([going, done], "spy-1") is going
     assert Roots(None).find([done], "spy-1") is done and Roots(None).find([done], "x") is None
+
+
+class _Fake:  # a Run stand-in that can be weakly referenced (SimpleNamespace can't)
+    def __init__(self, ui_id: str, alive: bool, active: Any = None) -> None:
+        self.ui_id, self.alive, self.active = ui_id, alive, active
+
+    def row(self) -> dict[str, str]:
+        return {"run_id": self.ui_id}
+
+
+def _roots_with_a_follow_up(alive: bool = False) -> tuple[Any, Any, Any]:
+    from types import SimpleNamespace as NS
+
+    from swift.threadrun import Roots
+
+    events = [{"event": "worker"}]
+    session = NS(_runs=[], _gone=[], _focus=None, runs=NS(events=lambda _id: events), _current=lambda: None)
+    root = _Fake("spy-1", False)
+    roots = Roots(session)
+    assert roots.join(root, {"thread": "t", "id": "r1"}, False) is None
+    follow = _Fake("spy-2", alive, ("exec", "spy-2"))
+    assert roots.join(follow, {"thread": "t", "id": "r2", "source": "followup"}, True) == "r1"
+    return roots, root, follow
+
+
+def test_the_provider_id_is_rewritten_whichever_task_sends_the_frame() -> None:
+    roots, _root, follow = _roots_with_a_follow_up()
+    assert follow.ui_id == "spy-1" and roots.shared("spy-2") == "spy-1"  # _current() is none here: no contextvar needed
+    assert roots.shared("spy-9") == "spy-9" and roots.shared(None) is None
+
+
+def test_a_second_follow_up_does_not_join_while_the_first_is_still_going() -> None:
+    roots, _root, _follow = _roots_with_a_follow_up(alive=True)
+    again = _Fake("spy-3", True)
+    assert roots.join(again, {"thread": "t", "id": "r3", "source": "followup"}, True) is None and again.ui_id == "spy-3"
+
+
+def test_joined_runs_are_not_kept_alive_by_the_roots() -> None:
+    import gc
+
+    roots, _root, follow = _roots_with_a_follow_up()
+    assert len(roots._joined) == 1
+    del follow
+    gc.collect()
+    assert len(roots._joined) == 0

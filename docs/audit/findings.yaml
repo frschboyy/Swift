@@ -4078,7 +4078,7 @@
   area: actions
   severity: critical
   product_rule: true
-  status: partial
+  status: fixed
   confidence: confirmed
   evidence: tests/unit/test_review_calls_sender.py::test_a_named_yes_heard_on_a_call_does_not_approve_the_held_card
     (xfail, strict; "Hey Swift, approve", "Swift, yes", "Hey Swift, yes"). Hold the card (hold_cards(True, "call")),
@@ -4088,7 +4088,7 @@
     so A3 did not create it, but a call is the case T2 names (a remote voice or a meeting says "Swift, yes"), and the owner
     can't see the card they are approving.
   test: tests/unit/test_review_calls_sender.py
-  note: 'Root fix asked for by the review: compute in_front = request_id == _open_confirm() and not attention.held and seen, pass it from _answer_text and the other voice paths as refused.click does, and refuse with the hold''s hint. PARTIAL (06a897b, label partial, not root as that commit says): _answer_text passes in_front=not attention.held, so no spoken yes, named or hotkey, approves a card hidden by the away or call hold (probed for both; the xfail is now a passing test). Left: seen is not checked, so with require_seen a card the overlay never drew, or drew and hid, is still approved by Swift, yes (probed 2026-11-25); the refusal''s hint says to say Swift, approve, which is refused again. Product rule: needs a review by someone other than its author. Keep explore.hold_during_calls off. Not tried on a real call. RE-REVIEWED 2026-11-25 by a different author: accepted with notes as a safeguard, not as the fix of this finding. Holds: no door (hands-free, hotkey, typed, debug, click) approves a card while it is held, away or call, Swift''s own or a worker''s, and a yes on a drawn card still approves. Not true as written: a yes heard during the hold approves if the hold ends while it is transcribed (RCR-02). Left: RCR-01 to RCR-10.'
+  note: 'Root fix asked for by the review: compute in_front = request_id == _open_confirm() and not attention.held and seen, pass it from _answer_text and the other voice paths as refused.click does, and refuse with the hold''s hint. PARTIAL (06a897b, label partial, not root as that commit says): _answer_text passes in_front=not attention.held, so no spoken yes, named or hotkey, approves a card hidden by the away or call hold (probed for both; the xfail is now a passing test). Left: seen is not checked, so with require_seen a card the overlay never drew, or drew and hid, is still approved by Swift, yes (probed 2026-11-25); the refusal''s hint says to say Swift, approve, which is refused again. Product rule: needs a review by someone other than its author. Keep explore.hold_during_calls off. Not tried on a real call. RE-REVIEWED 2026-11-25 by a different author: accepted with notes as a safeguard, not as the fix of this finding. Holds: no door (hands-free, hotkey, typed, debug, click) approves a card while it is held, away or call, Swift''s own or a worker''s, and a yes on a drawn card still approves. Not true as written: a yes heard during the hold approves if the hold ends while it is transcribed (RCR-02). Left: RCR-01 to RCR-10. FIXED with them on claude/fix-rcr-onscreen-53714a (2026-11-26, label root): onscreen.card, asked by every door, covers held, undrawn, not in front, locked, and said before it came into view; RCR-04 and the hotkey while paused are the owner''s. Needs a re-review by someone other than its author.'
 - id: RCS-02
   title: A call longer than 4 h stops holding while the microphone is still open (the stale limit fails open).
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4261,6 +4261,7 @@
     RCR-01's method and treat a hidden card as not there (as _on_screen does for a question), so words heard or
     typed go where they would with no card; refusing only the approve is the symptom. Stop by name should still
     reach the run. Owner's call whether an unnamed no should count on a hidden card; the review recommends not.
+    OWNER'S DECISION, left unchanged on claude/fix-rcr-onscreen-53714a (2026-11-26): should an unnamed no (and stop, and a change said with the name) answer a card the hold hides? The reviewer recommends: treat a hidden card as not there (onscreen.card now says when that is), so words go where they would with no card, keeping stop by name for the run. Nothing is approved either way. The xfail stays.
 - id: RCR-05
   title: >-
     The correction offer (level 1) takes a plain spoken yes while the owner is away or on a held call.

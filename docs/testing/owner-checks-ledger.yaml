@@ -94,6 +94,10 @@ areas:
     rule: Calls hold cards and speech like away and never approve; the hold is off unless explore.hold_during_calls is on
     paths: [src/swift/calls.py, src/swift/lifecycle.py]
     checks: [441]
+  on-screen-approval:
+    rule: Nothing approves unless it is on screen and in front, drawn now, not held, not locked, and said after it came into view
+    paths: [src/swift/onscreen.py, src/swift/drawn.py, src/swift/refused.py, src/swift/intake.py]
+    checks: [fix-rcr-onscreen-53714a-1]
   listening-feedback:
     rule: A capture started by the card's mic button or Space is a hands-free follow-up, never a gesture, and never starts while an OK or Swift's question waits
     paths: [src/swift/card_mic.py, overlay/src/orb.ts]

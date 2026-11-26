@@ -3151,6 +3151,24 @@ is approved (no card is there to answer); (3) the card is back with its full tim
 (4) with the setting off, the card shows during the call. Say which apps were detected and which weren't (a Meet tab,
 a share with no full screen) and how long the delay was either way: only an idle PC has been measured.
 
+<a id="check-fix-rcr-onscreen-53714a-1"></a>**Check fix-rcr-onscreen-53714a-1. A yes counts only for the card on screen and in front, when you can see it (RCR-01..10)**
+Nothing real: use a file edit in a scratch folder.
+1. Ask Swift for something that needs an OK (a file edit). With the card showing, wait 15 seconds without touching
+   anything, then say "Swift, yes".
+2. Ask for two things that each need an OK. On the first card, say "Swift, yes" and click **Reject** on that card
+   right as you finish saying it, before Swift answers.
+3. Ask for something that needs an OK, hold the hotkey, click **Later** on the card with the mouse while you hold it,
+   say "approve", and let go.
+4. Ask for something that needs an OK, hold the hotkey, press Win+L while you hold it, say "approve", let go, and
+   unlock.
+
+You should see: (1) it is approved (reading a card for a while is fine); (2) the first card is rejected and the
+second waits: your "Swift, yes" did not approve it; (3) nothing is approved, and the card waits in the stack;
+(4) nothing is approved, and the card says it wasn't on screen when you answered. The correction offer during an away
+or call hold and the noisy-room "say it again" across a hold are covered by tests only.
+
+The report checks: nothing (LOOK).
+
 <a id="check-422"></a>**Check 422. "Ask me about everything" (modes study §3)**
 1. Say "Hey Swift, ask me about everything".
 2. Say "Hey Swift, set a timer for 3 minutes". Answer the question with a plain "yes".

@@ -84,7 +84,7 @@ def answer(store: Any, action: str, words: str, run: str, source: str) -> str:
         return TYPED_OFF  # it would remove questions: never from typed words
     if is_on(store):
         try:
-            store.forget("memory", KEY, run=run)
+            store.forget("memory", KEY, run=run, setting=True)
         except (OSError, ValueError, KeyError):
             return "I couldn't change that setting, so I'll keep asking about everything."  # fails closed
         return "Okay. I'll only ask when it matters again."

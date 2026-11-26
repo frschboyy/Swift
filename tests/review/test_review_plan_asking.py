@@ -16,12 +16,52 @@ def _on(tmp_path):
 import pytest
 
 
-@pytest.mark.xfail(strict=True, reason="ASK-01: typed forget removes the setting")
-@pytest.mark.parametrize("phrase", ["forget ask me about everything", "forget everything", "forget about everything"])
-def test_typed_forget_cannot_turn_it_off(tmp_path, phrase):
+@pytest.mark.parametrize("source", ["typed", "voice", "debug.ask", "click", "worker"])
+@pytest.mark.parametrize("phrase", [
+    "forget ask me about everything", "forget everything", "forget about everything", "forget all", "forget asking everything",
+    "forget asking-everything", "forget everything you know about me", "forget that ask me about everything",
+])
+def test_no_forget_phrase_from_any_source_turns_it_off(tmp_path, phrase, source):
+    """ASK-01: only 'stop asking about everything', spoken, turns it off; the forget path never reaches the record."""
     store = _on(tmp_path)
-    memory.answer(store, phrase, "typed", "r2")  # FINDING ASK-01: _matching() finds the setting's record
-    assert asking.is_on(store), f"typed '{phrase}' turned off ask-me-about-everything"
+    before = store.get("memory", asking.KEY)
+    memory.answer(store, phrase, source, "r2")
+    assert asking.is_on(store), f"{source} '{phrase}' turned off ask-me-about-everything"
+    assert store.get("memory", asking.KEY) == before  # and left the true source alone
+
+
+@pytest.mark.parametrize("words", ["remember asking everything is off", "remember that asking-everything is false"])
+def test_remember_cannot_overwrite_or_create_the_setting(tmp_path, words):
+    store = _on(tmp_path)
+    before = store.get("memory", asking.KEY)
+    memory.answer(store, words, "typed", "r2")
+    assert store.get("memory", asking.KEY) == before
+    empty = Store(tmp_path / "other")
+    memory.answer(empty, words, "typed", "r3")
+    assert not asking.is_on(empty)  # typed 'remember' does not turn it on either
+
+
+def test_the_store_itself_refuses_to_forget_a_setting(tmp_path):
+    store = _on(tmp_path)
+    with pytest.raises(memory.NotOwnerWords):
+        store.forget("memory", asking.KEY, run="r2")
+    assert asking.is_on(store)
+
+
+def test_forget_leaves_captions_alone_and_still_forgets_a_fact(tmp_path):
+    store = Store(tmp_path)
+    store.write("memory", "captions on", source="said", words="captions on", run="r1", key="captions-on")
+    store.write("memory", "my manager is Ada", source="said", words="my manager is Ada", run="r1")
+    memory.answer(store, "forget everything", "typed", "r2")
+    assert store.get("memory", "captions-on") is not None
+    memory.answer(store, "forget my manager", "typed", "r3")
+    assert store.get("memory", "my-manager") is None
+
+
+def test_spoken_stop_asking_still_turns_it_off(tmp_path):
+    store = _on(tmp_path)
+    memory.answer(store, "stop asking me about everything", "voice", "r2")
+    assert not asking.is_on(store)
 
 
 # ---- plan card -------------------------------------------------------------------------------------------------

@@ -36,6 +36,8 @@ ACTIONS = ("remember", "forget", "recall", "ask_all", "ask_less", "captions_on",
 # Record sources whose transcript is the owner's own words, said or typed. Not "click": a button's words may be a worker's.
 OWNER_WORDS = frozenset({"voice", "wake", "followup", "correction", "retry", "beside", "answer", "typed", "debug.ask"})
 MAX_TEXT = 300
+# Settings kept as records (asking.py, captions.py): not facts, so "forget …" / "remember …" never reach them, whoever's words.
+SETTINGS = frozenset({"asking-everything", "captions-on"})
 _RESERVED = {"con", "prn", "aux", "nul", *(f"{p}{i}" for p in ("com", "lpt") for i in range(1, 10))}
 
 
@@ -97,6 +99,8 @@ class Store:
               card: str | None = None, key: str | None = None) -> Record:
         """Keep ``text`` as the newest version of its record. Raises NotOwnerWords unless it is the owner's."""
         text = text.strip()
+        if key is None and key_of(text) in SETTINGS:
+            raise NotOwnerWords("that key belongs to a setting")  # "remember asking everything is off" must not land on it
         if not text or len(text) > MAX_TEXT:
             raise ValueError("empty or too long")
         if source in ("said", "typed") and (words is None or _norm(text) not in _norm(words)):
@@ -107,8 +111,11 @@ class Store:
             raise NotOwnerWords("nothing inferred is kept until the review job (§5.6) proposes it on a card")
         return self._commit(kind, Record(key or key_of(text), text, source, _now(), run, 0))
 
-    def forget(self, kind: Kind, key: str, *, run: str) -> Record | None:
-        """Forget it; its versions stay, so it can be brought back. Called only for the owner's "forget …"."""
+    def forget(self, kind: Kind, key: str, *, run: str, setting: bool = False) -> Record | None:
+        """Forget it; its versions stay, so it can be brought back. Called only for the owner's "forget …".
+        A setting's record (SETTINGS) is forgotten only by its own module, which passes ``setting=True``."""
+        if key in SETTINGS and not setting:
+            raise NotOwnerWords("that record is a setting")
         current = self.get(kind, key)
         if current is None:
             return None
@@ -193,7 +200,7 @@ def answer(store: Store | None, words: str, source: str, run: str) -> tuple[str,
         return (asking.answer(store, action, words, run, source) if source in OWNER_WORDS
                 else "I only change how often I ask when you tell me yourself."), None
     if action == "recall":
-        known = [r for r in store.all("memory") if r.key not in ("asking-everything", "captions-on")]  # settings, not facts
+        known = [r for r in store.all("memory") if r.key not in SETTINGS]
         if not known:
             return "You haven't asked me to remember anything yet.", None
         items = [f"{_to_you(r.text)} ({'you said' if r.source == 'said' else 'you approved'}, {_day(r.when)})" for r in known]
@@ -209,6 +216,8 @@ def answer(store: Store | None, words: str, source: str, run: str) -> tuple[str,
         return "I don't keep card or ID numbers: keep them in a password manager or your wallet app.", None
     if len(x) > MAX_TEXT:
         return "That's too long for me to keep: say it in a sentence.", None
+    if action == "remember" and key_of(x) in SETTINGS:
+        return "That's a setting, not something I remember: say it as a setting.", None
     if action == "remember":
         before = store.get("memory", key_of(x))
         if before is not None and _norm(before.text) == _norm(x):
@@ -233,7 +242,7 @@ def _luhn(digits: str) -> bool:
 
 
 def _matching(store: Store, what: str) -> list[Record]:
-    known = store.all("memory")
+    known = [r for r in store.all("memory") if r.key not in SETTINGS]
     if exact := [r for r in known if r.key == key_of(what) or _norm(r.text) == _norm(what)]:
         return exact
     words = set(_norm(what).split()) - {"my", "the", "a", "about"}

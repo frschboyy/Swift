@@ -112,13 +112,12 @@ note left by an app that kept running, costs only "Hey Swift", and Resume fixes 
    check; read, not run).
 3. The hover labels, and a lost mark going unnoticed (§2).
 
-**`claude/a3-overlay-8654b0`: don't merge.** Dropped: hiding the stack, "Holding N till your call ends" and the digest
-(nothing waits, so there is nothing to digest). The moon pill could return for a copied screen, so keep the branch
-until decision 4.
+**`claude/a3-overlay-8654b0`: dropped** (decision 4). Hiding the stack, "Holding N till your call ends" and the
+digest have nothing left to do.
 
-**Is the rest smaller?** Yes. Calls stop using `hold_cards`, so opening a held card needs no special case. The mode is
-mostly the existing "Pause listening", switched on by the detector. If decision 4 is "no", hiding for calls, its lift
-rule and their tests are deleted outright.
+**Is the rest smaller?** Yes. Calls stop using `hold_cards`, and with decision 4 nothing holds for a call or a
+projector, so the call hold, its lift rule and their tests are deleted outright. The mode is mostly the existing
+"Pause listening", switched on by the detector.
 
 ## 6. Decisions for the owner
 
@@ -127,15 +126,20 @@ rule and their tests are deleted outright.
 | 1 | On a call: cards stay, microphone closes, Swift is silent? | **Yes** (owner, 2026-11-26: accepted) |
 | 2 | The hotkey on a call (and while listening is paused): ask but not approve, or off? | **Ask, never approve** (owner, 2026-11-26: accepted) |
 | 3 | Timer sound on a call | **Silent, no setting for now**; the card stays. Add one if a timer is missed (owner, 2026-11-26: accepted) |
-| 4 | Screen copied to a projector: hold cards, or leave them? | **Open.** The owner would rather cards hide on the projector only and stay on the main display (2026-11-26). See below |
+| 4 | Screen copied to a projector: hold cards, or leave them? | **Decided (owner, 2026-11-26): nothing is hidden. Swift stays on the main display**, whether one screen, Extend or Duplicate. See below |
 | 5 | On by default? | **Not until check 441 passes** on one real call (owner, 2026-11-26: accepted) |
 
 **Decision 4, what Windows allows.** With **Duplicate** (Win+P), Windows sends one picture to both screens, so a
 window can't show on one and not the other. The capture mark doesn't cover a second screen, which counts as a monitor.
 With **Extend**, the projector is its own screen, and Swift can stay on the laptop's screen and never go to the
-projector. That gives what the owner wants. Proposed: on Extend, Swift keeps its windows off the projector (step 8);
-on Duplicate, hide the cards as when away, with a count on the orb, and suggest Extend once. Not tried with a
-projector here. Wireless displays are unknown.
+projector. The owner chose the simplest rule: cards are never hidden for a projector, and Swift stays on the main display (the
+Windows primary display). On Extend, the room never sees Swift. **On Duplicate, the room sees the same picture as the
+main display, cards included**, and the owner accepts that. No projector detection, no hold and no pill are built.
+
+What changes: today Swift opens on the screen the pointer is on (`place_on_cursor_monitor`, `area_at` in `lib.rs`).
+It would always open on the primary display instead. That also applies at a desk with two monitors, and A13 "follow
+the monitor I'm working on" (`explore.follow_monitor`, off) contradicts it. A13 should be dropped or kept as an
+opt-in that never leaves the primary display for a projector. Not tried with a projector here.
 
 ## 7. Build steps and tests
 
@@ -156,8 +160,10 @@ Each is its own commit. Steps 1, 2, 3 and 5 touch product rules and need a revie
 6. **Orb and tray words** (seam scenario, harness state).
 7. **Capture safety:** check the mark again whenever a window is placed, put it back, and say so in Swift if it can't;
    remove hover labels that repeat the owner's words. Can go at any time.
-8. **Projector** (decision 4): on Extend, Swift's windows stay off the projector's screen; on Duplicate, cards are
-   held through the existing away hold.
+8. **Main display only** (decision 4): the overlay and every pane open on the primary display, never by pointer
+   position; a test in `placement` and an owner check with a second screen. The hold for calls and full screen is
+   deleted (`hold_new`, `open_held`, `lift_call`, `call_lifted` and their tests). `claude/a3-overlay-8654b0` is
+   dropped.
 9. Findings, ADR-014, check 441, PROGRESS row.
 
 **Not verified:** any real call, share, projector or Remote Desktop; the real overlay window in a capture; hover labels

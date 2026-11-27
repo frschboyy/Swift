@@ -32,7 +32,7 @@ so each can be seen in the browser harness in dark and light at all six anchors:
 `docs/testing/live-ui-loop.md`: build the isolated test overlay (own identifier, `C:\st\t`), run the debug backend with
 test hotkeys, then `node spikes/live_ui/seq.mjs <out> messy,conflict,repeat,timeout,hotkeys,engine`. All steps must be
 `ok` except known-by-design items (`02-fixes.md` §4). Add sequences for what you build:
-- B5: a long answer at the cap; Show all; Show less; Esc; an OK arriving while expanded.
+- B5: a long answer at the cap; Expand; Minimize; Esc; an OK arriving while expanded.
 - B14: set a timer, a card in front, the timer due, +5 min, Done.
 - A3/A12/A13 once built: hover the orb (glance appears, no focus change), a second monitor if present.
 Grayscale check for B3: capture the webview of OK, Waiting, Working, Stopped, Failed cards and desaturate; each pair

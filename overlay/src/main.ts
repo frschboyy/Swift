@@ -31,14 +31,14 @@ import * as Q from "./ask";
 import { copyButton, detailsText, DIAGRAM_DRAWN, renderBlocks, renderDetails, setTreeOpener } from "./blocks";
 import * as C from "./capsule";
 import * as Card from "./card";
-import { el, hotkeyParts, icon, keepScroll, keys, withKeys } from "./dom";
+import { el, hotkeyParts, icon, keepScroll, keys, paintToggle, toggleButton, withKeys } from "./dom";
 import { describeBackendProblem } from "./engine";
 import { cardLines, commandFolded, commandParts, hasMarkedLines, planView, quoteLines, recipientText, stepCommands } from "./cardtext";
 import * as D from "./deck";
 import { DeckDraw } from "./deckdraw";
 import { BackendClient, type ConnectionStatus } from "./ipc";
 import { Orb } from "./orb";
-import { DECK_AFTER_DRAIN_MS, EDGE_MS, leaveTo, moveFrom } from "./shuffle";
+import { DECK_AFTER_DRAIN_MS, EDGE_MS, leaveTo, morph, moveFrom } from "./shuffle";
 import * as Panes from "./panes";
 import * as H from "./heard";
 import * as F from "./heardfix";
@@ -58,6 +58,7 @@ import * as Dsp from "./display";
 import { getVersion } from "@tauri-apps/api/app";
 import { followTheme } from "./theme";
 import * as V from "./views";
+import { EXPAND, PIN, SOURCES, WATCH } from "./toggle";
 
 const INFO_FADE_MS = 5000;
 const ERROR_FADE_MS = 12000;
@@ -390,7 +391,8 @@ const deckDraw = new DeckDraw({
   list: rowsEl,
   label: rowLabel,
   focus: askFocus,
-  watch: (r) => openLive(r.runId, r.title, r.words ?? ""),
+  watch: (r) => (L.find(live, r.runId)?.open ? liveAction("live-close", r.runId) : openLive(r.runId, r.title, r.words ?? "")),
+  watching: (r) => !!L.find(live, r.runId)?.open,
   unfold: () => card.querySelector<HTMLElement>('.show-all[aria-expanded="true"]')?.click(),
   landingFrom: () => capsuleEl.getBoundingClientRect(),
 });
@@ -744,11 +746,19 @@ function syncKeyed(): void {
 
 // ---- the live view of a request (ADR-017 §7) -----------------------------------------------
 
+const watchedNow = (id: string | null | undefined): boolean => !!id && !!L.find(live, id)?.open;
 function setLive(next: L.Live): void {
   if (next === live) return;
   const watched = (l: L.Live): boolean => !!pres.runId && !!L.find(l, pres.runId)?.open;
   const toggled = watched(next) !== watched(live);
+  const openIds = (l: L.Live): string => l.runs.filter((r) => r.open).map((r) => r.runId).join();
+  const anyToggled = openIds(next) !== openIds(live);
   live = next;
+  if (anyToggled) {
+    // One rule (toggle.ts): every Watch / Check sources button says what its next press does.
+    for (const b of card.querySelectorAll<HTMLElement>(".caveat-sources")) paintToggle(b, watchedNow(pres.runId), SOURCES);
+    drawRows();
+  }
   if (toggled && stageNow() === "working") renderWorking();  // its Watch button comes and goes
   // B10: while its watch is open the card never fades; its reading time starts once the watch closes.
   if (toggled) setHold(!watched(next));
@@ -1214,16 +1224,26 @@ function renderWorking(): void {
     foot: [
       el("span", { class: "hint foot-gap" }, el("kbd", {}, "Esc"), "stops"),
       backButton ?? showButton,
-      pres.runId && !L.find(live, pres.runId)?.open
-        ? L.watchable(steps.length) && el("button", { class: "btn btn--ghost", title: "Watch it work: sources, notes and what it writes", onclick: () => openLive(pres.runId!, request, request) }, icon("play"), "Watch")
-        // B10, Run link: the card and the open watch are one run, on the same clock.
-        : pres.runId ? el("span", { class: "run-link", title: "Open in the watch beside this card" }, icon("play"), "In the watch · ",
-            el("span", { class: "run-link-time" }, V.elapsed(L.find(live, pres.runId)?.startedMs ?? runStarted))) : null,
+      ...watchControls(),
       el("button", { class: "btn btn--ghost", onclick: () => cancelRun() }, icon("stop"), "Stop"),
     ],
   });
   const body = card.querySelector<HTMLElement>(".draft-body");
   if (body && scrolled) body.scrollTop = scrolled;
+}
+
+
+/** The working card's Watch: one toggle (toggle.ts), with the run link beside it while the watch is open. */
+function watchControls(): (HTMLElement | null)[] {
+  const id = pres.runId;
+  if (!id) return [null];
+  const open = !!L.find(live, id)?.open;
+  if (!open && !L.watchable(steps.length)) return [null];
+  return [
+    open ? el("span", { class: "run-link", title: "Open in the watch beside this card" }, icon("play"), "In the watch · ",
+      el("span", { class: "run-link-time" }, V.elapsed(L.find(live, id)?.startedMs ?? runStarted))) : null,  // B10, Run link: one run, one clock
+    toggleButton("watch-btn", open, WATCH, (next) => (next ? openLive(id, request, request) : liveAction("live-close", id))),
+  ];
 }
 
 /** "Still working" shows on the steps only, never over an open artifact or a collapsed card. */
@@ -1904,7 +1924,8 @@ function renderResult(data: Extract<Inbound, { type: "result" }>["data"]): void 
   // window wasn't easy to read). Open, it stays until "Read less", Esc or a click on it.
   let long = Panes.needsReader(data.summary, fuller) || finished.length > 1;
   const shape = A.shape(data.summary, fuller, long);
-  if (!presentAnswer("result", Dsp.readingMs(display, A.readingMs(copyable)), data.run_id, data.thread_id, clipLine(data.summary))) return;
+  const reading = Dsp.readingMs(display, A.readingMs(copyable));
+  if (!presentAnswer("result", reading, data.run_id, data.thread_id, clipLine(data.summary))) return;
   if (long) pres = P.stays(pres);  // seams decision 6: with Show all, it stays until dismissed
   setExpanded(false);
   const body = el("div", { class: shape === "line" ? "answer answer--line" : `answer${long ? " answer--long" : ""}`, tabindex: long ? "0" : "-1" });
@@ -1945,9 +1966,9 @@ function renderResult(data: Extract<Inbound, { type: "result" }>["data"]): void 
         // Expand / Minimize (owner, 2026-11-24, item 5; was B5's Show all / Show less): the card moves into a
         // workspace at the screen's edge, sized to what it shows; Minimize, Esc or a click on the orb bring it back.
         // Without pane windows (the harness) it opens in place, 640 wide, as Show all did.
-        el("button", { class: "btn btn--ghost show-all", "aria-expanded": String(expanded), title: expanded ? "Back to the card (Esc)" : "Open it beside your work, with room for all of it", onclick: (ev: Event) => {
-          ev.stopPropagation();
+        toggleButton("show-all", expanded, EXPAND, () => morph(card, () => {
           setExpanded(!expanded);
+          if (!expanded && reading !== null) { pres = P.restart(pres, reading, Date.now()); setHold(); }  // B5: the reading time starts again
           if (expanded && paneWindows) {
             let owners: number | null = null;
             try { owners = Number(localStorage.getItem(WORKSPACE_W_KEY)) || null; } catch { owners = null; }
@@ -1963,7 +1984,7 @@ function renderResult(data: Extract<Inbound, { type: "result" }>["data"]): void 
           if (!expanded) body.scrollTop = 0;  // folds back to the top
           drawBody();
           drawFoot();
-        } }, icon(expanded ? "collapse" : "expand"), expanded ? "Minimize" : "Expand"),
+        }), "aria-expanded"),
         el("span", { class: "hint foot-gap" }, expanded ? "Stays while open" : ""),
         ...(showBtn ? [showBtn] : []),
         micButton(data.run_id),
@@ -1977,11 +1998,22 @@ function renderResult(data: Extract<Inbound, { type: "result" }>["data"]): void 
   drawBody();
   drawFoot();
   // A5, Block · Caveat: the worker's one line on why the answer may be wrong, on Done cards only.
+  // "Check sources" (the board's ghost button) opens this request's watch, where its sources are; only when it has some.
+  const watched = (): boolean => !!L.find(live, data.run_id)?.open;
+  const checkSources = (): HTMLElement | null => (L.find(live, data.run_id)?.sources.length
+    ? toggleButton("caveat-sources", watched(), SOURCES, (next) => { if (next) openLive(data.run_id, "", ""); else liveAction("live-close", data.run_id); }) : null);
   const caveat = data.caveat
-    ? el("div", { class: "caveat", role: "note" }, icon("scale"), el("p", {}, el("span", { class: "caveat-by" }, "The worker says: "), data.caveat))
+    ? el("div", { class: "caveat", role: "note" }, icon("scale"), el("p", {}, el("span", { class: "caveat-by" }, "The worker says: "), data.caveat), checkSources())
     : null;
-  drawCard({ state: "done", look: "result", onclick: dismissUnlessControl, origin: headRow(), thread: threadLines(), body: [data.note ? el("p", { class: "answer-note" }, data.note) : null, body, caveat, nextRow(data.thread_id ?? null, canShow ? () => askView("show") : null, !!copyable), foot] });
+  // B4: Swift's grey line on a refused shape sits under the words it explains (it rides the result's note).
+  const fallback = data.note?.startsWith(FALLBACK_NOTE) ? data.note : null;
+  const note = fallback ? null : data.note;
+  drawCard({ state: "done", look: "result", onclick: dismissUnlessControl, origin: headRow(), thread: threadLines(), body: [note ? el("p", { class: "answer-note" }, note) : null, body, fallback ? el("p", { class: "answer-note answer-note--after" }, fallback) : null, caveat, nextRow(data.thread_id ?? null, canShow ? () => askView("show") : null, !!copyable), foot] });
 }
+
+// shortcut: the backend sends the fallback line as the result's note, so it is told by its opening words (shapes.fallback);
+// upgrade to a `fallback` field on the frame (recorded in the interaction notes).
+const FALLBACK_NOTE = "Shown as words:";
 
 /** Pin on a Done card (owner, 2026-11-24): kept on the shelf above the stack, as many as the owner likes, and
  * reopened from there. The backend keeps the list; the card stays where it is, its button saying "Pinned". */
@@ -1995,9 +2027,7 @@ function pinButton(runId: string): HTMLElement {
     draw();
   } });
   const draw = (): void => {
-    b.setAttribute("aria-pressed", String(on));
-    b.title = on ? "Pinned: click to unpin" : "Keep this with your pins, to come back to";
-    b.replaceChildren(icon("pin"), on ? "Pinned" : "Pin");
+    paintToggle(b, on, PIN);
   };
   draw();
   return b;

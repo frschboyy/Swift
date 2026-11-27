@@ -307,8 +307,17 @@ function drawLive(v: LiveView): void {
   if (written) written.scrollTop = atEnd ? written.scrollHeight : docTop;
 }
 
+let firstDraw = true;
 function draw(): void {
   if (!view) return;
+  if (firstDraw) {
+    firstDraw = false;
+    // The text box's first paint is left alone: it is opened to be typed in at once.
+    if (view.kind !== "type") {
+      root.classList.add("pane-first");
+      window.setTimeout(() => root.classList.remove("pane-first"), 320);
+    }
+  }
   switch (view.kind) {
     case "stack":
       if (view.expanded) {

@@ -3628,3 +3628,22 @@ You should see: step 1 switches to dark mode (no "Not done: the owner didn't ask
 sent and no card for Wi-Fi appears; step 3 opens a draft only: the theme and the Wi-Fi don't change. In the report the
 step 1 run shows no `not_asked` refusal.
 
+
+### Motion and toggles feel natural (claude/zen-tharp-d37ea0, 2026-11-26)
+
+About 4 minutes, on the real PC. Motion feel can only be judged here; the numbers came from the dev harness.
+
+<a id="check-zen-tharp-d37ea0-1"></a>**Check zen-tharp-d37ea0-1. Expand, Minimize, Watch and Check sources go and come back smoothly, and say what the next press does**
+1. Ask for a long answer ("Hey Swift, explain how a heat pump works, in detail"). Click **Expand**, then **Minimize**.
+2. Ask for something that takes a few steps ("Hey Swift, research the history of tea"). Click **Watch**, then the same button again.
+3. Open an answer that has a worker's caveat and sources, and click **Check sources**, then **Hide sources**.
+4. Turn Windows' "Animation effects" off (or set Swift's Motion to Less) and repeat step 1.
+
+You should see: (1) Expand: the card goes at once and the workspace settles in at the edge with a short fade, and Minimize brings the card back
+fading in, in its old place; the reading bar starts again from full. (2) the button reads **Close watch** while the
+watch is open, and pressing it closes the watch while the request goes on; the same on the stack edge. (3) the button
+reads **Hide sources** while the watch is open. (4) nothing slides or grows: changes are instant or a short fade, and the
+labels still change. Nothing here ever moves a button you were about to press: a card waiting for your OK never moves,
+grows or fades in because of these.
+
+The report checks: nothing (LOOK).

@@ -305,6 +305,11 @@ export function stays(p: Presenter): Presenter {
   return { ...p, pausedLeft: null, card: { ...p.card, fadeAt: null } };
 }
 
+/** B5 (spec 2.3): an expanded card doesn't fade, and its reading time restarts, in full, when it folds back. */
+export function restart(p: Presenter, ms: number, now: number): Presenter {
+  return { ...p, pausedLeft: null, card: { ...p.card, fadeAt: now + ms } };
+}
+
 /** The owner closed the card. Only an answer or notice can be closed: a request goes on. */
 export function onDismiss(p: Presenter): { p: Presenter; hide: boolean } {
   if (isActive(p) || p.card.kind === "none") return { p, hide: false };

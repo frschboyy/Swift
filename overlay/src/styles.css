@@ -704,7 +704,6 @@ code {
   user-select: text;
   cursor: text;
   padding-right: 6px;
-  transition: max-height var(--dur-slow) var(--ease);
 }
 .card--open { border-color: var(--accent-edge); }
 /* Expanded into the workspace (owner, 2026-11-24): the card is there, not here, until Minimize. */
@@ -1913,4 +1912,22 @@ code {
 @media (forced-colors: active) {
   #stage .hold-pill { background: Canvas; color: CanvasText; border: 1px solid CanvasText; forced-color-adjust: none; }
   #stage .hold-pill .badge { background: Highlight; color: HighlightText; }
+}
+/* ==== Interaction pass (2026-11): continuity, one toggle rule ==== */
+/* B4: the fallback line sits under the words it explains. */
+#stage .answer-note--after { margin: 8px 0 0; font-size: 13px; line-height: 20px; color: var(--faint); }
+/* A5: "Check sources" ghost button on the caveat, after the line. */
+#stage .caveat .caveat-sources { flex: none; align-self: center; margin-left: auto; }
+/* LW-03: at right anchors the pill is mirrored, so the Resume button's pull toward the text goes the other way. */
+#stage[data-anchor$="right"] .cap-btn { margin-right: 0; margin-left: -10px; }
+/* A pane window's first paint fades in (opacity only: nothing moves under the pointer), the workspace settles in
+   on the grow curve. JS drops .pane-first after the longest of them; reduced motion removes both (the rule above). */
+@keyframes pane-fade { from { opacity: 0; } }
+@keyframes ws-in { from { opacity: 0; transform: scale(0.98); } }
+#stage.pane-first > :not(.history):not(.workspace) { animation: pane-fade var(--dur-base) linear; }
+#stage.pane-first .workspace { animation: ws-in var(--dur-grow) var(--ease-grow); transform-origin: 50% 50%; }
+/* LW-01: forced colours keep the step dots (background marks are dropped there). */
+@media (forced-colors: active) {
+  #stage .step::before { background: CanvasText; forced-color-adjust: none; }
+  #stage .step--now::before { background: Highlight; box-shadow: none; outline: 2px solid Highlight; outline-offset: 2px; }
 }

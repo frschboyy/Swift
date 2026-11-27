@@ -4,6 +4,8 @@
 
 export const MOVE_MS = 280;
 export const FADE_MS = 120;
+/** B7 --dur-grow: a card growing out of the orb, and Expand / Minimize. */
+export const GROW_MS = 280;
 export const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 // B7 (tokens-b8.css --dur-*/--ease-*): a card folds into the orb, an edge comes forward to the card, Done drains.
 export const FOLD_MS = 220;
@@ -55,6 +57,18 @@ export function moveFrom(node: HTMLElement, from: Box, fade = false, ms = MOVE_M
     { transformOrigin: "0 0", transform: over(at, from), ...(fade ? { opacity: 0 } : {}) },
     { transformOrigin: "0 0", transform: "none", ...(fade ? { opacity: 1 } : {}) },
   ], ms);
+}
+
+/** ``node`` changes size or place by ``change()`` (Expand, Minimize, Show all): it is laid out at its new size
+ * and grows or shrinks from where it was, on the grow curve (FLIP, as ``moveFrom``). Only for cards with nothing
+ * to approve: a confirm card never moves under the pointer. Reduced motion: it simply changes. */
+export function morph(node: HTMLElement, change: () => void): void {
+  const from = node.getBoundingClientRect();
+  change();
+  const now = node.getBoundingClientRect();
+  if (now.width === 0) return;  // it went to its own window (Expand): nothing to grow here
+  if (from.width === 0) return moveFrom(node, now, true, GROW_MS);  // it came back (Minimize): fades in where it is
+  moveFrom(node, from, false, GROW_MS);
 }
 
 /** ``node`` leaves for ``to``, fading, and is drawn no more: ``done`` runs when it has gone. B7: it folds into

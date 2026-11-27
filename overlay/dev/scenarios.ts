@@ -361,6 +361,22 @@ const DESIGN: Record<string, (s: Shim) => Promise<void>> = {
     await answer(s, "When did tea reach England?", "Around 1650, through Portuguese and Dutch traders.", null,
       { caveat: "The two sources I read disagree by about ten years." });
   },
+  // A5: the caveat's "Check sources" (the run has sources); pressing it opens the watch and the button says "Hide sources".
+  caveatSources: async (s) => {
+    const id = run();
+    s.inject("transcript", { text: "When did tea reach England?", final: true });
+    s.inject("state", { state: "working", run_id: id, agent: AGENT, thread_id: `t-${id}` });
+    s.inject("live", { run_id: id, kind: "source", url: "https://en.wikipedia.org/wiki/History_of_tea", title: "History of tea", state: "read" });
+    s.inject("state", { state: "result", run_id: id, agent: AGENT, thread_id: `t-${id}` });
+    s.inject("result", { run_id: id, status: "done", summary: "Around 1650, through Portuguese and Dutch traders.", details: null, agent: AGENT, note: null, thread_id: `t-${id}`, caveat: "The two sources I read disagree by about ten years." });
+    await sleep(220);
+  },
+  // Toggle rule: the working card with its watch open says "Close watch".
+  watchToggle: async (s) => {
+    await DESIGN.working(s);
+    document.querySelector<HTMLButtonElement>("#card .watch-btn")?.click();
+    await sleep(260);
+  },
   // A2: a follow-up on the same card: "then “…”", and the first answer under a ghost.
   followupThread: async (s) => {
     for (const [i, [q, a]] of [["What time is it?", "It's 19:42."], ["And the date?", "It's Monday, 26 October 2026."]].entries()) {
@@ -562,6 +578,14 @@ const DESIGN: Record<string, (s: Shim) => Promise<void>> = {
     await DESIGN.working(s);
     document.querySelector<HTMLButtonElement>('#card button[aria-label="Shrink to one line"]')?.click();
     await sleep(150);
+  },
+  // Toggle rule on an edge: a long-running request behind the card, its watch open, so its button says "Close watch".
+  deckEdgeWatching: async (s) => {
+    const id = await answer(s, "Give me a short history of tea", "Tea is old.");
+    const rows = behind().slice(0, 2).map((r) => ({ ...r, state: "working", activity: "reading", agent: AGENT, steps: 4 }));
+    s.inject("runs", { focus: id, waiting: 0, rows });
+    s.inject("watch", { run_id: rows[0].run_id, open: true, title: "Research", words: "" });
+    await sleep(SETTLED_MS);
   },
   deckFoldedRunning: async (s) => {
     const id = await answer(s, "Give me a short history of tea", LONG);

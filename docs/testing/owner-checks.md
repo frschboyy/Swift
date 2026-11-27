@@ -3467,6 +3467,17 @@ You should see: step 1 asks and the theme stays as it was (if Swift turns dark m
 "dark mode": say "Hey Swift, turn off dark mode" and note it, that isn't this check failing); in step 2 the question
 is asked again after the repeated words (they aren't a yes), and Wi-Fi stays on.
 
+<a id="check-a2-followup-run-284469-1"></a>**Check a2-followup-run-284469-1. A follow-up is the same run: one card, one Stop, one row (A2)**
+1. Say "Hey Swift, research the history of tea in three paragraphs". Let the answer arrive.
+2. While the card is still on screen, click its text box, type "and coffee, in more detail" and press Enter.
+3. While it works, open the watch (the **Run** link or "show me") and click **Stop** there.
+4. Open **History** (say "show my history").
+
+You should see: step 2 puts the new answer on the same card, and while it works the stack shows no second row for it;
+step 3 stops that request only (a Stopped card on the same card) and the tea answer is still reachable as the card's
+first answer; step 4 lists the tea thread once, not twice. Nothing asks to approve anything it didn't ask in step 1's
+kind of request: a follow-up never starts with the first request's approvals.
+
 ## After the checks: the report
 
 1. Open PowerShell in the Swift folder (the one with `pyproject.toml` in it).

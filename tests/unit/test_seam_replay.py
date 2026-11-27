@@ -452,6 +452,25 @@ async def test_an_agent_s_answer_is_signed_swift_alone() -> None:
     await finish_all(session, agent)
 
 
+async def test_a_follow_up_on_the_card_is_the_same_run_on_screen() -> None:
+    """A2: a follow-up typed on the finished card goes on under the same run id: the card, its Stop and its row
+    are one run, the answer replaces the answer, and nothing waits behind it (``threadrun.py``)."""
+    session, out, agent, stt, _control, _sched = _lane()
+    run = await started(session, out, agent, stt, "Hey Swift, research the history of tea")
+    agent.runs[run]["go"].set()
+    await until(lambda: out.last("result"))
+    await session.handle(Message("text", {"text": "and coffee?", "thread_id": out.last("result")["thread_id"]}))
+    await until(lambda: "a-2" in agent.runs)
+    working = agree(session, out)
+    assert working["stage"] == "working" and working["cardRun"] == run and not working["behind"], working
+    agent.runs["a-2"]["go"].set()
+    await until(lambda: len([m for m in out.messages if m.type == "result"]) == 2)
+    done = agree(session, out)
+    assert done["stage"] == "result" and done["cardRun"] == run and not done["behind"], done
+    assert {m.data["run_id"] for m in out.messages if m.type in ("state", "result", "step")} == {run}
+    await finish_all(session, agent)
+
+
 async def test_a_comparison_reaches_the_done_card_as_one() -> None:
     """B4, compare: the shape Swift checked (swift/shapes.py) goes through the real session to the answer card
     the presenter holds, drawn as the comparison with the worker's pick marked as the worker's; seven rows open

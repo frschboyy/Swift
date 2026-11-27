@@ -42,8 +42,10 @@ def _ended(session: Any) -> list[Any]:
     """Requests that ended with an answer and aren't in front, newest first (each once)."""
     seen: set[int] = set()
     runs = [r for r in [*session._runs, *getattr(session._gone, "kept", session._gone)]
-            if r.answer is not None and not r.alive and r.ui_id and r is not session._focus and not (id(r) in seen or seen.add(id(r)))]
-    return sorted(runs, key=lambda r: r.started_ms, reverse=True)
+            if r.answer is not None and not r.alive and r.ui_id and r.ui_id != getattr(session._focus, "ui_id", None) and not (id(r) in seen or seen.add(id(r)))]
+    runs.sort(key=lambda r: r.started_ms, reverse=True)
+    once: set[str] = set()  # a follow-up shares its first request's run id (A2): one entry, the newest
+    return [r for r in runs if not (r.ui_id in once or once.add(r.ui_id))]
 
 
 def _key(run: Any) -> str:

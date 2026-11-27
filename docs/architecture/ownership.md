@@ -22,6 +22,7 @@ Line numbers are as of `55a4886` and will drift; the function names won't, as of
 | Conversation and question state | `session` (questions), `dialogue.Dialogue` (parsing an answer), `answer_window.AnswerWindow` (its clock) | none found; split by design |
 | What's on screen | overlay `presenter.ts`; backend view in `drawn.Drawn` | none (OWN-04 fixed: questions use the `screen` ack too) |
 | Card countdowns | `attention.Attention` (confirm cards), `answer_window` (questions) | none: the overlay only draws (`presenter.ts` header, T-08) |
+| Which run a follow-up belongs to (A2) | `threadrun.Roots` (the shared run id, the record link) | none |
 | Run records | `runs.RunRecords` | interaction log, journal, `parked`, `exchange` each keep a part (by design, see below) |
 | Contacts and recipients | `workflows/tools.find_contact` writes `RunScope.resolved`; the gateway checks it | none found |
 | Web addresses | `security/web_scope.WebScope` (the matcher) | two callers with different source rules: `claude_code` (WebFetch) and `desktop_tools._open_url` (OWN-06) |

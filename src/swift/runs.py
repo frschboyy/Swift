@@ -45,6 +45,7 @@ class RunRecords:
         self.folder = folder
         self._memory: dict[str, list[dict[str, Any]]] = {}
         self._live: set[str] = set()  # started in this process and not ended
+        self._roots: dict[str, str] = {}  # a follow-up's record id → the first run's (threadrun.py)
 
     def event(self, run: str, name: str, /, **fields: Any) -> None:
         """Append one event. Never raises: losing a record line must not break the request."""
@@ -87,15 +88,22 @@ class RunRecords:
         events = self.events(run)
         if not events:
             return None
-        return "ended" if events[-1].get("event") == "ended" else "interrupted"
+        return "ended" if events[-1].get("event") in ("ended", "followup_ended") else "interrupted"
 
     # The interaction record's lists are filled here only, so the record and the log can't disagree.
 
-    def begin(self, record: dict[str, Any], origin: str = "asked") -> None:
+    def begin(self, record: dict[str, Any], origin: str = "asked", root: str | None = None) -> None:
+        """``root``: the record id of the run a follow-up joins (A2). It is one run: the journal names the root, the
+        root's record says a follow-up began (and ended), and its status is running meanwhile."""
         assert origin in ORIGINS, origin
         record["steps"], record["approvals"] = [], []
-        current.set(record["id"])
-        self.event(record["id"], "started", origin=origin, source=record.get("source"), thread=record.get("thread"))
+        current.set(root or record["id"])
+        self.event(record["id"], "started", origin=origin, source=record.get("source"), thread=record.get("thread"),
+                   root=root)
+        if root:
+            self._roots[record["id"]] = root
+            self.event(root, "followup", run=record["id"])
+            self._live.add(root)
 
     def worker(self, record: dict[str, Any], provider: str, ui: str, skipped: list[str]) -> None:
         record["provider"] = provider
@@ -121,3 +129,6 @@ class RunRecords:
     def end(self, record: dict[str, Any]) -> None:
         approvals = [{k: a[k] for k in _APPROVAL_FIELDS if k in a} for a in record.get("approvals", [])]
         self.event(record.get("id", ""), "ended", **summary(record), approvals=approvals or None)
+        if root := self._roots.pop(record.get("id", ""), None):
+            self.event(root, "followup_ended", run=record["id"])
+            self._live.discard(root)

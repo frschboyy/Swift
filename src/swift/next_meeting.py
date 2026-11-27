@@ -42,7 +42,7 @@ async def send(session: Any, send_frame: Any) -> None:
     Any failure sends none (clearing an old line) and logs the error class alone: a traceback would carry titles."""
     try:
         items = await rows(getattr(getattr(session, "tools", None), "calendar", None))
-    except Exception as exc:  # noqa: BLE001 - the glance must never fail the lifecycle
+    except Exception as exc:  # the glance must never fail the lifecycle (BLE001 allowed in pyproject.toml)
         logger.info("next meeting failed", error=type(exc).__name__)
         items = []
     await send_frame(outbound("next_meeting", items=items))

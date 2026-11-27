@@ -4530,7 +4530,7 @@
   area: actions
   severity: high
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: reversible matches leading words only, and options after them can change what runs. Through _propose_plan,
     each was shown as covered and then ran with no card of its own - "git remote -v remove origin", "git remote -v
@@ -4541,7 +4541,7 @@
     paths are threat model T5. The same list serves B2's step card.
   test: tests/review/test_review_plan_asking.py
   note: Root fix, match git remote -v exactly with nothing after it, allow only named options per command shape
-    instead of refusing named bad ones, and refuse any path that starts with two slashes.
+    instead of refusing named bad ones, and refuse any path that starts with two slashes. Fixed in claude/fix-plan-07-dbd9b3 as a root fix, step_grant.reversible is an allow-list of exact shapes. Needs re-review by someone other than its author. Test tests/unit/test_plan_allow_list.py.
 - id: PLAN-05
   title: A plan or step card has no limit on how many commands it lists, so it can be too long to read.
   source: independent review of the plan card (Modes §2), 2026-11-25
@@ -4549,12 +4549,12 @@
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: Ran - 8 steps of 150 commands made a 25,519-character card, accepted. A file-change card over WRITE_MAX
     (12,000) is refused. _propose_step was read, not run. What the overlay shows of such a card was not checked (PLAN-03).
   test: tests/review/test_review_plan_asking.py
-  note: Limit the whole card, as single command and file-change cards are limited.
+  note: Limit the whole card, as single command and file-change cards are limited. Fixed in claude/fix-plan-07-dbd9b3 as a root fix, 20 commands and 4000 characters per card, a step that doesn't fit asks and says so. Needs re-review. Test tests/unit/test_plan_allow_list.py.
 - id: PLAN-06
   title: A plan or step grant is not ended when the owner locks the PC, goes away or pauses listening.
   source: independent review of the plan card (Modes §2), 2026-11-25
@@ -4864,3 +4864,22 @@
   note: Session.notice should have a run of its own. Found, not fixed here (out of scope). The same draws a notice
     (Clear saved recordings) over the Clear kept answers card, which then can't be approved; and a notice landing
     between a worker's answer and its request's end means that answer is never kept.
+- id: PLAN-08
+  title: A step or plan card still covers a command that reaches another machine, by quoting one slash.
+  source: independent re-review of the PLAN-07 fix (ccea489, f43773c), 2026-11-28
+  module: src/swift/executors/step_grant.py reversible, _path
+  area: actions
+  severity: high
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: Ran - reversible is True for 'ls "/"/host/share', "ls '/'/host/share", 'mkdir "/"/host/share/x' and 'git
+    add "/"/host/share/f'; Git Bash passes each program //host/share. shlex(posix=False) ends a word at a closing
+    quote, so the "//" check sees two words. plan_card.build marked the ls and mkdir steps covered with a real
+    ReadScope. Main's reversible accepts 'ls "/"/host/share' too. Nothing was run against a real share.
+  test: tests/review/test_review_plan_asking.py
+  note: Likely root fix, refuse a command where shlex.split(command) (posix, as bash reads it) and the posix=False
+    split give a different number of words, so no word can be joined from pieces. PLAN-07 is not closed until then.
+    FIXED (root, claude/fix-plan-08-quoting, 2026-11-28) - reversible covers a command only when it is words split by
+    spaces, each plain or quoted whole, so no shell (Bash or PowerShell) can join two of them. A word like a"b c" now
+    asks. Product rule - needs a re-review by someone other than its author. Not run against a real share.

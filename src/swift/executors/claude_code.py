@@ -905,6 +905,8 @@ class ClaudeCodeExecutor:
         listed = args.get("commands")
         commands = list(dict.fromkeys(c for c in listed if isinstance(c, str))) if isinstance(listed, list) else []
         ahead = [c for c in commands if reversible(c) and len(c) <= COMMAND_MAX and not self.reads.in_command(c, self.cwd)]
+        while ahead and not plan_card.fit(ahead):  # PLAN-05: keep the first commands that fit; the rest ask on their own cards
+            ahead.pop()
         if not said or not ahead:
             return STEP_NOTHING_AHEAD_MESSAGE
         n = len(ahead)

@@ -1,7 +1,8 @@
 """B2: which commands a step card may approve ahead (owner, 2026-11-13).
 
 Swift decides, never the agent: a command is reversible only when it is one plain command, in printable
-ASCII with no shell syntax, whose leading words are on ``REVERSIBLE``. Everything else is irreversible
+ASCII with no shell syntax, that fits one known shape below, option by option (PLAN-07: leading words alone let
+``git remote -v remove origin``, ``--show-token`` or ``//host/share`` through). Everything else is irreversible
 or ambiguous (a delete, a send, a payment, anything unknown), so a grant never covers it and it asks on
 its own card. Deleting always asks (ADR-019) because no delete is on the list.
 
@@ -19,43 +20,85 @@ from __future__ import annotations
 import re
 import shlex
 
-# Leading words (lower case, ".exe" dropped) of commands that only make or change what can be undone,
-# or only look. Not here on purpose: anything that sends or publishes (git push, gh repo create), signs
-# in (gh auth login), deletes or discards (rm, git rm, git clean, git checkout, git reset) or runs code.
-REVERSIBLE: frozenset[tuple[str, ...]] = frozenset({
-    ("git", "init"), ("git", "add"), ("git", "commit"), ("git", "status"), ("git", "log"), ("git", "diff"),
-    ("git", "show"), ("git", "remote", "add"), ("git", "remote", "-v"),
-    ("gh", "auth", "status"), ("gh", "repo", "view"),
-    ("mkdir",), ("ls",), ("dir",), ("pwd",),
-})
-# Shell syntax that could chain, redirect, expand or hide another command, in Bash or PowerShell.
-_SYNTAX = re.compile(r"""[;&|<>`$(){}\[\]!%^\\*?]""")
-# Long options that discard, overwrite, or install hooks (--template): never approved ahead. Git takes any
-# unique prefix of a long option ("--templ=x"), so a prefix of one of these is refused too.
-_DESTRUCTIVE_LONG = ("force", "hard", "delete", "output", "separate-git-dir", "template")
-_SHORT = re.compile(r"^-[A-Za-z]+$")
+# A command is covered only when it fits one of these shapes exactly: the named options and plain operands only.
+# Anything not named is refused, never "refused if known bad". Not here on purpose: anything that sends or publishes
+# (git push, gh repo create), signs in, deletes or discards (rm, git rm/clean/checkout/reset), runs code, opens a
+# browser (gh repo view --web), prints a token, or takes a path on another machine (UNC, "//", "\\").
+# shortcut: gh auth status / gh repo view still ask GitHub with the owner's login (read only); the owner chose them
+# in B2, so they stay until he says otherwise.
+_SYNTAX = re.compile(r"""[;&|<>`$(){}\[\]!%^\\*?]""")  # chain, redirect, expand or hide another command
+# Words split by spaces only, each plain or quoted whole (PLAN-08): a shell joins '"/"/host' into //host, which the
+# word checks below would see as two harmless words.
+_WORD = r"""(?:"[^"]*"|'[^']*'|[^\s"']+)"""
+_WORDS = re.compile(rf"{_WORD}(?: +{_WORD})*")
+_OPTS = {
+    "status": {"-s", "--short", "-b", "--branch", "--porcelain"},
+    "log": {"--oneline", "--stat", "--graph", "--decorate", "--name-only"},
+    "diff": {"--stat", "--staged", "--cached", "--name-only", "--name-status"},
+    "show": {"--stat", "--oneline", "--name-only"},
+    "add": {"-A", "--all", "-u"},
+    "init": set(),
+}
+_PATH = re.compile(r"[\w.~+@,=:/ -]+")
+_NAME = re.compile(r"[\w][\w.-]*")
+_URL = re.compile(r"https://[\w.-]+(:\d+)?/[\w./-]+|git@[\w.-]+:[\w./-]+")  # not file://, ext:: or a bare path
+_LS = {"-a", "-l", "-h", "-1", "-la", "-al", "-lh", "-lah", "-alh"}
 
 
-def _destructive(word: str) -> bool:
-    word = word.strip("\"'").lower()
-    if word.startswith("--"):
-        name = word[2:].split("=", 1)[0]
-        return any(d.startswith(name) or name.startswith(d) for d in _DESTRUCTIVE_LONG)
-    return bool(_SHORT.match(word)) and any(c in word[1:] for c in "fd")  # -f, -d, -D, and in a group (-fd)
+def _unquote(word: str) -> str:
+    if len(word) > 1 and word[0] == word[-1] and word[0] in "\"'":
+        return word[1:-1]
+    return word
+
+
+def _path(word: str) -> bool:
+    """A plain place on this PC: never an option, and never "//" anywhere (another machine, threat model T5)."""
+    inner = _unquote(word)
+    return bool(_PATH.fullmatch(inner)) and inner == inner.strip() and "//" not in inner and not inner.startswith("-") and (
+        " " not in inner or inner != word)
+
+
+def _args(args: list[str], opts: set[str], most: int = 8) -> bool:
+    return len(args) <= most and all(a in opts or (not a.startswith("-") and _path(a)) for a in args)
+
+
+def _git(words: list[str]) -> bool:
+    if words[:1] == ["-C"]:  # in another folder; "-c" sets config that can run code: never
+        if len(words) < 3 or not _path(words[1]):
+            return False
+        words = words[2:]
+    if not words:
+        return False
+    sub, args = words[0].lower(), words[1:]
+    if sub == "remote":
+        return args == ["-v"] or (len(args) == 3 and args[0] == "add" and bool(_NAME.fullmatch(args[1])) and bool(_URL.fullmatch(args[2])))
+    if sub == "commit":  # the message is one word or one quoted string; nothing else, so no --amend, --no-verify or --template
+        return len(args) in (2, 3) and args[-2] == "-m" and (len(args) == 2 or args[0] == "-a") and "//" not in args[-1] and not args[-1].startswith("-")
+    if sub in ("show", "diff", "log") and any(":" in a for a in args):  # "HEAD:.env" reads a file by name, past the read folders
+        return False
+    return sub in _OPTS and _args(args, _OPTS[sub], 1 if sub == "init" else 8)
 
 
 def reversible(command: str) -> bool:
     """True only for one plain command Swift knows can be undone. Unknown or ambiguous: False."""
     if not command or command != command.strip() or not all(" " <= c <= "~" for c in command) or _SYNTAX.search(command):
         return False
+    if not _WORDS.fullmatch(command):
+        return False
     try:
         words = shlex.split(command, posix=False)
     except ValueError:
         return False
-    words = [w.lower().removesuffix(".exe") if i == 0 else w for i, w in enumerate(words)]
-    if words[:1] == ["git"] and len(words) > 3 and words[1] == "-C":  # in another folder; "-c" sets config: never
-        words = [words[0], *words[3:]]
-    if any(_destructive(w) for w in words[1:]):
+    if not words:
         return False
-    lead = tuple(w.lower() for w in words)
-    return any(lead[: len(shape)] == shape for shape in REVERSIBLE)
+    lead, args = words[0].lower().removesuffix(".exe"), words[1:]
+    if lead == "git":
+        return _git(args)
+    if lead == "gh":
+        pair = [a.lower() for a in args[:2]]
+        return (pair == ["auth", "status"] and len(args) == 2) or (pair == ["repo", "view"] and _args(args[2:], set(), 1))
+    if lead == "mkdir":
+        return _args(args, {"-p"})
+    if lead in ("ls", "dir"):
+        return _args(args, _LS)
+    return lead == "pwd" and not args

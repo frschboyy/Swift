@@ -73,6 +73,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "unit"))
 from test_b2_step_grant import _asks, _executor  # noqa: E402
 
 from swift.executors.claude_mapping import WRITE_MAX  # noqa: E402
+from swift.executors.claude_code import STEP_NOTHING_AHEAD_MESSAGE  # noqa: E402
 
 
 async def _plan(ex, run, steps, approve=True, between=None):
@@ -84,13 +85,16 @@ async def _plan(ex, run, steps, approve=True, between=None):
     return card, await asyncio.wait_for(proposing, 5)
 
 
-@pytest.mark.xfail(strict=True, reason="PLAN-03/PLAN-05: no cap on a plan card's commands")
 async def test_plan_card_is_as_short_as_any_other_card_can_be_read(tmp_path):
     """PLAN-05: a single file-change card over WRITE_MAX is refused (X-17); a plan card has no cap on its commands."""
     ex, run = _executor(tmp_path)
     steps = [{"step": f"Step {i}.", "commands": [f"git add file{i}_{j}.txt" for j in range(150)]} for i in range(8)]
+    result = await ex._propose_plan(run, "cc-1", {"steps": steps})  # no step fits: no card, every command asks (PLAN-05)
+    assert run.queue.empty() and not run.grant.commands and not run.later
+    assert result == STEP_NOTHING_AHEAD_MESSAGE
+    steps[0]["commands"] = steps[0]["commands"][:10]
     card, _ = await _plan(ex, run, steps)
-    assert len(card.detail) <= WRITE_MAX, f"the card the owner approves is {len(card.detail)} characters long"
+    assert len(card.detail) <= WRITE_MAX and [r["covered"] for r in card.data["plan"]][1:] == [False] * 7
 
 
 async def test_turned_on_while_the_plan_card_is_open_the_yes_covers_nothing(tmp_path):
@@ -108,7 +112,6 @@ def test_unreadable_setting_counts_as_on(tmp_path):
         assert asking.is_on(Store(tmp_path)), junk
 
 
-@pytest.mark.xfail(strict=True, reason="PLAN-07: step_grant.reversible accepts commands that delete, reach others or show a token")
 @pytest.mark.parametrize("command", [
     "git remote -v remove origin",  # git runs the subcommand after -v: it deletes the remote (run in a scratch repo)
     "git remote -v set-url origin https://evil.example/x",  # and this changes where a later push goes (run too)
@@ -153,3 +156,23 @@ async def test_a_change_while_the_because_card_is_open_still_voids_it():
                     perform=perform, targets_required=False)
     outcome = await gateway.execute(RunScope(publish, confirm), action)
     assert (outcome.status, done, seen) == ("denied", [], [asking.NOTE])
+
+
+# ---- re-review of PLAN-07's fix, 2026-11-28 --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("command", [
+    'ls "/"/host/share', "ls '/'/host/share", 'mkdir "/"/host/share/x', 'git add "/"/host/share/f',
+    'ls "/""/host/share"', "ls /'/host/share'", 'git commit -m "a"/b', 'mkdir a"b c"',
+])
+def test_quoted_pieces_cannot_name_another_machine(command):
+    from swift.executors.step_grant import reversible
+
+    assert not reversible(command)  # PLAN-08 (fixed): a shell joins the pieces, e.g. into //host/share
+
+
+@pytest.mark.parametrize("command", ['git commit -m "First notes"', "git commit -m 'a  b'", 'mkdir "My notes"', "ls -la docs"])
+def test_whole_quoted_words_still_count(command):
+    from swift.executors.step_grant import reversible
+
+    assert reversible(command)  # PLAN-08's fix refuses only words joined from pieces

@@ -3506,8 +3506,9 @@ Note the check number and the time. That's enough: the logs have the rest.
 2. A card "A plan in N steps" appears, 640 wide: each step in words; the folder and commit steps list their commands and say "covered"; the GitHub and push steps say "will ask you · it publishes" / "· it sends". Read the footer hint and the buttons.
 3. Press **Go ahead with 1 and 2**. Watch the run: the listed commands run without a card; creating the repository and pushing each get their own card. Reject those.
 4. Say "ask me about everything", repeat step 1.
+5. Turn it off. Say "Hey Swift, make a repository with 25 numbered notes and add each one to it" (a plan with many commands).
 
-You should see: (2) the buttons Stop, Change and "Go ahead with 1 and 2", the hint "Steps 3 and 4 get their own card", no amber on the asking rows; (3) nothing that publishes or sends ran without its own card; (4) no plan card: every command asks.
+You should see: (2) the buttons Stop, Change and "Go ahead with 1 and 2", the hint "Steps 3 and 4 get their own card", no amber on the asking rows; (3) nothing that publishes or sends ran without its own card; (4) no plan card: every command asks; (5) the card stays short: a step that doesn't fit says "will ask you · the card has no room for it" and its commands are not listed (PLAN-05). A command that reaches another machine ("//host/share") or shows a login says "will ask you" too (PLAN-07; tested, not easy to ask for by voice).
 
 ### Screen fixes from the owner's run of 2026-11-18 (claude/ui-fixes-1119, 2026-11-24)
 

@@ -3142,7 +3142,7 @@ watch opens where the last one was left; (4) on close, windows get their room ba
 Set `explore: hold_during_calls: true` in config.yaml and restart Swift. In a terminal, run `python spikes/calls/probe.py --watch 120`
 beside a real Teams, Zoom or Meet call to see when the signal flips.
 1. Join a call (mic open). Within about 2 seconds, ask Swift for something that needs an OK (a file edit), or set a 1-minute timer.
-2. Say "yes" with the hotkey held, and click where the card would be.
+2. Say "yes" with the hotkey held, say "Hey Swift, approve" and "Swift, yes" without it, and click where the card would be (RCS-01: no voice approves a card the hold hid).
 3. Leave the call and wait 10 seconds.
 4. Repeat 1 with the setting off.
 
@@ -3150,6 +3150,24 @@ You should see: (1) no card on the screen while the call lasts, and no spoken li
 is approved (no card is there to answer); (3) the card is back with its full time, and the timer's due notice shows;
 (4) with the setting off, the card shows during the call. Say which apps were detected and which weren't (a Meet tab,
 a share with no full screen) and how long the delay was either way: only an idle PC has been measured.
+
+<a id="check-fix-rcr-onscreen-53714a-1"></a>**Check fix-rcr-onscreen-53714a-1. A yes counts only for the card on screen and in front, when you can see it (RCR-01..10)**
+Nothing real: use a file edit in a scratch folder.
+1. Ask Swift for something that needs an OK (a file edit). With the card showing, wait 15 seconds without touching
+   anything, then say "Swift, yes".
+2. Ask for two things that each need an OK. On the first card, say "Swift, yes" and click **Reject** on that card
+   right as you finish saying it, before Swift answers.
+3. Ask for something that needs an OK, hold the hotkey, click **Later** on the card with the mouse while you hold it,
+   say "approve", and let go.
+4. Ask for something that needs an OK, hold the hotkey, press Win+L while you hold it, say "approve", let go, and
+   unlock.
+
+You should see: (1) it is approved (reading a card for a while is fine); (2) the first card is rejected and the
+second waits: your "Swift, yes" did not approve it; (3) nothing is approved, and the card waits in the stack;
+(4) nothing is approved, and the card says it wasn't on screen when you answered. The correction offer during an away
+or call hold and the noisy-room "say it again" across a hold are covered by tests only.
+
+The report checks: nothing (LOOK).
 
 <a id="check-422"></a>**Check 422. "Ask me about everything" (modes study §3)**
 1. Say "Hey Swift, ask me about everything".

@@ -4173,3 +4173,322 @@
   test: null
   note: Add a DOM-level test of enterCard and type-press for a held card, a replaced card and a double type-press; the
     second press finds keyOn null, so it is safe by reading. Real focus behaviour stays an owner check.
+- id: RCS-01
+  title: A named voice approval heard while a card is held (hidden by the away or call hold) approves it; the voice door never checks "on screen and in front".
+  source: independent review of A3 hold during calls, 2026-11-25
+  module: src/swift/session.py (_answer_text, _hear_busy), src/swift/refused.py
+  area: actions
+  severity: critical
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: tests/unit/test_review_calls_sender.py::test_a_named_yes_heard_on_a_call_does_not_approve_the_held_card
+    (xfail, strict; "Hey Swift, approve", "Swift, yes", "Hey Swift, yes"). Hold the card (hold_cards(True, "call")),
+    hear the phrase through hear_wake, and the calendar event is created. _answer_text calls intake.approves(...) without
+    in_front= (default True), and refused.click returns False for any source but "click" on the belief that "the other
+    doors already asked". They don't ask about the held state. The same happens with the away hold (probed; pre-existing),
+    so A3 did not create it, but a call is the case T2 names (a remote voice or a meeting says "Swift, yes"), and the owner
+    can't see the card they are approving.
+  test: tests/unit/test_review_calls_sender.py
+  note: 'Root fix asked for by the review: compute in_front = request_id == _open_confirm() and not attention.held and seen, pass it from _answer_text and the other voice paths as refused.click does, and refuse with the hold''s hint. PARTIAL (06a897b, label partial, not root as that commit says): _answer_text passes in_front=not attention.held, so no spoken yes, named or hotkey, approves a card hidden by the away or call hold (probed for both; the xfail is now a passing test). Left: seen is not checked, so with require_seen a card the overlay never drew, or drew and hid, is still approved by Swift, yes (probed 2026-11-25); the refusal''s hint says to say Swift, approve, which is refused again. Product rule: needs a review by someone other than its author. Keep explore.hold_during_calls off. Not tried on a real call. RE-REVIEWED 2026-11-25 by a different author: accepted with notes as a safeguard, not as the fix of this finding. Holds: no door (hands-free, hotkey, typed, debug, click) approves a card while it is held, away or call, Swift''s own or a worker''s, and a yes on a drawn card still approves. Not true as written: a yes heard during the hold approves if the hold ends while it is transcribed (RCR-02). Left: RCR-01 to RCR-10. FIXED with them on claude/fix-rcr-onscreen-53714a (2026-11-26, label root): onscreen.card, asked by every door, covers held, undrawn, not in front, locked, and said before it came into view; RCR-04 and the hotkey while paused are the owner''s. Needs a re-review by someone other than its author.'
+- id: RCS-02
+  title: A call longer than 4 h stops holding while the microphone is still open (the stale limit fails open).
+  source: independent review of A3 hold during calls, 2026-11-25
+  module: src/swift/calls.py (opened_recently, STALE_S, WindowsProbe._mic_open)
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: test_a_call_longer_than_the_stale_limit_still_holds (xfail). opened_recently measures from LastUsedTimeStart,
+    so a stream open for 5 h counts as left behind by a crash; after the 5 s hysteresis the hold ends and cards show
+    mid-call. Holding is the safe direction, showing is not.
+  test: tests/unit/test_review_calls_sender.py
+  note: 'Drop the age test when the owning process is alive (the alive/exe check already drops stale keys), or keep it only for keys whose app is not running. Label, partial. OWNER DECISION, not fixed: the strict xfail demands no age limit at all, but test_calls.py (review 7ab2b70 finding 3) keeps the 4 h limit so a key left behind by a crash for an app that is still running (a browser) can''t hold cards hidden for good. Dropping it fixes long calls and risks that; the escape today is opening the held card from the stack (open_held lifts the call hold). Options: no limit; a longer limit; no limit only while the mic app shows window or audio activity.'
+- id: RCS-03
+  title: A due timer's chime sounds during a call hold (and while away); only its speech and card are held.
+  source: independent review of A3 hold during calls, 2026-11-25
+  module: src/swift/session.py (notify_due)
+  area: timers
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: test_a_due_chime_is_held_during_a_call (xfail), control.chime(3) is called before any _away check. The A3 row
+    says speech and due notices are held.
+  test: tests/unit/test_review_calls_sender.py
+  note: 'Gate the chime on not self._away, or say in the A3 row that the sound is meant. Label, symptom. OWNER DECISION, not fixed: gating the chime on _away also silences it while the owner is away from the PC, where a timer''s chime is arguably the point (notify_due says ''a sound and its words now''). Options: keep the chime and say so in the A3 row; or silence it during a call only (needs the call reason kept on the session).'
+- id: RCS-04
+  title: The call probe has no timeout; a hung registry or process read stalls detection with the last state kept.
+  source: independent review of A3 hold during calls, 2026-11-25
+  module: src/swift/calls.py (CallWatch.poll)
+  area: screen
+  severity: low
+  product_rule: false
+  status: partial
+  confidence: suspected
+  evidence: poll awaits asyncio.to_thread(probe.in_call) with no wait_for. The loop is not blocked (checked,
+    test_the_probe_runs_off_the_event_loop), but a probe that hangs while not in a call means a call is never detected
+    (fails open) and ties up one default-executor thread. Read from the code; not reproduced.
+  test: null
+  note: 'asyncio.wait_for around the thread call, log once, keep the last state. PARTIAL, label safeguard (not root as b54de9d says): CallWatch.poll waits at most probe_s (10 s) on the probe, keeps the last state, logs once, and starts no second probe while one still runs; test_a_hung_call_probe_keeps_the_state_and_is_not_started_again (fails without the fix). Left: a probe that hangs during a call keeps the hold on for as long as it hangs (probed), so the hold has no bound of its own; opening the held card from the stack lifts it. Not tried against a real hung registry.'
+- id: RCS-05
+  title: Result and notice cards are still drawn during a call hold, so a shared screen shows them.
+  source: independent review of A3 hold during calls, 2026-11-25
+  module: src/swift/session.py (_send_result), src/swift/calls.py
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: a request heard on the call ("Hey Swift, turn off the wifi") ends with a "result" message sent while
+    hold_cards(True, "call") is on. Known and stated in the A3 row (finding 1, partial). Wake listening also stays on
+    during a call (hands-free rules untouched), so call audio can start requests; the Wi-Fi question went to the stack and
+    "Swift, yes" did not approve it (pass).
+  test: null
+  note: 'A hold for result cards, or a decision that screen-share exposure is accepted. OWNER DECISION, not fixed: whether result and notice cards are held during a call is a product choice (screen-share exposure against an answer the owner asked for and is waiting on). Nothing approves them either way.'
+- id: RCS-06
+  title: A failed batch of due items is one card naming only the first item; the improvement pass's failed card carries the failure's detail text.
+  source: independent review of §8.4 the sender, 2026-11-25
+  module: src/swift/background.py (guard, show), src/swift/session.py (_send_failure)
+  area: actions
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: two items due together that fail to show give one scheduled card with origin_detail "tea"; "bread" is dropped
+    until restart. The improve pass's card is failure.as_message(), which includes detail (cleaned exception text, "shown
+    on the card only on request"), unlike the due card's one fixed sentence. show() also polls once a second with no
+    limit and no dedupe while blocked.
+  test: tests/unit/test_review_calls_sender.py
+  note: 'FIXED, label root. A batch''s card names the first item and how many more; failures while the card waits join that one card and one wait (by item, so a repeat counts once); Swift''s own improvement card carries no detail, which stays in the local log (three tests, each fails without its fix). The wait has no time limit on purpose: it is one task, a due card waits the same way, and giving up would hide the failure from an owner who was away. A dropped or failed item still comes back only at restart, as the card says. Needs review by someone other than its author.'
+- id: RCR-01
+  title: >-
+    A card the overlay does not show (never drawn, hidden, overlay gone, or a hold over and not yet redrawn) is
+    approved by a voice or hotkey yes.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_answer_text, _open_confirm)
+  area: actions
+  severity: critical
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    Reproduced with Attention(require_seen=True), as backend/__main__.py builds it, through hear_wake (Swift,
+    yes) and the hotkey (approve): the calendar event is created in all four states and by both doors, and a
+    worker's card is approved with the overlay gone. 06a897b reads only attention.held. _open_confirm is what
+    the backend wants in front (_cards[0] and the run's state), not what was drawn.
+  test: tests/unit/test_review_rcs01_doors.py::test_a_card_the_overlay_does_not_show_takes_no_yes
+  note: >-
+    Cause: no voice door asks what was drawn. Root fix: one Session method, the only place that says a card is
+    on screen and in front, used by _answer_text and refused.click: request_id == _open_confirm(), request_id ==
+    _drawn.seen, not attention.held, and not locked. Drawn.seen is the authority (action-authority section 4;
+    _on_screen already uses its sibling, Drawn.ask); _open_confirm alone and Attention._seen are not. Two things
+    to settle in that fix. (1) The overlay's seen is also empty after 10 minutes without input (presenter.ts
+    seenCard needs !p.away, and main.ts sets that from presence here), and talking sets presence back only after
+    the answer was judged, so a named yes by an owner who was only reading would be refused once; either report
+    drawn and idle apart, or say the card is back and to say it again. (2) A click needs no seen check (the rule
+    says so). Both read, not run in the real overlay.
+    FIXED, label root. onscreen.card (src/swift/onscreen.py) is the one place that says a card is on screen and in front: request_id == _open_confirm(), not held (away or call), screen not locked, and, when the overlay reports what it draws (require_seen, as the backend runs), Drawn.seen is that card. _answer_text passes it to intake.approves for every door that reaches it (hands-free, hotkey, typed, debug); refused.click asks it with clicked=True (a click was on the thing: no drawn check). The reviewer's trap: Drawn.seen stays set while the card stays drawn, so an owner who only read is not refused (test_a_card_drawn_long_ago_still_takes_a_yes); when the overlay's idle away empties seen the backend's away hold is on too and refuses as before (06a897b). Tests: test_a_card_the_overlay_does_not_show_takes_no_yes (8 cases), test_a_worker_card_the_overlay_does_not_show_takes_no_yes (strict xfail before). Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
+- id: RCR-02
+  title: >-
+    A yes said before a card came on screen approves it: the hands-free answer is judged against the card in
+    front when transcription ends, not the one in front when it was said.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_hear_transcribed, _hear_busy)
+  area: actions
+  severity: critical
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    Two reproductions. Swift, yes said while card A is on screen; A is rejected with a click while the words are
+    transcribed; card B, another request's, comes to the front and is approved, drawn or not. And Swift, yes
+    heard while a card is held, the hold ending during transcription
+    (test_a_yes_heard_while_the_card_was_held_is_not_for_it_after_the_hold): the card is approved, so 06a897b's
+    headline (a voice yes never approves a card the hold hid) and the note a4ea44b left on RCS-01 are not true
+    in that window. Pre-existing; the drawn check of RCR-01 alone does not close it (the drawn variants fail
+    too).
+  test: tests/unit/test_review_rcs01_doors.py::test_a_yes_said_before_a_card_came_on_screen_is_not_for_it
+  note: >-
+    Cause: _hear_transcribed has started_at and passes it to questions (_listening_for, T-02) but drops it for
+    cards. Root fix: keep when the card in front was last drawn (Drawn.ack, reset on hide) and refuse a
+    hands-free yes whose words started before it, in the same one place as RCR-01. Likelihood is low for a call
+    ending (5 s of hysteresis against about 1 s of transcription), higher for a click or an expiry between two
+    cards and for open_held lifting a call hold mid-call.
+    FIXED, label root. Drawn.seen_at is when the card came into view; onscreen.card refuses a yes whose said_at is earlier. Hands-free: said_at is when the utterance began (_hear_transcribed to _hear_busy; on the wake path through the record, popped before anything is kept); after a bare wake phrase, the earlier of that and the capture start; the hotkey: when it was pressed. A yes begun while card A was in front never approves card B, even if B is drawn mid-sentence, and a yes said during a hold never approves the card redrawn after it. Cost: a yes begun within the instant the card is drawn is refused (no human reads that fast); the tests let the owner read 150 ms first. Tests: test_a_yes_said_before_a_card_came_on_screen_is_not_for_it (2), test_a_yes_heard_while_the_card_was_held_is_not_for_it_after_the_hold (strict xfail before). Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
+- id: RCR-03
+  title: >-
+    The hotkey approves the card it was pressed on after that card was set aside and another took the front.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_answer_by_voice, _answer_text)
+  area: actions
+  severity: critical
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    One run with two cards at once (parallel tool calls, as s04 in test_seams_audit_state.py). Hotkey held on
+    card 1; Later or its countdown sets it aside and card 2 is drawn in front; approve is released: card 1 is
+    approved from the stack. With two requests it is refused only by luck: _confirm_ids is the front run's, so
+    the answer returns early, silently, and the card is left saying transcribing.
+  test: tests/unit/test_review_rcs01_doors.py::test_the_hotkey_never_approves_a_card_set_aside_while_it_recorded
+  note: >-
+    Cause: 06a897b left out request_id == _open_confirm(), which the RCS-01 note asked for and refused.click
+    has. Root fix: RCR-01's one method, taking the request id the hotkey was pressed on. Say why it was refused
+    instead of dropping the words.
+    FIXED, label root. The hotkey's answer asks onscreen.card with the request it was pressed on, so request_id == _open_confirm() is checked at release: a card set aside while the key was held is refused. Test: test_the_hotkey_never_approves_a_card_set_aside_while_it_recorded (strict xfail before). The silent drop when another run is in front (_confirm_ids) is left as it was. Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
+- id: RCR-04
+  title: >-
+    A hidden card is still rejected, stopped or changed by what is heard or typed.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_hear_busy, _start_typed, _answer_text)
+  area: actions
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: >-
+    With the card held for a call: no, said by anyone, rejects it; stop cancels its run; Swift, make it Friday
+    at three replaces it with a new card. Typed words do too (probed): email Sam that I'm late, typed on the
+    call, becomes a change to the hidden calendar card instead of a request. calls.py says the hold never
+    answers for the owner. Nothing is approved (the replaced card is held and must be approved).
+  test: tests/unit/test_review_rcs01_doors.py::test_what_is_heard_on_a_call_does_not_answer_the_hidden_card
+  note: >-
+    Cause: the doors treat _open_confirm() as a card on screen whether or not it is. Root fix: the doors ask
+    RCR-01's method and treat a hidden card as not there (as _on_screen does for a question), so words heard or
+    typed go where they would with no card; refusing only the approve is the symptom. Stop by name should still
+    reach the run. Owner's call whether an unnamed no should count on a hidden card; the review recommends not.
+    OWNER'S DECISION, left unchanged on claude/fix-rcr-onscreen-53714a (2026-11-26): should an unnamed no (and stop, and a change said with the name) answer a card the hold hides? The reviewer recommends: treat a hidden card as not there (onscreen.card now says when that is), so words go where they would with no card, keeping stop by name for the run. Nothing is approved either way. The xfail stays.
+- id: RCR-05
+  title: >-
+    The correction offer (level 1) takes a plain spoken yes while the owner is away or on a held call.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_fix_refused, _midrun_text, _answer_fix)
+  area: actions
+  severity: medium
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    After an email was sent and a correction offered, hold_cards(True, away or call), then yes with no name: the
+    follow-up request starts. _fix_refused compares the offer's thread with the backend's focus and never asks
+    presence, the hold, or what was drawn. The follow-up's own email still needs its card.
+  test: tests/unit/test_review_rcs01_doors.py::test_the_correction_offer_takes_no_yes_during_a_hold
+  note: >-
+    Cause: approves is called without in_front (RCR-10). Root fix: in_front = the offer's card is drawn in front
+    and nothing is held; or hold_cards drops the offer, as it settles questions (_away_questions) and as
+    _drop_heard drops _unclear_offer, on a lock only.
+    FIXED, label root. _fix_refused asks intake.approves with in_front = the offer is on the card in front and onscreen.present (nothing held for away or a call, screen not locked), and says the offer isn't on screen when refused. The offer is kept, not dropped: back from the hold, a yes takes it while it is still within FIX_OFFER_S. Test: test_the_correction_offer_takes_no_yes_during_a_hold (away, call; strict xfail before). Product rule: needs a re-review by someone other than its author.
+- id: RCR-06
+  title: >-
+    A hotkey yes that ends after the screen locked approves the card until the presence poll starts the hold (up
+    to 2 s).
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_answer_by_voice)
+  area: actions
+  severity: medium
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    Hotkey held on a drawn card, locked_now() true, approve released: the event is created. The hands-free doors
+    check _deaf() where words act (T-07) and refuse; the hotkey's card door does not. By reading, the same holds
+    for the hotkey on a level 1 question, and while listening is paused, which lifecycle.py allows on purpose
+    (each press is the owner's own act) and CLAUDE.md's presence rule (listening not paused) does not: the two
+    differ, owner's decision.
+  test: tests/unit/test_review_rcs01_doors.py::test_a_hotkey_yes_that_ends_after_the_screen_locked_approves_nothing
+  note: >-
+    Root fix: the lock is part of RCR-01's one method (locked_now), not another check at a door.
+    FIXED, label root. The lock is part of onscreen.card (locked_now), so the hotkey's yes after the screen locked approves nothing, before the presence poll starts the hold. Listening paused is not part of it: whether the hotkey may approve while listening is paused is the owner's decision (lifecycle.py allows it; CLAUDE.md's presence rule says listening not paused), left unchanged. Test: test_a_hotkey_yes_that_ends_after_the_screen_locked_approves_nothing (strict xfail before). Product rule: needs a re-review by someone other than its author. Not tried with a real overlay, lock or call.
+- id: RCR-07
+  title: >-
+    The refusal of a card that isn't in front tells the owner to say the words it just refused.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_answer_text)
+  area: actions
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    Hands-free and hotkey on a held card both send HANDS_FREE_APPROVE_HINT (To approve hands-free, say Swift,
+    approve, or click), drawn on a card that is hidden; saying it is refused again. The hotkey is told how to
+    approve hands-free. Verified, as the author's record says.
+  test: tests/unit/test_review_rcs01_doors.py::test_the_refusal_of_a_held_card_does_not_ask_for_the_words_it_refuses
+  note: >-
+    Root fix: as refused.click does, on not_in_front bring the card forward where that is allowed (away, not a
+    held call) and say Still waiting; on a held call say where the card is. Put it in refused.py beside click
+    and question.
+    FIXED, label partial. A refused approve with reason not_in_front says on the card: Not approved: this card wasn't on screen when you answered. Answer it again while you can see it (refused.card_hint, beside click and question), not the hands-free hint that asks for the refused words; the hotkey is no longer told how to approve hands-free. Not done: the reviewer's bring it forward on away (a voice, maybe a TV, would lift the away hold and show a card while the owner is away; left for the re-review) and say where the card is on a call. Test: test_the_refusal_of_a_held_card_does_not_ask_for_the_words_it_refuses (strict xfail before).
+- id: RCR-08
+  title: >-
+    A noisy first yes from before a hold counts as the first of two after it.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/session.py (_answer_text, held_for)
+  area: actions
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    Noisy room: Swift, approve asks once more; the owner goes away, the card is hidden; a yes there is refused
+    but entry[held] stays; back, one noisy Swift, approve approves. The again prompt is long gone from the
+    screen, and the hold may have lasted hours.
+  test: tests/unit/test_review_rcs01_doors.py::test_a_second_confirmation_does_not_carry_over_a_hold
+  note: >-
+    Cause: the refusal returns before entry.pop(held), and hiding the card does not clear it. Root fix: clear it
+    when the card leaves the screen (or tie it to the drawing it was asked on).
+    FIXED, label root. The noisy-room second confirmation (entry[held]) is cleared when the card is held (hold_cards) and when an approve is refused, so a first yes from before a hold never counts after it. Tests: test_a_second_confirmation_does_not_carry_over_a_hold (strict xfail before), test_a_second_confirmation_does_not_survive_a_hold_with_nothing_said (fails without the fix). Set aside with Later keeps it (the same card, back from the stack): not changed.
+- id: RCR-09
+  title: >-
+    Attention and Drawn each keep which card is seen and can disagree; after a quick hold the card's countdown
+    never runs.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/attention.py (_seen), src/swift/drawn.py (seen, ack), src/swift/session.py (hold_cards,
+    _open_card, _skip_card)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: >-
+    hold_cards, _open_card and _skip_card clear Attention._seen only. Hold on and off before the overlay
+    acknowledges: Drawn.seen still has the card, the next screen with it is no change, so Attention never hears
+    it: drawn, and no countdown. Drawn.seen is the other way stale during a hold until the acknowledgement.
+    Drawn.ack also ignores the frame number for seen, so an acknowledgement of a frame older than the hide
+    counts (read).
+  test: tests/unit/test_review_rcs01_doors.py::test_a_quick_hold_leaves_the_two_records_of_seen_agreeing
+  note: >-
+    Two owners of one thing (action-authority section 4 says none). Root fix: Drawn owns seen; hiding a card
+    clears it there with the frame number of the hide, ack ignores older frames, and Attention reads it. Needed
+    before RCR-01 relies on it. Needs a seam scenario (screen change).
+    FIXED, label root. Drawn is the one owner of seen: Drawn.hide(key) (via Attention.unsee, at the six places the session hid a card) clears it at once and records the first frame that can show the hide; Drawn.ack ignores a seen of an older frame. Attention keeps no copy (it asks Drawn; refresh/unsee only start or stop the countdown). Tests: test_a_quick_hold_leaves_the_two_records_of_seen_agreeing, test_an_acknowledgement_of_a_frame_older_than_the_hide_does_not_count (fail without the fix). Seam scenario with a real overlay not run.
+- id: RCR-10
+  title: >-
+    intake.approves assumes in front when a caller says nothing, so a door that forgets approves.
+  source: independent re-review of the RCS-01 fix (06a897b), 2026-11-25
+  module: >-
+    src/swift/intake.py (approves), src/swift/restated.py, src/swift/session.py (_fix_refused)
+  area: actions
+  severity: medium
+  product_rule: true
+  status: fixed
+  confidence: design-concern
+  evidence: >-
+    in_front defaults to True. That default is how RCS-01 happened and how RCR-05 still does. Two callers pass
+    nothing: restated.py:50 (safe today: _take_answer checks _on_screen just before, with no await between) and
+    _fix_refused. test_one_decider's stand-in ignores in_front, so no test would notice a door that drops it.
+  test: tests/unit/test_review_rcs01_doors.py::test_every_caller_of_approves_says_whether_the_thing_is_in_front
+  note: >-
+    Root fix: make in_front required, and have test_one_decider record and check it per door.
+    FIXED, label root. intake.approves takes in_front as a required keyword, with no default: a door that forgets it fails at the call. restated.py's caller passes _on_screen(q) (what _take_answer checked just before); _fix_refused passes the RCR-05 check. test_one_decider's stand-in requires in_front and refuses when it is False, as the real one does. Test: test_every_caller_of_approves_says_whether_the_thing_is_in_front (strict xfail before).

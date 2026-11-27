@@ -29,34 +29,48 @@ IMPROVE = {"origin": "scheduled", "origin_detail": "Improve speech recognition"}
 WAIT_S = 1.0
 
 
-def origin_of(record: dict[str, Any] | None) -> dict[str, str]:
-    """The origin fields of a failure card: Swift's own for the improvement pass, else none (the owner asked)."""
-    return IMPROVE if (record or {}).get("source") == "improve" else {}
+def origin_of(record: dict[str, Any] | None) -> dict[str, str | None]:
+    """The origin fields of a failure card: Swift's own for the improvement pass, else none (the owner asked).
+    Swift's own card carries no ``detail`` (RCS-06): the local log keeps it."""
+    return IMPROVE | {"detail": None} if (record or {}).get("source") == "improve" else {}
 
 
-async def show(session: Any, label: str) -> None:
-    """The Failed card for a due item labelled ``label``, once nothing is in front of it."""
-    message = outbound("error", **FAILED.as_message(), agent=None, origin="scheduled", origin_detail=label)
-    while (blocked := session._due_blocked()) is not None:
-        if blocked == "overlay":
-            logger.info("background failure dropped", why="overlay")
-            return
-        await asyncio.sleep(WAIT_S)
+async def show(session: Any, waiting: dict[int, str]) -> None:
+    """The one Failed card for the due items ``waiting`` (id: label), once nothing is in front of it: what fails
+    while it waits joins it. It waits as long as it's blocked, like a due card; dropped, it comes back at restart."""
+    try:
+        while (blocked := session._due_blocked()) is not None:
+            if blocked == "overlay":
+                logger.info("background failure dropped", why="overlay")
+                return
+            await asyncio.sleep(WAIT_S)
+        first, *more = waiting.values()
+        label = f"{first} and {len(more)} more" if more else first
+    finally:
+        waiting.clear()  # whatever fails from here on is a new card's
     with session._as(session._none):  # Swift's own: no request's thread, never in a request's replay
-        await session._send(message)
+        await session._send(outbound("error", **FAILED.as_message(), agent=None, origin="scheduled", origin_detail=label))
 
 
 def guard(session: Any) -> Any:
     """Wire it in (``backend._make_system``): returns the scheduler's ``on_fire``, and covers the later path too
     (a due card shown after the request in front ends: ``_wait_due``, ``ready``, ``screen``)."""
     show_due = session._show_queued_due
+    waiting: dict[int, str] = {}  # due items whose Failed card isn't shown yet: one card, one wait
+
+    def failed(items: list[Any], exc: Exception) -> None:
+        logger.info("background failure shown", code=FAILED.code, error=type(exc).__name__)
+        alone = not waiting
+        waiting.update((item.id, item.title) for item in items)
+        if alone and waiting:
+            session._background(show(session, waiting))
 
     async def show_queued_due() -> None:
-        labels = [item.title for item, _, _ in session._due]
+        items = [item for item, _, _ in session._due]
         try:
             await show_due()
         except Exception as exc:  # not raised into a task nobody awaits: shown, and logged by class
-            await _failed(session, labels[0] if labels else "", exc)
+            failed(items, exc)
 
     session._show_queued_due = show_queued_due
 
@@ -64,12 +78,7 @@ def guard(session: Any) -> Any:
         try:
             await session.notify_due(item, missed)
         except Exception as exc:
-            await _failed(session, item.title, exc)
+            failed([item], exc)
             raise  # the scheduler logs it, as before
 
     return fire
-
-
-async def _failed(session: Any, label: str, exc: BaseException) -> None:
-    logger.info("background failure shown", code=FAILED.code, error=type(exc).__name__)
-    session._background(show(session, label))

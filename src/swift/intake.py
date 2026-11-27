@@ -83,10 +83,11 @@ def channel(source: str, *, named: bool) -> Channel | None:
     return None
 
 
-def approves(source: str, *, named: bool, level: Level, paying: bool = False, in_front: bool = True) -> Verdict:
+def approves(source: str, *, named: bool, level: Level, in_front: bool, paying: bool = False) -> Verdict:
     """Whether a yes or "approve" from ``source`` approves something at ``level``: the one place approval is
     decided (foundation decision 10). Every door calls it; ``APPROVES`` is CLAUDE.md's table. ``in_front``: the
-    thing is on screen and in front (CLAUDE.md: nothing approves otherwise; the backend knows, so it says)."""
+    thing is on screen and in front (CLAUDE.md: nothing approves otherwise; the backend knows, so it says). Required:
+    a door that forgot it approved (RCS-01, RCR-10)."""
     if not in_front:
         return Verdict(False, "not_in_front")
     if SPOKEN_LIKE.get(source, source) == "over_speech":

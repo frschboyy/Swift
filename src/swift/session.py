@@ -154,7 +154,7 @@ from swift.attention import Attention, wait_answer
 from swift.audio.recorder import MAX_SECONDS, SAMPLE_RATE, MicError, Recorder, save_wav
 from swift.connectors.base import ConnectorError
 from swift.desktop.base import Desktop, DesktopContext
-from swift import intake
+from swift import intake, onscreen
 from swift.dialogue import Answer, Dialogue, Question, Turn, elide, reask_text
 from swift.dialogue import resolve as resolve_answer
 from swift.drawn import Drawn
@@ -812,6 +812,7 @@ class Session:
         # Holds confirm cards while the owner is away (ADR-014 §4); None: they time out as before.
         self.attention = attention
         if attention is not None:
+            attention.drawn = self._drawn  # what is seen has one owner
             # ADR-017: a countdown that runs out sets the card aside in the stack ("held"); it is
             # never approved or rejected for the owner.
             attention.on_expire = self._expire_card
@@ -1258,7 +1259,7 @@ class Session:
             return True
         if self.attention is not None:
             self.attention.set_queued(request_id, True)
-            self.attention.set_seen(request_id, False)
+            self.attention.unsee(request_id)
         if (entry := self._approval(request_id)) is not None:
             entry["queued"] = True
         logger.info("confirm card waits behind another", waiting=len(self._cards) - 1)
@@ -1430,7 +1431,7 @@ class Session:
         self._aside.append((run, request_id))
         if self.attention is not None:
             self.attention.set_queued(request_id, True)
-            self.attention.set_seen(request_id, False)
+            self.attention.unsee(request_id)
             self.attention.put_aside(request_id)  # in the stack for ``ASIDE_S`` at most, then parked
         await self._raw_send(outbound("confirm.hold", request_id=request_id, held=True))
         if self._cards:
@@ -1459,7 +1460,7 @@ class Session:
         if self._cards and self.attention is not None:
             before = self._cards[0][1]
             self.attention.set_queued(before, True)
-            self.attention.set_seen(before, False)
+            self.attention.unsee(before)
         self._cards.insert(0, entry)
         await self._show_next_card()
         await self._raw_send(outbound("confirm.hold", request_id=request_id, held=False))
@@ -2165,7 +2166,7 @@ class Session:
                     self._heard = heard
                     self._start_beside(match.remainder)
                     return
-                await self._hear_busy(heard, addressed)
+                await self._hear_busy(heard, addressed, said_at=started_at)
             elif match is not None and self._can_queue(started_at):
                 await self._queue_wake(heard, match, audio, ended_at)
             else:
@@ -2195,8 +2196,8 @@ class Session:
         if peeked is None or ended_at - peeked > PEEK_SHOWN_S:
             await self._signal_heard("wake")
         record: dict[str, Any] = {
-            "source": "wake", "executor": getattr(self.executor, "name", "?"), "stt_ms": heard.stt_ms, **back,
-        }
+            "source": "wake", "executor": getattr(self.executor, "name", "?"), "stt_ms": heard.stt_ms, **back, "said_at": started_at,
+        }  # said_at: words begun before a card was drawn are not for it (RCR-02)
         if not match.remainder:
             record["greeted"] = self._greet()
         self._wake_launch(heard, match, audio, ended_at, record)
@@ -2400,7 +2401,7 @@ class Session:
         )
         return voice_idle and self._front_busy() and started
 
-    async def _hear_busy(self, heard: Transcription, match: WakeMatch | None) -> None:
+    async def _hear_busy(self, heard: Transcription, match: WakeMatch | None, said_at: float | None = None) -> None:
         """Hands-free during a run: the mid-run phrases, and answers on a confirm card.
 
         An open microphone mostly hears other speech, so anything that isn't one of these
@@ -2444,7 +2445,7 @@ class Session:
             if entry is not None:
                 entry["hands_free"] = True
                 await self._answer_text(open_request, entry, text, self._confirm_phase(open_request),
-                                        source="beside", named=True)
+                                        source="beside", named=True, said_at=said_at)
             return
         self._heard = heard
         if open_request is not None:
@@ -2453,7 +2454,7 @@ class Session:
                 return
             entry["hands_free"] = True
             await self._answer_text(open_request, entry, text, self._confirm_phase(open_request),
-                                    source="beside", named=match is not None)
+                                    source="beside", named=match is not None, said_at=said_at)
         elif decision.action in HANDS_FREE_MIDRUN:
             await self._midrun_text(text, self._run_phase, source="beside", named=match is not None)
         elif decision.action == "approve" and self._fix_offer is not None:
@@ -2697,7 +2698,7 @@ class Session:
             await self._close_followup()
         self._drop_question()
         started = self._heard_at = clock.now()
-        fix, self._fix_offer = self._fix_offer, None
+        fix, self._fix_offer, said_when = self._fix_offer, None, record.pop("said_at", started)  # RCR-02
         if self.desktop is not None and record.get("source") in ("voice", "debug.ask", "retry", "wake", "beside", "typed"):
             # Where the owner is when they start speaking, read while they talk.
             self._context = asyncio.create_task(self._read_context())
@@ -2729,7 +2730,7 @@ class Session:
                 # needs the name in the same breath, so this passes no name.
                 run.title, record["status"], record["route"] = "", "done", "control"
                 with self._as(self._focus or self._none):
-                    await self._hear_busy(replace(self._heard, text=transcript) if self._heard else Transcription(transcript, 0, 0.0), None)
+                    await self._hear_busy(replace(self._heard, text=transcript) if self._heard else Transcription(transcript, 0, 0.0), None, said_when)
                 return
             if record.get("named") and self._open_confirm() is not None and not self._new_request(transcript, strict=True):
                 # "Hey Swift" ... "make it Friday": a change to the card, with the name said just before.
@@ -2737,7 +2738,7 @@ class Session:
                 with self._as(self._focus or self._none):
                     await self._hear_busy(
                         replace(self._heard, text=transcript) if self._heard else Transcription(transcript, 0, 0.0),
-                        WakeMatch(NAME, transcript),
+                        WakeMatch(NAME, transcript), said_when,
                     )
                 return
             if record.get("source") in FRESH_SOURCES:
@@ -3530,7 +3531,7 @@ class Session:
                 await self._reask(q)
             case "wait":
                 await self._reask(q, f"Okay, take your time. {q.text}")  # the question stays (D-02)
-            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record)):
+            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record, in_front=self._on_screen(q))):
                 if again == "yes":  # the request said again (A7, check 204; the owner's A+B of 2026-11-14)
                     self._settle(q, Answer("yes", named=named))
                 else:
@@ -3766,8 +3767,8 @@ class Session:
         due card leaves the schedule once drawn (B-03), and one it didn't draw waits in the stack (O-08)."""
         seen, drawn, refused, rest = self._drawn.ack(screen)
         self._sync_answer_capture()  # the question may have come into view or left it (OWN-04)
-        for key, visible in seen if self.attention is not None else ():
-            self.attention.set_seen(key, visible)  # type: ignore[union-attr]
+        for key, _ in seen if self.attention is not None else ():
+            self.attention.refresh(key)  # type: ignore[union-attr]
         for item, _, _ in drawn if self.system is not None else ():
             self.system.scheduler.shown(item.id)  # type: ignore[union-attr]
         if drawn:
@@ -3881,9 +3882,8 @@ class Session:
 
     def _fix_refused(self, offered: str | None, on_card: str | None, source: str, *, named: bool) -> str | None:
         """Why a yes from ``source`` can't take the correction offered on ``offered``'s card, or None if it can."""
-        if offered != on_card:
-            return FIX_HIDDEN_HINT
-        return None if intake.approves(source, named=named, level=1).allowed else TYPED_YES_HINT
+        verdict = intake.approves(source, named=named, level=1, in_front=offered == on_card and onscreen.present(self))
+        return None if verdict.allowed else FIX_HIDDEN_HINT if verdict.reason == "not_in_front" else TYPED_YES_HINT
 
     def _answer_fix(
         self, decision: Route, fix: tuple[str, str | None, float] | None, record: dict[str, Any], run: Run, said: str,
@@ -4264,7 +4264,7 @@ class Session:
         """The overlay went (closed, reloading, crashed): nothing is drawn, so no card counts down (O-01)."""
         shown = self._open_confirm()
         if shown is not None and self.attention is not None:
-            self.attention.set_seen(shown, False)
+            self.attention.unsee(shown)
         # A due card sent and not confirmed may never have been drawn: back in line for the next overlay.
         self._due = self._drawn.gone() + self._due
         self._sync_answer_capture()  # no question is drawn either
@@ -4318,9 +4318,10 @@ class Session:
         for request_id in changed:
             if held:
                 # Hidden: back, it counts down again only once the overlay says it drew it.
-                self.attention.set_seen(request_id, False)
+                self.attention.unsee(request_id)
             if (entry := self._approval(request_id)) is not None and held:
                 entry[f"held_{why}"] = entry.get(f"held_{why}", 0) + 1  # held_away, or held_call (A3)
+                entry.pop("held", None)  # a "say it again" asked before the hold is gone with the card (RCR-08)
             logger.info("confirm card held" if held else "confirm card back", why=why)
             if not held and (run := self._owner_of(request_id)) is not None and run is self._focus:
                 # Draw it again from the start: the overlay may have moved on while it was hidden
@@ -4641,7 +4642,7 @@ class Session:
 
     async def _answer_by_voice(self, request_id: str) -> None:
         """Push-to-talk on an open confirm card: approve, reject, or stop the run."""
-        entry = self._approval(request_id)
+        entry, pressed = self._approval(request_id), clock.now()
         assert entry is not None and self._record is not None
         capture: dict[str, Any] = {"id": f"{self._record['id']}-c{len(entry.get('heard', [])) + 1}"}
 
@@ -4653,7 +4654,7 @@ class Session:
             return
         if text is None:
             return
-        await self._answer_text(request_id, entry, text, phase, source="voice", named=False)  # the hotkey: a gesture
+        await self._answer_text(request_id, entry, text, phase, source="voice", named=False, said_at=pressed)  # the hotkey: a gesture
 
     def _confirm_phase(self, request_id: str) -> Callable[..., Awaitable[None]]:
         async def phase(name: str, text: str = "") -> None:
@@ -4662,10 +4663,10 @@ class Session:
         return phase
 
     async def _answer_text(
-        self, request_id: str, entry: dict[str, Any], text: str, phase: Callable[..., Awaitable[None]], *, source: str, named: bool,
+        self, request_id: str, entry: dict[str, Any], text: str, phase: Callable[..., Awaitable[None]], *,
+        source: str, named: bool, said_at: float | None = None,
     ) -> None:
-        """What was said or typed on an open confirm card: approve, reject, stop, show / hide, or a hint.
-        ``intake.approves`` decides an "approve" (the hotkey is a gesture: foundation decision 3)."""
+        """Said or typed on an open card: approve, reject, stop, show / hide, a hint. ``intake.approves`` decides an approve."""
         entry.setdefault("heard", []).append(text)
         if request_id not in self._confirm_ids:  # answered by click meanwhile
             return
@@ -4681,12 +4682,12 @@ class Session:
                     owner.record["paused"] = True  # kept as unfinished; "go on" picks it up
                 owner.task.cancel()
             return
-        decision = (self.router or default_router)(text)
+        decision, held = (self.router or default_router)(text), entry.pop("held", None)  # a refused yes ends "say it again"
         if decision.route == "control" and decision.action == "approve" and not (
-                verdict := intake.approves(source, named=named, level=intake.CARD)).allowed:
-            await phase("hint", TYPED_APPROVE_HINT if verdict.reason == "typed" else HANDS_FREE_APPROVE_HINT)
+                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=onscreen.card(self, request_id, said_at=said_at))).allowed:
+            logger.info("approval refused", reason=verdict.reason, source=source)  # RCS-01: a card not on screen and in front
+            await phase("hint", refused.card_hint(verdict.reason, TYPED_APPROVE_HINT, HANDS_FREE_APPROVE_HINT))
             return
-        held = entry.pop("held", None)
         if decision.route == "control" and decision.action == "approve" and held is None:
             if (doubt := self._approval_doubt(self._heard)) is not None:
                 # Approving is the one answer a mishearing can't undo: ask once more. Rejecting,

@@ -11,16 +11,24 @@ from typing import Any
 
 from loguru import logger
 
-from swift import intake
+from swift import intake, onscreen
 
 STILL_WAITING = "Still waiting: click again to approve."  # a click the backend saw off the front
+# Said or pressed while the card wasn't on screen and in front (held, not drawn yet, or another card): saying the
+# same words again would be refused again, so the hint says why instead (RCR-07).
+NOT_SHOWN = "Not approved: this card wasn't on screen when you answered. Answer it again while you can see it."
+
+
+def card_hint(reason: str | None, typed_hint: str, hands_free_hint: str) -> str:
+    """What a card says when ``intake.approves`` refused an approve on it."""
+    return NOT_SHOWN if reason == "not_in_front" else typed_hint if reason == "typed" else hands_free_hint
 
 
 async def click(session: Any, request_id: str, approve: bool, source: str) -> bool:
     """A click on a card's Approve: True when it was refused (the card is brought forward instead)."""
     if not approve or source != "click":
         return False  # the other doors already asked ``approves`` about the card in front
-    in_front = request_id == session._open_confirm() and not (session.attention is not None and session.attention.held)
+    in_front = onscreen.card(session, request_id, clicked=True)
     verdict = intake.approves(source, named=False, level=intake.CARD, in_front=in_front)
     if verdict.allowed:
         return False

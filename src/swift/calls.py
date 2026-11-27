@@ -31,6 +31,8 @@ from swift.ipc.protocol import outbound
 POLL_S = 2.0
 # The key closes between an app's prompts: a call is over only after this long without it.
 OUT_S = 5.0
+# A probe that takes longer than this is hung (RCS-04): the last state is kept and no second probe starts on top of it.
+PROBE_S = 10.0
 # A key opened longer ago than this is left behind by a crash, not a call (review 7ab2b70 finding 3).
 STALE_S = 4 * 3600
 _EPOCH_1601 = 11644473600  # seconds from FILETIME's 1601 to Unix time
@@ -145,25 +147,35 @@ class CallWatch:
     """Polls the probe; tells ``on_change(in_call, seconds)`` when a call starts (0) and when it ends (how long)."""
 
     def __init__(self, probe: Probe, on_change: Callable[[bool, float], Awaitable[None]], *,
-                 clock: Callable[[], float] = time.time, out_s: float = OUT_S) -> None:
+                 clock: Callable[[], float] = time.time, out_s: float = OUT_S, probe_s: float = PROBE_S) -> None:
         self.probe = probe
         self.on_change = on_change
         self.clock = clock
         self.out_s = out_s
+        self.probe_s = probe_s
+        self._probe: asyncio.Future[bool] | None = None  # the probe still running in its thread
         self.in_call = False
         self._since = 0.0
         self._quiet: float | None = None
         self._failing: str | None = None  # the probe's last error class: logged once, not every 2 s
 
     async def poll(self) -> None:
+        if self._probe is None:
+            self._probe = asyncio.ensure_future(asyncio.to_thread(self.probe.in_call))  # ~20-50 ms of registry and processes
         try:
-            now_on = await asyncio.to_thread(self.probe.in_call)  # ~20-50 ms of registry and processes
+            now_on = await asyncio.wait_for(asyncio.shield(self._probe), self.probe_s)
+        except asyncio.TimeoutError:  # hung: keep the last state; the next poll waits on the same probe
+            if self._failing != "Timeout":
+                self._failing = "Timeout"
+                logger.warning("call probe slow", error="Timeout")
+            return
         except Exception as exc:  # a failed probe keeps the last state
+            self._probe = None
             if type(exc).__name__ != self._failing:
                 self._failing = type(exc).__name__
                 logger.warning("call probe failed", error=self._failing)
             return
-        self._failing = None
+        self._probe, self._failing = None, None
         now = self.clock()
         if now_on:
             self._quiet = None

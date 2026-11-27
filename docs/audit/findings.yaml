@@ -1842,6 +1842,30 @@
     joins a moment later"'
   note: Reproduced (todo test fails with actual ['b']). Polish. The fix keeps the earlier fresh ids that are still
     inside freshUntil.
+- id: REV-TYPE-01
+  title: 'A text box that had the keyboard and whose window went without a blur (Alt+F4, or a window destroyed some other way) is not reopened by the next press of the typing key: the press only closes a box that is gone.'
+  source: review of claude/typing-fixes-ed9469, 2026-11-26
+  module: overlay/src/main.ts (toggleTyping)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'toggleTyping decides from typeFocused, set by the box''s type-focus and cleared only by closeTyping; a window that dies without type-close leaves it set, so the next press runs closeTyping (close_pane on nothing) and the owner must press again. Reproduced on the real main.ts: after type-focus and no blur, the press sends close pane-type, not open. The TYPE-07/HA-UI-06 re-ask covers only a box that never said type-focus. Whether Alt+F4 sends a blur on the real PC is still unproven (HA-UI-06).'
+  test: 'overlay/tests/typing-usability.test.ts::"REV-TYPE-01: a box that had the keyboard and whose window died unreported opens on the next press"'
+  note: 'todo test on the real main.ts.'
+- id: REV-TYPE-02
+  title: 'Claimed: a press while the text box asks for the keyboard again closes the box, and the window being built comes up unwanted, because the re-ask calls open_pane outside PaneSync and without typeOpening.'
+  source: review of claude/typing-fixes-ed9469, 2026-11-26
+  module: overlay/src/main.ts (toggleTyping, paneHost.open)
+  area: screen
+  severity: low
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Not reproduced 2026-11-28 at 0b61970: the re-ask calls paneHost.open, which sets typeOpening for a type pane before open_pane and clears it when it answers, so a press meanwhile is ignored (the review''s test passes with a 150 ms build). Other closers checked while a re-ask builds: Esc does not close the box; type-close and type-send need a window, and a stale entry has none; the stray sweep skips pane-type, which PaneSync still shows. The re-ask is outside PaneSync, which is true, but no path found closes the box during it.'
+  test: 'overlay/tests/typing-usability.test.ts::"REV-TYPE-02: a press while the keyboard is being asked for is the same press, not close"'
+  note: 'Kept as a passing guard test, not todo. Reopen with a path that closes the box while a re-ask builds.'
 - id: HA-UI-06
   title: A pane window closed outside PaneSync (Alt+F4 on the focused text box, or a WebView crash) stays in Rust's
     Panes map, so open_pane for that label returns Ok without opening anything.

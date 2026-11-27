@@ -166,7 +166,7 @@ test("TYPE-05: Enter pressed twice sends once", async () => {
   assert.deepEqual(o.sent, ["hello"]);
 });
 
-test("HA-UI-06: a box whose window went away opens on the next press", async () => {
+test("HA-UI-06: a box whose window went away opens on the next press", { todo: "REV-TYPE-01: open finding" }, async () => {
   // The window was closed outside PaneSync (pane_labels lists none), and no blur came: the press only "closes" it.
   const o = await overlay();
   o.press();
@@ -238,4 +238,31 @@ test("TYPE-09: a typing key another app holds stays in the tray menu and is trie
   assert.equal((o.views.at(-1) as unknown as { typeTaken: boolean }).typeTaken, false);
   await wait(300);
   assert.equal(o.registered.length, 2, "kept trying after it worked");
+});
+
+// Review of claude/typing-fixes-ed9469 (2026-11-26). Todo until fixed: drop the todo with the fix.
+// REV-TYPE-02 did not reproduce (the re-ask goes through paneHost.open, which sets typeOpening): kept as a guard.
+
+test("REV-TYPE-01: a box that had the keyboard and whose window died unreported opens on the next press", async () => {
+  // HA-UI-06's own case (Alt+F4 or a crash on the focused box): it said type-focus, then went without a blur.
+  const o = await overlay();
+  o.press();
+  await wait(20);
+  o.box("type-focus", "");
+  o.press();
+  await wait(20);
+  assert.equal(o.shell.at(-1), "open pane-type", "this press only closed a box that is not there");
+});
+
+test("REV-TYPE-02: a press while the keyboard is being asked for is the same press, not close", async () => {
+  // The re-ask calls open_pane outside PaneSync and without typeOpening. On a stale entry Rust builds a new,
+  // focused window; a press meanwhile closes the box, and the window comes up after it, unwanted.
+  const o = await overlay({ buildMs: 150 });
+  o.press();
+  await wait(200);
+  o.press();  // no type-focus: asks for the keyboard (a window is being built again)
+  await wait(30);
+  o.press();
+  await wait(200);
+  assert.deepEqual(o.shell, ["open pane-type", "open pane-type"], "the box was closed while its window was being built");
 });

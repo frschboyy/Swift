@@ -176,3 +176,30 @@ def test_whole_quoted_words_still_count(command):
     from swift.executors.step_grant import reversible
 
     assert reversible(command)  # PLAN-08's fix refuses only words joined from pieces
+
+
+# ---- independent review of PLAN-05/07/08's fixes, 2026-11-28 ---------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="PLAN-09: ls/dir is Get-ChildItem in PowerShell; a provider drive prints secrets")
+@pytest.mark.parametrize("command", ["ls env:", "dir env:", "ls env:GH_TOKEN", "ls variable:", "ls HKCU:", "ls Cert:"])
+def test_a_powershell_drive_is_not_a_plain_place(command):
+    from swift.executors.step_grant import reversible
+
+    assert not reversible(command)  # a covered command may run as PowerShell (COMMAND_TOOLS); env: lists every token
+
+
+@pytest.mark.xfail(strict=True, reason="PLAN-10: a covered git command runs code another folder's .git/config names")
+@pytest.mark.parametrize("command", ["git -C Downloads/thing status", "git -C x diff --stat", "git -C x add -A"])
+def test_git_in_another_folder_is_not_covered(command):
+    from swift.executors.step_grant import reversible
+
+    assert not reversible(command)  # core.fsmonitor / filter / textconv there run with no card of their own
+
+
+@pytest.mark.xfail(strict=True, reason="PLAN-11: gh repo view HOST/OWNER/REPO contacts the host the worker named")
+@pytest.mark.parametrize("command", ["gh repo view example.invalid/a/b", "gh repo view evil.example/owner/repo"])
+def test_gh_repo_view_names_no_other_host(command):
+    from swift.executors.step_grant import reversible
+
+    assert not reversible(command)  # gh sent POST https://example.invalid/api/graphql

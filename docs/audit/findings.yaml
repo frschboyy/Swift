@@ -4206,7 +4206,7 @@
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: partial
   confidence: confirmed
   evidence: Ran - in a scratch folder, a repo with core.fsmonitor set to a command that writes a marker file; the
     covered 'git -C evil status' wrote the marker. reversible is True for 'git -C evil status', 'git status', 'git add
@@ -4219,6 +4219,7 @@
     none of core.fsmonitor, core.hooksPath, filter.*, diff.*.textconv, core.sshCommand, core.pager; or run covered git
     with GIT_CONFIG_COUNT overrides that turn those off. Partial clones fetching missing objects on log/diff were not
     checked.
+    PARTIAL (claude/fix-plan-09-11, 2026-11-28) - root for another folder - a covered git takes no -C (nor any leading option), and the step tool no longer tells the worker to use git -C. Left - in the run's own folder its repository's own hooks and filters still run, which step_grant accepts as the owner's; checking that config, or GIT_CONFIG_COUNT overrides, would close it. Product rule - needs re-review by someone other than its author.
 - id: PLAN-11
   title: A step or plan card covers "gh repo view HOST/OWNER/REPO", which contacts whatever host the worker names.
   source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28

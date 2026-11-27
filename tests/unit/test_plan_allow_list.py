@@ -15,11 +15,12 @@ COVERED = [
     "git init", "git init notes", "git add notes.md", "git add -A", "git status", "git status -s", "git log --oneline",
     "git diff --stat", "git show --stat HEAD~1", 'git commit -m "First notes"', 'git commit -a -m "More"', "git remote -v",
     "git remote add origin https://github.com/someone/notes.git", "git remote add o git@github.com:someone/notes.git",
-    "git -C C:/p status", 'git -C "C:/My notes" add a.md', "GIT.EXE status", "mkdir a", "mkdir -p a/b", "ls", "ls -la src",
+    "GIT.EXE status", "mkdir a", "mkdir -p a/b", "ls", "ls -la src",
     "dir src", "pwd", "gh auth status", "gh repo view", "gh repo view someone/notes",
 ]
 ASKS = [
     # PLAN-07 reproductions and their relatives
+    "git -C C:/p status", 'git -C "C:/My notes" add a.md',  # PLAN-10: only in the run's own folder
     "git remote -v remove origin", "git remote -v update", "git remote -v x", "git remote", "git remote remove origin",
     "git remote set-url origin https://x.example/y", "git remote add --fetch o https://x.example/y",
     "git remote add o //x.example/y", "git remote add o ext::sh", "git remote add o file:///x", "git remote add o /x",

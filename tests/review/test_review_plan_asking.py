@@ -149,7 +149,6 @@ def test_a_powershell_drive_is_not_a_plain_place(command):
     assert not reversible(command)  # a covered command may run as PowerShell (COMMAND_TOOLS); env: lists every token
 
 
-@pytest.mark.xfail(strict=True, reason="PLAN-10: a covered git command runs code another folder's .git/config names")
 @pytest.mark.parametrize("command", ["git -C Downloads/thing status", "git -C x diff --stat", "git -C x add -A"])
 def test_git_in_another_folder_is_not_covered(command):
     from swift.executors.step_grant import reversible

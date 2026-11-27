@@ -10,7 +10,8 @@ shortcut: a short allowlist, so most commands still ask; widen it only with the 
 command shape at a time, each with a test that its destructive forms stay out.
 
 Not stopped, on purpose: an allowed ``git commit`` (or ``git add``) still runs the hooks and filters the
-owner's own repository already has (husky and the like). The owner saw that exact command on the card.
+owner's own repository already has (husky and the like), in the run's own folder only: ``-C`` never counts, since
+another folder's ``.git/config`` names code of its own (PLAN-10). The owner saw that exact command on the card.
 What is stopped is a step installing new ones: ``git init --template`` would let a later commit in the
 same step run code with no card.
 """
@@ -67,11 +68,9 @@ def _args(args: list[str], opts: set[str], most: int = 8) -> bool:
 
 
 def _git(words: list[str]) -> bool:
-    if words[:1] == ["-C"]:  # in another folder; "-c" sets config that can run code: never
-        if len(words) < 3 or not _path(words[1]):
-            return False
-        words = words[2:]
-    if not words:
+    # Only in the run's own folder: another folder's .git/config (core.fsmonitor, filters, textconv) runs its own
+    # code, so "-C" never counts (PLAN-10), nor "-c", which sets such config.
+    if not words or words[0].startswith("-"):
         return False
     sub, args = words[0].lower(), words[1:]
     if sub == "remote":

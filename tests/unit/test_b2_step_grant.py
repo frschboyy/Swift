@@ -19,7 +19,7 @@ COMMANDS = ["git init", "git add notes.md", 'git commit -m "First notes"']
 @pytest.mark.parametrize("command", [
     "git init", "git add notes.md", 'git commit -m "First notes"', "git status", "mkdir notes",
     "git remote add origin https://github.com/someone/notes.git", "git remote add origin git@github.com:someone/notes.git",
-    "GIT.EXE status", "git -C C:/Users/someone/Documents/notes init", 'git -C "C:/My notes" add notes.md',
+    "GIT.EXE status",
 ])
 def test_plain_commands_swift_knows_can_be_undone_are_reversible(command: str) -> None:
     assert reversible(command)
@@ -41,6 +41,7 @@ def test_plain_commands_swift_knows_can_be_undone_are_reversible(command: str) -
     "git diff --out=notes.md", "git commit --forc", "git add -fA notes.md", "git add -Af notes.md",
     # config that can run code, a folder flag with nothing after it
     "git -c core.sshCommand=evil status", "git -C", "git -C notes",
+    "git -C C:/Users/someone/Documents/notes init", 'git -C "C:/My notes" add notes.md',  # PLAN-10: own folder only
     # unknown
     "foo", "python script.py", "npm install", "",
 ])

@@ -4389,7 +4389,8 @@
   test: tests/unit/test_review_rcs01_doors.py::test_every_caller_of_approves_says_whether_the_thing_is_in_front
   note: >-
     Root fix: make in_front required, and have test_one_decider record and check it per door.
-    FIXED, label root. intake.approves takes in_front as a required keyword, with no default: a door that forgets it fails at the call. restated.py's caller passes _on_screen(q) (what _take_answer checked just before); _fix_refused passes the RCR-05 check. test_one_decider's stand-in requires in_front and refuses when it is False, as the real one does. Test: test_every_caller_of_approves_says_whether_the_thing_is_in_front (strict xfail before).- id: RCS-07
+    FIXED, label root. intake.approves takes in_front as a required keyword, with no default: a door that forgets it fails at the call. restated.py's caller passes _on_screen(q) (what _take_answer checked just before); _fix_refused passes the RCR-05 check. test_one_decider's stand-in requires in_front and refuses when it is False, as the real one does. Test: test_every_caller_of_approves_says_whether_the_thing_is_in_front (strict xfail before).
+- id: RCS-07
   title: A call probe that raises TimeoutError is never run again, so the call state is stuck until restart.
   source: independent re-review of the RCS-04 fix (b54de9d), 2026-11-28
   module: src/swift/calls.py CallWatch.poll

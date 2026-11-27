@@ -710,14 +710,27 @@ const confirmOpen = (): boolean => pres.pendingConfirm !== null && pres.held ===
 function toggleTyping(): void {
   if (typing) {
     if (typeOpening) return;  // TYPE-02: the window is still being built; a second press isn't "close"
-    if (!typeFocused && !typing.fix && paneWindows) {
-      // TYPE-07: open without the keyboard (Windows refused it, or the window died): this press takes it. The next closes.
+    // TYPE-07: open without the keyboard (Windows refused it, or the window died): this press takes it. The next closes.
+    const takeKeyboard = (): void => {
       typeFocused = true;
       const spec = wanted().find((s) => s.kind === "type");
       if (spec) void paneHost.open(spec).catch(() => { typeFocused = false; });
-      return;
+    };
+    if (typing.fix || !paneWindows) closeTyping();
+    else if (!typeFocused) takeKeyboard();
+    else {
+      // REV-TYPE-01: it had the keyboard, but its window may have gone without a blur (Alt+F4): look before closing.
+      typeOpening = true;  // a press while we look is this press again
+      const label = Panes.paneLabel("type");
+      void invoke<string[]>("pane_labels")
+        .then((open) => open.includes(label), () => true)  // an older shell can't say: close, as before
+        .then((there) => {
+          typeOpening = false;
+          if (!typing) return;
+          if (there) closeTyping();
+          else takeKeyboard();  // open_pane forgets the stale entry and builds a new box
+        });
     }
-    closeTyping();
     return;
   }
   typeFocused = false;

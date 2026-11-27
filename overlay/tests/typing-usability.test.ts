@@ -42,10 +42,11 @@ async function overlay({ buildMs = 0, connected = true, takenFor = 0, hello = fa
   const views: { draft: string; notice?: string }[] = [];
   const sent: string[] = [];
   const registered: string[] = [];
+  const windows = new Set<string>();  // the pane windows there now, as pane_labels lists them
   let next = 1;
   const invoke = async (cmd: string, a: Record<string, never> = {}): Promise<unknown> => {
-    if (cmd === "open_pane") { shell.push(`open ${a.label}`); await wait(buildMs); return null; }
-    if (cmd === "close_pane") shell.push(`close ${a.label}`);
+    if (cmd === "open_pane") { shell.push(`open ${a.label}`); await wait(buildMs); windows.add(a.label); return null; }
+    if (cmd === "close_pane") { shell.push(`close ${a.label}`); windows.delete(a.label); }
     if (cmd === "plugin:event|listen") listeners.set(a.event, [...(listeners.get(a.event) ?? []), a.handler]);
     if (cmd === "plugin:event|emit_to" && a.event === "pane") views.push((a.payload as { view: { draft: string } }).view);
     if (cmd === "backend_info") return { port: 1, token: "" };
@@ -55,7 +56,7 @@ async function overlay({ buildMs = 0, connected = true, takenFor = 0, hello = fa
       // Another app has the key for the first `takenFor` tries.
       return spec && registered.length <= takenFor ? [{ name: "type", spec, reason: "in_use", detail: "taken" }] : [];
     }
-    if (cmd === "pane_labels") return [];
+    if (cmd === "pane_labels") return [...windows];
     if (cmd === "get_prefs") return { anchor: "bottom-center", smart: true };
     if (cmd === "get_placement") return { anchor: "bottom-center", flipped: false };
     if (cmd === "overlay_ready") return { startup_ms: 1, backend_ms: 1 };
@@ -102,6 +103,8 @@ async function overlay({ buildMs = 0, connected = true, takenFor = 0, hello = fa
     press: (name = "type"): void => { emit("hotkey", { name, state: "down" }); emit("hotkey", { name, state: "up" }); },
     /** What the text box's window says to the overlay. */
     box: (action: string, text: string): void => emit("pane-action", { label: "pane-type", action, text }),
+    /** A pane window goes without telling anyone (Alt+F4 with no blur, or a crash that takes the window). */
+    die: (label: string): void => void windows.delete(label),
   };
 }
 
@@ -238,4 +241,32 @@ test("TYPE-09: a typing key another app holds stays in the tray menu and is trie
   assert.equal((o.views.at(-1) as unknown as { typeTaken: boolean }).typeTaken, false);
   await wait(300);
   assert.equal(o.registered.length, 2, "kept trying after it worked");
+});
+
+// Review of claude/typing-fixes-ed9469 (2026-11-26). Todo until fixed: drop the todo with the fix.
+// REV-TYPE-02 did not reproduce (the re-ask goes through paneHost.open, which sets typeOpening): kept as a guard.
+
+test("REV-TYPE-01: a box that had the keyboard and whose window died unreported opens on the next press", async () => {
+  // HA-UI-06's own case (Alt+F4 or a crash on the focused box): it said type-focus, then went without a blur.
+  const o = await overlay();
+  o.press();
+  await wait(20);
+  o.box("type-focus", "");
+  o.die("pane-type");
+  o.press();
+  await wait(20);
+  assert.equal(o.shell.at(-1), "open pane-type", "this press only closed a box that is not there");
+});
+
+test("REV-TYPE-02: a press while the keyboard is being asked for is the same press, not close", async () => {
+  // The re-ask calls open_pane outside PaneSync and without typeOpening. On a stale entry Rust builds a new,
+  // focused window; a press meanwhile closes the box, and the window comes up after it, unwanted.
+  const o = await overlay({ buildMs: 150 });
+  o.press();
+  await wait(200);
+  o.press();  // no type-focus: asks for the keyboard (a window is being built again)
+  await wait(30);
+  o.press();
+  await wait(200);
+  assert.deepEqual(o.shell, ["open pane-type", "open pane-type"], "the box was closed while its window was being built");
 });

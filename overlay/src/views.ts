@@ -216,8 +216,8 @@ export function historyPanel(v: HistoryView, h: HistoryHandlers): HTMLElement {
     el("ul", { class: "history-list" },
       ...(v.pins.length ? [label("Pinned"), ...v.pins.map((p) => row(p.id, p.title, p.line, "pin", true))] : []),
       ...days),
-    empty ? el("p", { class: "history-empty" }, "Nothing yet since Swift started.") : null,
-    el("footer", { class: "stack-foot" }, "Kept until Swift restarts"));
+    empty ? el("p", { class: "history-empty" }, "Nothing yet.") : null,
+    el("footer", { class: "stack-foot" }, "Researched answers can stay after a restart; Swift's own don't"));
 }
 
 // ---- the live view (ADR-017 §7) ----------------------------------------------------------

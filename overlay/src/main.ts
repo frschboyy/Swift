@@ -1029,6 +1029,10 @@ async function trayAction(op: string, value?: string): Promise<void> {
       tray = null;
       client.send({ type: "recordings", data: { action: "clear" } });
       break;
+    case "clear-answers":  // ADR-022: the kept answers (History and pins), deleted
+      tray = null;
+      client.send({ type: "recordings", data: { action: "clear_answers" } });
+      break;
     case "quit":
       void invoke("quit_app").catch(() => {});
       return;

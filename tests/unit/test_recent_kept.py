@@ -5,13 +5,14 @@ import time
 from types import SimpleNamespace
 
 from swift import recent
-from swift.session import MAX_RUNS
+from swift.ipc.protocol import Message
+from swift.session import MAX_RUNS, Run
 
 
-def _run(n: int) -> SimpleNamespace:
-    answer = SimpleNamespace(type="result", data={"status": "done", "summary": f"answer {n}"})
-    return SimpleNamespace(answer=answer, alive=False, ui_id=f"r{n}", started_ms=int(time.time() * 1000) + n,
-                           title=f"request {n}", summary="", words="", thread=f"t{n}")
+def _run(n: int) -> Run:
+    run = Run(ui_id=f"r{n}", started_ms=int(time.time() * 1000) + n, title=f"request {n}", thread=f"t{n}", ended=1.0)
+    run.answer = Message("result", {"status": "done", "summary": f"answer {n}"})
+    return run
 
 
 def _session() -> SimpleNamespace:
@@ -25,9 +26,9 @@ def test_the_gone_list_stays_short_and_the_kept_one_reopens_older_answers():
         session._gone.append(run)
     assert list(session._gone) == runs[-MAX_RUNS:]  # "stop the research one" still sees only the last few
     assert len(session._gone.kept) == 10
-    brought: list[SimpleNamespace] = []
+    brought: list[Run] = []
 
-    async def bring(run: SimpleNamespace) -> bool:
+    async def bring(run: Run) -> bool:
         brought.append(run)
         return True
 

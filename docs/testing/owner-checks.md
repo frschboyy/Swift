@@ -3105,7 +3105,7 @@ folder (then steps in), Left closes it (or steps out), Enter opens. There is nev
 2. Say "Hey Swift, what did you find about tea?". Then "Hey Swift, what did you find about the moon landing?"
 
 You should see: the tea answer again as a Done card, at once (no Working card, nothing runs again); for the moon
-landing, "I haven't found anything about “the moon landing” since Swift started." (answers aren't kept after a restart).
+landing, "I haven't kept anything about “the moon landing”." (After a restart the tea answer is still there: see check answer-retention-cca1ef-1.)
 
 <a id="check-438"></a>**Check 438. Captions turn on by themselves when the sound is muted or Live captions runs (A6)**
 1. If you ever said "captions on" or "captions off", note it: your words win, so this check needs neither said.
@@ -3658,3 +3658,36 @@ labels still change. Nothing here ever moves a button you were about to press: a
 grows or fades in because of these.
 
 The report checks: nothing (LOOK).
+
+<a id="check-answer-retention-cca1ef-1"></a>**Check answer-retention-cca1ef-1. A worker's answers and pins survive a restart, marked as from before (A1, A4; ADR-022)**
+1. Ask two research questions (tea, then coffee). On the tea answer's card, or in History, **Pin** it. Leave the
+   coffee answer on screen.
+2. Say "Hey Swift, what time is it?", then "Hey Swift, remember that my test word is marmalade", and **Pin** that answer.
+3. Quit Swift from the tray and start it again.
+4. Look at the pin shelf and History. Click the pinned tea answer. Type a reply to it: "what did I ask you about
+   coffee?" Click the tea pin again, mumble a reply so Swift asks you to say it again, then hold the hotkey and say
+   "what did I ask you about coffee?" Then say "Hey Swift, what did you find about coffee?"
+5. Open `%LOCALAPPDATA%\Swift\answers.json` in Notepad and look for "marmalade".
+
+You should see: step 2, pinning the marmalade answer says "Pinned until Swift restarts…" on its card; after the
+restart, the tea pin is on the shelf and coffee is in History, but not the time or the marmalade answer; opening the
+pin shows its card with "From before Swift restarted · (the day and time)" and nothing runs; neither reply's answer knows
+about coffee or tea (each started a new conversation); the spoken coffee reply starts "From before Swift
+restarted:"; "marmalade" isn't in the file. (B12's "Open the answer" after a restart isn't built: there is no watch to
+press it on. A calendar or contact detail inside a worker's answer is in the file: that is expected.)
+
+<a id="check-answer-retention-cca1ef-2"></a>**Check answer-retention-cca1ef-2. Clear kept answers asks first, and keeping nothing (ADR-022)**
+1. With a pin and some History (check answer-retention-cca1ef-1), open the tray pane and click **Clear kept answers**.
+2. On its card, click **Reject**. Look at the shelf and History.
+3. Start a long research request, then **Clear kept answers** again. While its card is up, type "approve", then say "yes"
+   without Swift's name, then click **Approve**.
+4. When the research ends, look at History. Restart Swift and look again.
+5. Quit Swift. In `config.yaml` set `answers: keep_days: 0`, start Swift, ask for research, pin its answer, restart.
+6. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for any word of an answer or of your requests.
+
+You should see: step 1, a card "Delete N kept answers?" naming how many are pinned and that it can't be undone, and
+nothing deleted yet; step 2, "Nothing was deleted." and the shelf and History unchanged; step 3, typing and a bare
+"yes" delete nothing, the click does: "Cleared N kept answers.", the shelf and History empty (History may list the
+Clear request itself); step 4, the research is in History, also after the restart; step 5, "Pinned until Swift
+restarts…", the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; step 6, lines like
+"kept answers loaded" with counts and none of your words or the answers.

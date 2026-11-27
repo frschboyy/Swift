@@ -101,6 +101,7 @@ export const TO_BACKEND = [
   {"type": "speak", "data": {"replies": "never"}},
   {"type": "tree.open", "data": {"path": "C:\\Users\\Francis\\Pictures\\2026\\beach.jpg", "how": "open"}},
   {"type": "recordings", "data": {"action": "improve"}},
+  {"type": "recordings", "data": {"action": "clear_answers"}},
   {"type": "recordings", "data": {"action": "fix_open", "clip": "a1b2"}},
   {"type": "recordings", "data": {"action": "fix", "clip": "a1b2", "heard": "hey christy", "said": "hey Swift", "kind": "name"}},
   {"type": "watch", "data": {"run_id": "a-1", "open": false}},

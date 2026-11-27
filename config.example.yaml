@@ -7,6 +7,9 @@ hotkeys:
   type: "Ctrl+Alt+T"             # opens a text box: type a request instead of saying it ("" turns it off)
   card: "Ctrl+Alt+Enter"           # A7: the keyboard on the front card's own buttons (Tab, Enter; Esc goes back) ("" turns it off)
 
+answers:
+  keep_days: 7                     # answers kept on disk for pins and History (0: keep nothing, pins too)
+
 audio:
   preroll_s: 0                     # >0 keeps the mic open and prepends this much audio from before the key-down
                                    # (try 0.5). Windows then shows the mic-in-use indicator whenever Swift runs.

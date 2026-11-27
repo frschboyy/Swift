@@ -2690,7 +2690,7 @@ class Session:
         previous = continues or run.card_thread or self._last_thread
         # Typed text, or speech from a card's own mic, continues the conversation on screen when it names it (ADR-015 §10).
         continuing = record.get("source") in CONTINUES_THREAD or continues is not None
-        self._thread = previous if previous and continuing else uuid.uuid4().hex[:12]
+        self._thread = previous if previous and continuing else recent.fresh_thread(self, run)
         record["thread"] = self._thread
         self.runs.begin(record, root=self._roots.join(run, record, continuing))
         if run is self._focus:
@@ -2886,15 +2886,16 @@ class Session:
                     record["override"] = decision.override
 
             # Only the agent takes one of the MAX_RUNS slots: local work never waits behind them (R-03).
-            if self._slots.locked():
+            if (waits := getattr(executor, "takes_slot", True)) and self._slots.locked():
                 # MAX_RUNS already: this one waits for a slot, as a row, and the card in front says so.
                 run.queued = True
                 record["queued"] = True
                 await self._send_rows()
                 with self._as(self._focus or self._none):
                     await self._run_phase("hint", QUEUED_HINT.format(n=MAX_RUNS))
-            await self._slots.acquire()
-            slot, run.queued = True, False
+            if waits:
+                await self._slots.acquire()
+            slot, run.queued = waits, False
             self._open_scope(record, workflow)
             try:
                 if decision is not None:
@@ -3064,7 +3065,7 @@ class Session:
             await self._answer_here(answer, record=record)
             return
         if action == "new_topic":
-            self._last_exchange = None
+            self._last_exchange = recent.new_topic(self)
         if action == "repeat" and self._last_result is not None:
             record["status"] = "done"
             await self._send_result(*self._last_result)
@@ -4805,7 +4806,7 @@ class Session:
         local = self._local_exchange if record.get("follows_local") else None  # a follow-up to Swift's own answer
         card = None if local else on_card(record.get("thread"), (*self._runs, *self._gone), self._current())
         # Going on from a finished card: that card is the context, however long ago (item 4, 2026-11-18).
-        last, now = local or card or self._last_exchange, clock.now()
+        last, now = recent.context(self, record, local or card or self._last_exchange), clock.now()
         asked = last is not None and self._asked_parked(last.thread)
         if last is None or self.followup_s <= 0 or (now - last.at > self.followup_s and not asked and card is None):
             return ""
@@ -4864,7 +4865,7 @@ class Session:
                 # The record's status, not the provider's: a rejected Swift card turns "done" into "rejected".
                 proposed=proposed, proposed_done=bool(proposed) and record.get("status") == "done",
                 **owner_said(record, self._scope, self._heard_at),
-            ).then(self._last_exchange, clock.now(), self.followup_s)
+            ).then(recent.context(self, record, self._last_exchange), clock.now(), self.followup_s)
         else:
             self._last_exchange = None
 

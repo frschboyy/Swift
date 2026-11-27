@@ -4802,3 +4802,65 @@
   evidence: 'Read: register and unregister hold the Hotkeys mutex while the plugin waits for the main thread (tauri-plugin-global-shortcut 2.4.1 run_main_thread); WM_HOTKEY runs on_shortcut on the main thread, which locks the same mutex. set_escape does this whenever Esc is taken or given back. Fixed 2026-11-26 (root): register and unregister take the table''s lock only to read and change it, never while the shortcut plugin runs (take_named, then the plugin, then insert). Rust test hotkey_tests::the_table_is_free_while_the_plugin_registers_and_unregisters checks the lock is free during every plugin call. The freeze itself was never seen, so the fix removes the cause that was read, not a reproduced hang.'
   test: overlay/src-tauri/src/lib.rs
   note: 'Never seen, not reproduced. Fix: let the lock go before the call; a Rust test that the lock is free while the registrar runs.'
+- id: ANS-01
+  title: Kept answers are a new kept-data category (plain file, a worker's answer text on disk).
+  source: owner decision 2026-11-25 (pins and answers survive a restart; only a worker's answers), ADR-022
+  module: src/swift/kept_answers.py, src/swift/recent.py, src/swift/clear_answers.py
+  area: privacy
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: Before this change no answer was on disk. The file holds the owner's words and a worker's answer text
+    (calendar, contact and email details in it included) for up to 7 days (pins until unpinned), unencrypted, like
+    interactions.jsonl. The first version (a98de31) was refused with 20 findings; 19 are fixed on the branch
+    (8cfd9f9 onwards) and B12 (8) is marked not built. An independent review of cf37b27 found 22 more (three must-fix -
+    a reply's context after a misheard or failed first reply, a locked file losing the pins, Clear leaving rows and
+    context); fixed in c2d003d to de43ca3, except 17-19 (notice on the run in front, ANS-04) and 18 (undo).
+  test: tests/unit/test_kept_session.py
+  note: Implemented on claude/answer-retention-cca1ef, not merged, not verified on the PC. Open until the owner's
+    review and checks answer-retention-cca1ef-1 and -2. For the owner - encrypt or not, the limits, the Clear card,
+    a spoken forget, the native tray item.
+- id: ANS-02
+  title: parked.json holds the owner's words and progress, and a worker may read it when the log is moved.
+  source: review of kept answers (finding 11), 2026-11-25
+  module: src/swift/backend/__main__.py
+  area: privacy
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: parked.json lives beside the interaction log. _swift_s_own names the interaction log, not parked.json,
+    so with logging.interactions moved into a read folder a worker's Read of it is "read", not "never". The default
+    folder is on the never-read list.
+  test: null
+  note: Add it to _swift_s_own, as answers.json is. Found, not fixed here (out of scope).
+- id: ANS-03
+  title: Clear saved recordings deletes permanently on one click in the tray, without its own card.
+  source: kept answers, the Clear card (finding 18), 2026-11-25
+  module: src/swift/backend/__main__.py
+  area: actions
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: _recordings_action "clear" calls recordings.clear at once. CLAUDE.md level 3 gives a permanent delete its
+    own card; Clear kept answers has one now.
+  test: null
+  note: For the owner. The same executor pattern (clear_answers.py) would do.
+- id: ANS-04
+  title: A reminder or notice drawn on a finished answer's card becomes that request's answer in History.
+  source: kept answers, 2026-11-25
+  module: src/swift/session.py
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: Session.notice and a due card go out through _send as the request in front, so Run.remember replaces its
+    answer and run id. History then shows the request with the reminder's words, and it can't be reopened by its own
+    id until a restart. The kept file is not affected (recent.Gone.worked takes the answer as it ended).
+  test: null
+  note: Session.notice should have a run of its own. Found, not fixed here (out of scope). The same draws a notice
+    (Clear saved recordings) over the Clear kept answers card, which then can't be approved; and a notice landing
+    between a worker's answer and its request's end means that answer is never kept.

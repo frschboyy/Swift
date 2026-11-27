@@ -4179,3 +4179,59 @@
     FIXED (root, claude/fix-plan-08-quoting, 2026-11-28) - reversible covers a command only when it is words split by
     spaces, each plain or quoted whole, so no shell (Bash or PowerShell) can join two of them. A word like a"b c" now
     asks. Product rule - needs a re-review by someone other than its author. Not run against a real share.
+- id: PLAN-09
+  title: A step or plan card covers "ls env:", which in PowerShell prints every environment variable, tokens included.
+  source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28
+  module: src/swift/executors/step_grant.py reversible, _path; claude_code.py COMMAND_TOOLS
+  area: actions
+  severity: high
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: Ran - reversible is True for 'ls env:', 'dir env:', 'ls env:GH_TOKEN', 'ls variable:', 'ls HKCU:', 'ls
+    Cert:' and 'mkdir HKCU:/Software/x' (_PATH allows ":"). A grant is spent for Bash and PowerShell alike
+    (COMMAND_TOOLS, claude_code.py ask path), and in PowerShell ls/dir are Get-ChildItem. In Windows PowerShell 5.1 on
+    this PC, 'ls env:' listed 95 variables, one named CLAUDE_CODE_MESSAGING_TOKEN (only names were printed here).
+    mkdir on the env, alias and function drives fails ("value is null"), run in a throwaway process. Read, not run - mkdir on
+    HKCU creating a registry key, and ReadScope.in_command not flagging env (it matches file paths only).
+  test: tests/review/test_review_plan_asking.py
+  note: Likely root fix, _path refuses a word with a drive-like "name:" prefix other than one letter (C:), so provider
+    drives (env:, variable:, HKCU:, Cert:, WSMan:) never count as a plain place; or cover ls/dir only for Bash. Also
+    not checkable by text - a mapped drive letter (Z:/) is another machine; that needs the drive type, not the regex.
+- id: PLAN-10
+  title: A covered git command runs code that a folder's own .git/config names, and "git -C" points it at any folder.
+  source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28
+  module: src/swift/executors/step_grant.py _git
+  area: actions
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: Ran - in a scratch folder, a repo with core.fsmonitor set to a command that writes a marker file; the
+    covered 'git -C evil status' wrote the marker. reversible is True for 'git -C evil status', 'git status', 'git add
+    -A', 'git diff --stat'. Read, not run - filter.<x>.clean (git add) and diff textconv run the same way. step_grant's
+    docstring accepts the hooks and filters "the owner's own repository already has", but nothing checks that the
+    folder is the owner's repository; a folder from an archive or another disk carries its own .git/config. Running
+    code is level 3 (its own card). Needs a planted config, which a worker can't write without a file card.
+  test: tests/review/test_review_plan_asking.py
+  note: Likely root fix, cover git only in the run's own folder (no -C) and only when that repository's config sets
+    none of core.fsmonitor, core.hooksPath, filter.*, diff.*.textconv, core.sshCommand, core.pager; or run covered git
+    with GIT_CONFIG_COUNT overrides that turn those off. Partial clones fetching missing objects on log/diff were not
+    checked.
+- id: PLAN-11
+  title: A step or plan card covers "gh repo view HOST/OWNER/REPO", which contacts whatever host the worker names.
+  source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28
+  module: src/swift/executors/step_grant.py reversible (gh)
+  area: actions
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: Ran - reversible is True for 'gh repo view example.invalid/a/b'; GH_DEBUG=api gh repo view
+    example.invalid/a/b sent POST https://example.invalid/api/graphql (failed at DNS; .invalid never resolves). The
+    request carried an Authorization header whose value gh's debug output left empty; whether a token reaches such a
+    host is unproven (likely not, gh keys tokens by host). The owner chose gh repo view in B2 for GitHub, not for a
+    host the worker picks; reaching anyone else is level 3.
+  test: tests/review/test_review_plan_asking.py
+  note: Likely root fix, gh repo view takes no operand, or only OWNER/REPO (one slash, _NAME on each side), never three
+    parts.

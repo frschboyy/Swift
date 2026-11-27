@@ -12,7 +12,9 @@ Swift saw it, so the worker retries) or ``swift`` (refused by Swift's own check,
 
 Modes: ``base`` (as before list_folder: the tool isn't offered), ``tool`` (the code as it is), ``map`` (plus MAP in
 the system prompt), ``hint`` (the code as it is, plus a note naming the fitting tool: what a perfect per-request
-mapping could reach).
+mapping could reach), ``suggest`` (the code as it is, plus ``swift.suggest``'s note read from the request's words:
+P2) and ``wrong`` (plus a note in ``suggest``'s words naming a form that doesn't fit, on purpose: what a misread
+costs). ``--cases heldout`` runs the phrasings written before ``suggest``'s cues.
 """
 
 from __future__ import annotations
@@ -31,11 +33,12 @@ for name in [n for n in os.environ if n.startswith(("CLAUDE", "ANTHROPIC"))]:
     del os.environ[name]
 
 from swift.connectors.fake import FakeMailConnector  # noqa: E402
+from swift import suggest  # noqa: E402
 from swift.executors import claude_code as cc  # noqa: E402
 from swift.executors.base import Budget, ContextPack, WorkerTask  # noqa: E402
 from swift.workflows.tools import ToolHost  # noqa: E402
 
-CASES = Path(__file__).with_name("cases.jsonl")
+HERE = Path(__file__).parent
 MAP = (
     " Before you answer, decide what the user is trying to get and which of your tools would make that answer best: "
     "one, or several together (read two files, then compare them). What's in a folder, or show files: list_folder. "
@@ -49,6 +52,10 @@ HINT = {
     "chart": "show_result with shape chart", "mindmap": "show_result with shape mindmap",
     "preview": "Read, then show_result with shape preview",
 }
+
+# A form that doesn't fit each wanted one, for ``wrong``: words get a diagram, a folder a comparison.
+WRONG = {"tree": "compare", "compare": "diagram", "diagram": "chart", "chart": "mindmap", "mindmap": "folder",
+         "preview": "chart", "words": "diagram"}
 
 
 def make_files(root: Path) -> None:
@@ -96,6 +103,10 @@ async def one(case: dict[str, Any], mode: str, model: str, root: Path) -> dict[s
     notes = [f"(The user's Documents folder is {root / 'Documents'}; Downloads is {root / 'Downloads'}.)"]
     if mode == "hint" and case["want"][0] in HINT:
         notes.append(f"For this request, use {HINT[case['want'][0]]}.")
+    elif mode == "suggest" and (said := suggest.note(case["text"])):
+        notes.append(said)
+    elif mode == "wrong":
+        notes.append(suggest.line(frozenset({WRONG[case["want"][0]]})))
     run_id = await ex.start(WorkerTask(case["text"], ContextPack(notes=tuple(notes)), budget=Budget(model)))
     cards, steps = 0, []
     async for event in ex.events(run_id):
@@ -124,7 +135,8 @@ def score(case: dict[str, Any], got: dict[str, Any]) -> str:
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="tool", choices=["base", "tool", "map", "hint"])
+    ap.add_argument("--mode", default="tool", choices=["base", "tool", "map", "hint", "suggest", "wrong"])
+    ap.add_argument("--cases", default="cases", choices=["cases", "heldout"])
     ap.add_argument("--reps", type=int, default=1)
     ap.add_argument("--only", default="")
     ap.add_argument("--model", default="light", choices=["light", "standard"])
@@ -137,7 +149,7 @@ async def main() -> None:
         sdk.create_sdk_mcp_server = lambda name, tools: real(name, tools=[t for t in tools if t.name != "list_folder"])
     if args.mode == "map":
         cc.SYSTEM_PROMPT += MAP
-    cases = [c for c in map(json.loads, CASES.read_text(encoding="utf-8").splitlines()) 
+    cases = [c for c in map(json.loads, (HERE / f"{args.cases}.jsonl").read_text(encoding="utf-8").splitlines()) 
              if any(part in c["id"] for part in args.only.split(","))]
     gate, rows = asyncio.Semaphore(4), []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

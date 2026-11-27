@@ -4907,3 +4907,17 @@
     FIXED (root, claude/fix-plan-08-quoting, 2026-11-28) - reversible covers a command only when it is words split by
     spaces, each plain or quoted whole, so no shell (Bash or PowerShell) can join two of them. A word like a"b c" now
     asks. Product rule - needs a re-review by someone other than its author. Not run against a real share.
+- id: TOOLMAP-01
+  title: '"spell necessary for me" is often answered with a question about a file, not the spelling.'
+  source: the P2 tool suggestion session, 2026-11-26 (real runs on made-up files)
+  module: src/swift/executors/claude_code.py
+  area: actions
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'eval/toolmap held-out case h-words-4, light model: in 3 of 4 runs (2 with no note, 2 with P2 on, which gives
+    no note for it) the worker called ask_owner ("Did you want a spelling check on a file?") instead of spelling the
+    word. The context names the Documents folder, which may pull it towards files. Unproven which cause.'
+  test: null
+  note: 'Not caused by P2 (no note either way). Small sample, made-up folders.'

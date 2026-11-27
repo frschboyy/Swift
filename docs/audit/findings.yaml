@@ -1888,6 +1888,30 @@
   evidence: 'Not reproduced 2026-11-28 at 0b61970: the re-ask calls paneHost.open, which sets typeOpening for a type pane before open_pane and clears it when it answers, so a press meanwhile is ignored (the review''s test passes with a 150 ms build). Other closers checked while a re-ask builds: Esc does not close the box; type-close and type-send need a window, and a stale entry has none; the stray sweep skips pane-type, which PaneSync still shows. The re-ask is outside PaneSync, which is true, but no path found closes the box during it.'
   test: 'overlay/tests/typing-usability.test.ts::"REV-TYPE-02: a press while the keyboard is being asked for is the same press, not close"'
   note: 'Kept as a passing guard test, not todo. Reopen with a path that closes the box while a re-ask builds.'
+- id: REV-TYPE-03
+  title: 'Two registrations of one hotkey name can overlap since TYPE-10: each takes the old key out, calls the plugin with the table unlocked, then inserts, so both keys stay registered as the typing key, or the second is refused as "in use" though Swift itself holds it.'
+  source: independent review of claude/jovial-einstein-7ec745 (TYPE-01..10, REV-TYPE-01), 2026-11-28
+  module: overlay/src-tauri/src/lib.rs (register_in, take_named); overlay/src/main.ts (retryTypeKey, registerHotkeys)
+  area: process
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Run: hotkey_tests::two_registrations_of_one_name_leave_one_key (#[ignore]; cargo test -- --ignored) fails: a registration of "type" that lands while another is in the plugin leaves two "type" entries, neither unregistered. Read: register_hotkeys is an async command, so two calls run on the runtime''s threads at once; since 0b61970 the overlay makes a second caller, the minute''s retry of a taken typing key (retryTypeKey), beside the hello''s registerHotkeys on every reconnect. Before 19a642a the whole step held the table''s lock, so it could not interleave (and could deadlock, TYPE-10). Same spec twice: the second plugin call fails "already registered", reported as in_use, so the tray says another app has the key for up to a minute until the next retry re-registers it. Different specs (config changed during a retry): the old key stays registered system-wide, and an in-flight retry of the old spec can replace the owner''s new key. Not seen on the PC; the window is one plugin call wide.'
+  test: overlay/src-tauri/src/lib.rs
+  note: 'Root fix: serialise registrations with a lock of their own (a Registering Mutex<()> held across take, plugin call and insert, never taken by on_shortcut), so TYPE-10 stays fixed; and in main.ts drop a retry''s result when registerHotkeys ran after it started (a generation count), so a stale spec never wins.'
+- id: REV-TYPE-04
+  title: 'The text box says "Enter answers “Open example.com?”" over Swift''s own yes/no that a yes would approve, but a typed yes never approves (foundation decision 1): the box sends the owner to an answer that is refused.'
+  source: independent review of claude/jovial-einstein-7ec745 (TYPE-01..10, REV-TYPE-01), 2026-11-28
+  module: overlay/src/typehint.ts (typeWords); overlay/src/main.ts (typeContext); src/swift/dialogue.py (Question.as_message)
+  area: screen
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: 'Run: overlay/tests/typehint.test.ts REV-TYPE-04 (todo) fails. Read: typeContext puts any visible ask''s question in the box (024ff4d, TYPE-08), and typeWords says "Enter answers" for it; Swift''s own approval questions come as the same ask (desktop_tools.py ask(..., "yes_no", approval=True)), and the ask message carries no approval flag, so the overlay cannot tell them apart. The backend holds the rule: _take_answer refuses a typed yes to an approval question with TYPED_YES_HINT. So nothing approves; the box''s words contradict the rule the confirm-card row states.'
+  test: 'overlay/tests/typehint.test.ts::"REV-TYPE-04: over Swift''s own yes/no that a yes would approve, the box says typing can''t approve, not that Enter answers it"'
+  note: 'Root fix: Question.as_message sends approval: true for an approval question; main.ts passes it into the TypeView; typeWords shows the warn note ("Typing can''t approve. Click Yes, or say yes.") instead of "Enter answers". A product-rule fix: review by another author.'
 - id: HA-UI-06
   title: A pane window closed outside PaneSync (Alt+F4 on the focused text box, or a WebView crash) stays in Rust's
     Panes map, so open_pane for that label returns Ok without opening anything.

@@ -1356,6 +1356,33 @@ mod hotkey_tests {
         assert!(map.lock().unwrap().is_empty());
     }
 
+    /// REV-TYPE-03: a second registration of the same name lands while the first is in the plugin (two async
+    /// `register_hotkeys` calls: the minute's retry of a taken key and a reconnect's hello). Run it with
+    /// `cargo test -- --ignored`; drop the ignore with the fix.
+    #[test]
+    #[ignore = "REV-TYPE-03: open finding"]
+    fn two_registrations_of_one_name_leave_one_key() {
+        struct Plain;
+        impl ShortcutHost for Plain {
+            fn register(&self, _: Shortcut) -> Result<(), String> { Ok(()) }
+            fn unregister(&self, _: Shortcut) {}
+        }
+        struct Overlap<'a> { map: &'a HotkeyMap, done: RefCell<bool> }
+        impl ShortcutHost for Overlap<'_> {
+            fn register(&self, _: Shortcut) -> Result<(), String> {
+                if !self.done.replace(true) {
+                    register_in(self.map, &Plain, "type", "Ctrl+Alt+Y").unwrap();  // the new key, meanwhile
+                }
+                Ok(())
+            }
+            fn unregister(&self, _: Shortcut) {}
+        }
+        let map: HotkeyMap = Mutex::default();
+        register_in(&map, &Overlap { map: &map, done: RefCell::new(false) }, "type", "Ctrl+Alt+T").unwrap();
+        let kept: Vec<String> = map.lock().unwrap().values().map(|(n, _)| n.clone()).collect();
+        assert_eq!(kept, ["type"], "both keys are registered as the typing key; neither is unregistered");
+    }
+
     #[test]
     fn a_key_the_plugin_refuses_is_reported_and_not_kept() {
         struct Refuse;

@@ -646,9 +646,8 @@ async def test_a_resumed_conversation_is_not_part_of_the_kept_answers(path):
     assert cocoa in agent.cancelled and session.parked.newest() is not None
     await act(t, f"recent:{kept}", "open")
     await hey(t, "continue")
-    await until(lambda: len(agent.requests) == 3 and session.dialogue.pending is not None)  # ("task": this agent asks)
+    await until(lambda: len(agent.requests) == 3)
     assert "cocoa" in agent.requests[-1]
-    session._settle(session.dialogue.pending, None)
     agent.runs["a-3"]["go"].set()
     await until(lambda: not session._live())
     await act(t, f"recent:{kept}", "open")

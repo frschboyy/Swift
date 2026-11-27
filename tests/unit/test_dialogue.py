@@ -459,7 +459,7 @@ class Asker(Agent):
         self.results: dict[str, Any] = {}
 
     async def _work(self, run_id: str, run: dict[str, Any]) -> ExecResult:
-        queue, request = run["queue"], run["request"].lower()
+        queue, request = run["queue"], run["words"].lower()  # the request, not Swift's notes beside it
         try:
             queue.put_nowait(ExecEvent("step", f"Planning {run_id}", activity="reading"))
             assert self.tools is not None

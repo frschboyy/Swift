@@ -62,13 +62,13 @@ class Agent:
         run_id = f"a-{next(self._ids)}"
         self.requests.append(request)
         run: dict[str, Any] = {"queue": asyncio.Queue(), "go": asyncio.Event(), "ask": asyncio.Event(),
-                               "request": request, "pending": {}}
+                               "request": request, "words": task.request, "pending": {}}
         run["task"] = asyncio.create_task(self._work(run_id, run))
         self.runs[run_id] = run
         return run_id
 
     async def _work(self, run_id: str, run: dict[str, Any]) -> ExecResult:
-        queue, request = run["queue"], run["request"].lower()
+        queue, request = run["queue"], run["words"].lower()  # the request, not Swift's notes beside it
         try:
             queue.put_nowait(ExecEvent("step", f"Reading for {run_id}", activity="reading"))
             if "email" in request and self.tools is not None:

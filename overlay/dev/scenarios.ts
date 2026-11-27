@@ -65,6 +65,7 @@ async function reset(s: Shim): Promise<void> {
   s.inject("runs", { focus: null, rows: [], waiting: 0 });
   s.inject("stack", { items: [] });
   s.inject("timers", { items: [] });
+  s.inject("next_meeting", { items: [] });
   s.inject("state", { state: "idle" });
   await sleep(260);
 }
@@ -508,6 +509,8 @@ const DESIGN: Record<string, (s: Shim) => Promise<void>> = {
   },
   // 8. timers and reminders
   // Halo B14: a timer counting on the orb, alone, and with an answer card in front.
+  // A12: the glance's next meeting (?explore=1 turns the glance on).
+  nextMeeting: async (s) => { s.inject("next_meeting", { items: [{ title: "Design review", start_ms: Date.now() + 40 * 60_000 }] }); await sleep(400); },
   timerOrb: async (s) => { s.inject("timers", { items: [{ id: 7, title: "Tea", due_ms: Date.now() + 252_000, set_ms: Date.now() - 48_000 }] }); await sleep(400); },
   timerTwo: async (s) => {
     s.inject("timers", { items: [{ id: 7, title: "Tea", due_ms: Date.now() + 252_000, set_ms: Date.now() - 48_000 }, { id: 8, title: "Pasta", due_ms: Date.now() + 600_000, set_ms: Date.now() }] });

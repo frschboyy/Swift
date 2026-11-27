@@ -11,3 +11,11 @@ test("A12: one quiet line when nothing waits; timers, then what waits, amber onl
     [{ text: "Tea · 4:12 left" }, { text: "1 waiting", warn: false }]);
   assert.deepEqual(glanceLines([], [asked, ok], 0), [{ text: "2 waiting · 1 needs your OK", warn: true }]);
 });
+
+test("A12: the next meeting is the first line, only while it is still ahead", () => {
+  const m = { title: "Design review", start_ms: 3_600_000 };
+  const first = glanceLines([], [], 0, m)[0].text;
+  assert.ok(first.startsWith("Next: Design review · "), first);
+  assert.deepEqual(glanceLines([], [], 0, null), [{ text: "Nothing waiting, nothing running" }]);
+  assert.deepEqual(glanceLines([], [], 4_000_000, m), [{ text: "Nothing waiting, nothing running" }]);
+});

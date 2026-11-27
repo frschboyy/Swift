@@ -46,7 +46,7 @@ import * as K from "./keyed";
 import * as L from "./live";
 import * as P from "./presenter";
 import { bump, nextChips } from "./learn";
-import { SCENARIOS, type Activity, type Agent, type Artifact, type ErrorData, type Explore, type Hints, type Inbound, type Origin, type PlanStep, type Scenario, type StackAction, type TimerRow, type UiState } from "./protocol";
+import { SCENARIOS, type Activity, type Agent, type Artifact, type ErrorData, type Explore, type Hints, type Inbound, type Meeting, type Origin, type PlanStep, type Scenario, type StackAction, type TimerRow, type UiState } from "./protocol";
 import { wantsRaise } from "./raise";
 import * as S from "./stack";
 import { dressCards } from "./dress";
@@ -1473,7 +1473,7 @@ capsuleEl.addEventListener("pointerenter", () => {
   window.clearTimeout(glanceTimer);
   if (!explore.orb_glance || card.classList.contains("card--in")) return;
   glanceTimer = window.setTimeout(() => {
-    glanceEl.replaceChildren(...glanceLines(timers, stack.items, Date.now()).map((l) => el("p", { class: l.warn ? "glance-warn" : "" }, l.text)));
+    glanceEl.replaceChildren(...glanceLines(timers, stack.items, Date.now(), explore.orb_glance ? nextMeeting : null).map((l) => el("p", { class: l.warn ? "glance-warn" : "" }, l.text)));
     glanceEl.hidden = false;
   }, 400);
 });
@@ -1504,6 +1504,8 @@ void listen<{ phase: "out" | "in" }>("follow", (ev) => {
 
 // Halo B14: the timers still counting (the backend's ``timers``), soonest first.
 let timers: TimerRow[] = [];
+// A12: the next meeting (title and time only), from ``next_meeting``; the glance shows it only while it is on.
+let nextMeeting: Meeting | null = null;
 
 /** B14: no card while a timer counts; the orb wears its ring and a time pill. The reply window, while open,
  * has the orb to itself. */
@@ -2583,6 +2585,9 @@ function onMessage(msg: Inbound): void {
       break;
     case "history":
       setHistory(msg.data.open);
+      break;
+    case "next_meeting":
+      nextMeeting = msg.data.items[0] ?? null;
       break;
     case "timers":
       timers = msg.data.items;

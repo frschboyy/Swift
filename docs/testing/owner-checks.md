@@ -3195,6 +3195,14 @@ You should see: after a short moment a small box above the orb with the timer an
 1 needs your OK" in amber); it goes as you move away; it never takes the keyboard from your app. With
 `orb_glance: false` the orb lets clicks through to what's under it, as before.
 
+<a id="check-a12-next-meeting-c62ba0-1"></a>**Check a12-next-meeting-c62ba0-1. The orb glance's next meeting (A12)**
+1. With `explore:` `orb_glance: true` and Google signed in, rest the mouse on the orb when your calendar has a timed event later today.
+2. Move away. Sign out of Google (or pick a day with no events) and rest on the orb again.
+
+You should see: the first line of the box is "Next: (the event's title) · (its start time)", with nothing else about the
+event (no guests, no notes); with nothing coming up or not signed in, no such line and the rest of the glance as before.
+Swift never changes the calendar from it.
+
 <a id="check-424"></a>**Check 424. Small touches: Approve fills, Copied, Pin, a caveat (A9, A4, A5)**
 1. Ask for something that needs your OK and watch the Approve button as the card appears; then Reject.
 2. Ask "Hey Swift, what time is it?", hover the card, then click **Copy**.

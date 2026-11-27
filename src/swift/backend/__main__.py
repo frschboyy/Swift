@@ -542,6 +542,7 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
         session, server.send, recorder=recorder, transcriber=transcriber, executor=session.executor,
         wake_enabled=wake.enabled,
     )
+    lifecycle.glance = settings.explore.orb_glance
     session.on_ready = lifecycle.announce
     session.on_listen = lifecycle.set_listening  # the tray's Pause listening (ADR-017)
     try:

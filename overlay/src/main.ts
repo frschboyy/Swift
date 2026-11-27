@@ -117,6 +117,10 @@ let escapeActive = false;
 let debugEnabled = false;
 let pttSpec = "";
 let typeSpec = "";
+/** Another app has the typing key (TYPE-09): kept in the tray, tried again each minute until it is free. */
+let typeTaken = false;
+let typeRetry: number | null = null;
+const TYPE_RETRY_MS = 60_000;
 let scenarioIndex = 0;
 let lastRegions = "";
 // Startup times, measured once per launch and reported to every backend this overlay connects to.
@@ -224,7 +228,7 @@ const tail = (text: string, max = 60): string => (text.length <= max ? text : `�
 function drawCapsule(): void {
   const paused = C.pausedBy(presence);
   const cardOpen = card.classList.contains("card--in") && !card.classList.contains("card--held");
-  const p = C.presence({ state: stageNow(), heard: H.heardVisible(heardNow, stageNow(), Date.now()), quiet: quietNow, speaking, paused, cardOpen, asking: asked !== null });
+  const p = C.presence({ state: stageNow(), heard: H.heardVisible(heardNow, stageNow(), Date.now()), quiet: quietNow, speaking, paused, cardOpen, asking: asked !== null, typing: !!typing && !typing.fix });
   const elapsed = stageNow() === "working" && runStarted && Date.now() - runStarted > ELAPSED_AFTER_MS ? V.elapsed(runStarted) : "";
   const v = C.view(p, transcriptText, elapsed, paused);
   // A6: with captions on, the speaking pill shows the words being said, and how to hide them.
@@ -423,21 +427,24 @@ const wanted = (): Panes.PaneSpec[] => {
 };
 
 // One change at a time, and a window nobody wants is closed even if it opened late (bug 1).
-const paneSync = new Panes.PaneSync(
-  {
+const paneHost: Panes.PaneHost = {
     open: (spec) => {
       const { w, h } = Panes.paneSize(spec);
       // The text box opens clear of the card on screen ("Change" on a confirm card, owner checks 2026-11-04).
       const r = spec.kind === "type" && card.classList.contains("card--in") ? card.getBoundingClientRect() : null;
       const edges = rowsEl.hidden ? r : rowsEl.getBoundingClientRect();  // the deck is part of the card
       const at = r && edges && r.height > 0 ? [Math.min(r.top, edges.top), Math.max(r.bottom, edges.bottom)] : null;
+      if (spec.kind === "type") typeOpening = true;
       return invoke("open_pane", { label: spec.label, kind: spec.kind, index: spec.index, w, h, card: at })
+        .finally(() => { if (spec.kind === "type") typeOpening = false; })
         // B9: a new watch opens where the last one was put (D3); beside is open_pane's own place.
         .then(() => (spec.kind === "live" && watchPlace !== "beside" ? invoke("place_watch", { label: spec.label, place: watchPlace }) : undefined));
     },
     close: (label) => void invoke("close_pane", { label }).catch(() => {}),
     send: (label, view) => sendPane(label, view),
-  },
+};
+const paneSync = new Panes.PaneSync(
+  paneHost,
   wanted,
   (err) => {
     // No pane windows here (the dev harness, or an older shell): the stack beside the card instead.
@@ -486,6 +493,11 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
   switch (payload.action) {
     case "ready": {
       const view = panes.get(payload.label);
+      if (view && payload.label === Panes.paneLabel("type") && typeKeyAt) {
+        // How long the owner waited: the key to the box's page being up (owner check C).
+        void invoke("log_line", { line: `typing box up ${Math.round(performance.now() - typeKeyAt)} ms after the key` }).catch(() => {});
+        typeKeyAt = 0;
+      }
       if (view) sendPane(payload.label, view);
       else void invoke("close_pane", { label: payload.label }).catch(() => {});  // nothing for it to show
       break;
@@ -516,12 +528,35 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
     case "stack-item":
       if (payload.id && payload.item) stackAction(payload.id, payload.item);
       break;
-    case "type-send":
+    case "type-send": {
+      // TYPE-05: only an open box sends; the dying window's second Enter finds none.
+      if (!typing) break;
+      const text = payload.text ?? "";
+      if (text.trim() && !client.send({ type: "text", data: { text, thread_id: typing.follows ? typingThread : null } })) {
+        // TYPE-04: not connected. The box stays, the words are kept, and it says so.
+        typedDraft = text;
+        typing = { ...typing, draft: text, notice: "Reconnecting. Your words are kept." };
+        void syncPanes();
+        break;
+      }
       typedDraft = "";
-      if (payload.text?.trim()) client.send({ type: "text", data: { text: payload.text, thread_id: typing?.follows ? typingThread : null } });
       closeTyping();
       break;
+    }
+    case "type-focus":
+      if (typing) typeFocused = true;
+      break;
+    case "type-draft":
+      // TYPE-03: the box tells its words as they change, so nothing depends on a dying window's last report.
+      if (!typing) break;
+      typedDraft = payload.text ?? "";
+      if (typing.notice) {
+        typing = { ...typing, notice: undefined };
+        void syncPanes();
+      }
+      break;
     case "type-close":
+      if (!typing) break;  // TYPE-03: a late report from a window already gone brings nothing back
       typedDraft = payload.text ?? typedDraft;
       closeTyping();
       break;
@@ -661,6 +696,12 @@ function onStackMessage(items: S.Stack["items"]): void {
 
 // The conversation the open text box follows up (the one on screen when it opened).
 let typingThread: string | null = null;
+/** The text box's window has told us it has the keyboard (TYPE-07). Until it does, a press asks for it. */
+let typeFocused = false;
+/** When the typing key last arrived (performance.now), until the box's page is up: for the log. */
+let typeKeyAt = 0;
+/** The text box's window is being built: a press now is the same press again, not "close". */
+let typeOpening = false;
 
 /** A confirm card is open (and on screen): the text box says typing can't approve it. */
 const confirmOpen = (): boolean => pres.pendingConfirm !== null && pres.held === null;
@@ -668,18 +709,30 @@ const confirmOpen = (): boolean => pres.pendingConfirm !== null && pres.held ===
 /** The hotkey or the tray: open the text box (or close it, if it's open). */
 function toggleTyping(): void {
   if (typing) {
+    if (typeOpening) return;  // TYPE-02: the window is still being built; a second press isn't "close"
+    if (!typeFocused && !typing.fix && paneWindows) {
+      // TYPE-07: open without the keyboard (Windows refused it, or the window died): this press takes it. The next closes.
+      typeFocused = true;
+      const spec = wanted().find((s) => s.kind === "type");
+      if (spec) void paneHost.open(spec).catch(() => { typeFocused = false; });
+      return;
+    }
     closeTyping();
     return;
   }
+  typeFocused = false;
+  typeKeyAt = performance.now();
   const onScreen = ["result", "error", "confirm", "working"].includes(pres.card.kind) ? pres.card.threadId ?? pres.threadId : null;
   typingThread = onScreen;
   const follows = onScreen && pres.lastAnswer?.threadId === onScreen ? pres.lastAnswer.text : null;
-  typing = { kind: "type", draft: typedDraft, follows, confirm: confirmOpen() };
+  typing = { kind: "type", draft: typedDraft, follows, confirm: confirmOpen(), ...typeContext() };
+  drawCapsule();  // the orb answers the key at once, before any window exists
   syncKeyed();
   if (!paneWindows) {
     // The dev harness has no pane windows: a prompt stands in for the text box.
     const text = window.prompt(confirmOpen() ? "Type a change (typing can't approve)" : "Type to Swift");
     typing = null;
+    drawCapsule();
     if (text?.trim()) client.send({ type: "text", data: { text, thread_id: follows ? onScreen : null } });
     return;
   }
@@ -687,10 +740,18 @@ function toggleTyping(): void {
   void syncPanes();
 }
 
-/** The box's "Typing can't approve" row follows the confirm card. */
+/** What Enter does besides send (TYPE-08): Swift's question on screen, or a request working. */
+const typeContext = (): { ask: string | null; working: boolean } => ({
+  ask: Q.askVisible(asked, stageNow(), pres.focus) ? asked!.question : question && stageNow() === "result" ? A.plainText(question.data.summary) : null,
+  working: stageNow() === "working",
+});
+
+/** The box's "Typing can't approve" row, and what Enter does, follow the card. */
 function syncTypingNotice(): void {
-  if (!typing || !!typing.confirm === confirmOpen()) return;
-  typing = { ...typing, confirm: confirmOpen() };
+  if (!typing || typing.fix) return;
+  const next = { confirm: confirmOpen(), ...typeContext() };
+  if (!!typing.confirm === next.confirm && (typing.ask ?? null) === next.ask && !!typing.working === next.working) return;
+  typing = { ...typing, ...next };
   void syncPanes();
 }
 
@@ -710,8 +771,10 @@ function enterCard(): void {
 function closeTyping(): void {
   if (!typing) return;
   typing = null;
+  typeFocused = false;
   typingThread = null;
   keyOn = null;
+  drawCapsule();
   syncKeyed();
   void syncEscape();
   void syncPanes();
@@ -903,7 +966,7 @@ async function openTray(): Promise<void> {
   if (!paneWindows) return;
   try {
     const prefs = await invoke<{ anchor: string; smart: boolean }>("get_prefs");
-    tray = { kind: "tray", status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking, anchor: prefs.anchor, smart: prefs.smart, typeKey: typeSpec || null, display };
+    tray = { kind: "tray", status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking, anchor: prefs.anchor, smart: prefs.smart, typeKey: typeSpec || null, typeTaken, display };
   } catch {
     return;  // an older shell: its native menu
   }
@@ -912,7 +975,7 @@ async function openTray(): Promise<void> {
 
 function refreshTray(): void {
   if (!tray) return;
-  tray = { ...tray, status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking };
+  tray = { ...tray, typeTaken, status: trayStatus(), paused: !!presence?.paused, asking: !!presence?.asking };
   void syncPanes();
 }
 
@@ -2053,9 +2116,9 @@ function renderQuestion(): void {
   }), origin: q.words && request ? headRow(null) : null });
 }
 
-/** "Or type Ctrl+…" at a question's footer: it can be answered in the text box too. */
+/** "Or press Ctrl+… to type" at a question's footer: it can be answered in the text box too. */
 const typeHint = (offered: boolean): HTMLElement =>
-  offered && typeSpec ? el("span", { class: "hint foot-gap" }, "Or type", keys(typeSpec)) : el("span", { class: "foot-gap" });
+  offered && typeSpec && !typeTaken ? el("span", { class: "hint foot-gap" }, "Or press", keys(typeSpec), "to type") : el("span", { class: "foot-gap" });
 
 /** Swift's question while a request runs (ADR-016 §5.1): said, then waiting for the answer, said,
  * typed or clicked. The backend closes it; unanswered, it goes to the stack with its conversation. */
@@ -2743,6 +2806,25 @@ function onStatus(status: ConnectionStatus): void {
 
 type HotkeyProblem = { name: string; spec: string; reason: "invalid" | "in_use"; detail: string };
 
+/** TYPE-09: a typing key another app holds is tried again each minute, so it works as soon as the app lets go. */
+function trackTypeKey(problem: HotkeyProblem | undefined): void {
+  if (typeRetry !== null) window.clearTimeout(typeRetry);
+  typeRetry = null;
+  typeTaken = problem?.reason === "in_use";
+  if (typeTaken) typeRetry = window.setTimeout(() => void retryTypeKey(), TYPE_RETRY_MS);
+  refreshTray();
+}
+
+async function retryTypeKey(): Promise<void> {
+  typeRetry = null;
+  try {
+    const problems = await invoke<HotkeyProblem[]>("register_hotkeys", { hotkeys: { type: typeSpec } });
+    trackTypeKey(problems.find((p) => p.name === "type"));
+  } catch {
+    typeRetry = window.setTimeout(() => void retryTypeKey(), TYPE_RETRY_MS);  // the shell wasn't ready: again
+  }
+}
+
 async function registerHotkeys(hotkeys: Record<string, string>): Promise<void> {
   const wanted: Record<string, string> = {};
   if (hotkeys.push_to_talk) wanted.push_to_talk = hotkeys.push_to_talk;
@@ -2764,7 +2846,8 @@ async function registerHotkeys(hotkeys: Record<string, string>): Promise<void> {
     console.warn("hotkeys:", problems);
   }
   const typeKey = problems.find((p) => p.name === "type");
-  if (typeKey) typeSpec = "";
+  if (typeKey?.reason === "invalid") typeSpec = "";  // never works; a taken key stays in the tray (TYPE-09)
+  trackTypeKey(typeKey);
   if (typeKey && !ptt) {
     renderProblem({
       title: "The typing shortcut isn't working",

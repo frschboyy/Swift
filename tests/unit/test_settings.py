@@ -137,3 +137,10 @@ def test_the_light_lane_is_off_until_retargeted() -> None:
     from swift.settings import Settings
 
     assert Settings().executor.quick_answers is False
+
+
+def test_the_typing_key_defaults_to_ctrl_alt_t_in_code_and_in_the_example(tmp_path: Path) -> None:
+    # TYPE-01: Ctrl+Alt+Space is owned by another app on the owner's PC.
+    assert Settings().hotkeys.type == "Ctrl+Alt+T"
+    example = Path(__file__).resolve().parents[2] / "config.example.yaml"
+    assert load_settings(example).hotkeys.type == "Ctrl+Alt+T"

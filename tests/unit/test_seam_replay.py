@@ -192,6 +192,16 @@ async def test_at_rest_the_orb_stays_still_whatever_the_microphone_hears() -> No
     await finish_all(session, agent)
 
 
+async def test_a_question_on_screen_makes_enter_in_the_text_box_answer_it() -> None:
+    # TYPE-08: over Swift's question the box said "Follows ..." though Enter answers it.
+    session, out, agent, stt, _control, _sched = _lane(30.0)
+    await _wifi(session, out, stt)
+    words = agree(session, out)["typingWords"]
+    assert words["enter"] == "answers"
+    assert words["note"]["text"] == "Enter answers “Turn off Wi-Fi?”"
+    await finish_all(session, agent)
+
+
 async def test_b_the_question_runs_out_behind_a_run_that_goes_on() -> None:
     session, out, agent, stt, _control, _sched = _lane(0.6)
     rid = await _beside(session, out, agent, stt)

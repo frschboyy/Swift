@@ -23,6 +23,10 @@ export type PaneKind = "reader" | "stack" | "type" | "tray" | "live" | "history"
  * ``confirm``: a confirm card is open, so the box says typing can't approve it (Enter = Change). */
 export type TypeView = {
   kind: "type"; draft: string; follows: string | null; confirm?: boolean;
+  // A line the box shows over the rest (a send that couldn't go).
+  notice?: string;
+  // What Enter would do beyond sending (typehint.ts): Swift's question it answers, or a request working.
+  ask?: string | null; working?: boolean;
   // Decision 2: the card has buttons Tab reaches (``reach``), and the one reached, by its label (``onCard``).
   reach?: boolean; onCard?: string | null;
   // Fix mode (heardfix.ts): correcting what Swift heard on a request's clip. Enter saves a label only.
@@ -39,6 +43,8 @@ export type TrayView = {
   smart: boolean;
   // The typing hotkey as written in config.yaml ("ctrl+space"), or null when there is none.
   typeKey: string | null;
+  // Another app has that key (TYPE-09): the item says so instead of offering it.
+  typeTaken?: boolean;
   // A8: how Swift shows things (display.ts).
   display?: Display;
   // Modes §3: "ask me about everything" is on: the status says so and "Stop asking about everything" shows.
@@ -193,7 +199,7 @@ export function paneSize(spec: PaneSpec): { w: number; h: number } {
       return { w: v.expanded ? 320 : 280, h: (v.expanded ? 64 + 76 * Math.min(6, v.items.filter((i) => i.kind !== "pinned").length) : 80)
         + 38 * Math.min(5, v.items.filter((i) => i.kind === "pinned").length) };
     case "type":
-      return v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows ? 44 : 0) };
+      return v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows || v.ask || v.working ? 44 : 0) };
     case "tray":
       return { w: 280, h: 400 };
     case "live":

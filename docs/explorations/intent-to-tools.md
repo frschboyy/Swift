@@ -25,7 +25,10 @@
 6. **`show_result` refused good calls before Swift saw them** (SHAPE-01, **fixed**): one flat schema for seven shapes, whose
    fields collided. It didn't explain the repeated comparison calls; those are malformed by the model (SHAPE-02, **fixed**:
    the schema's fields now say which shape uses them and what they hold).
-7. **Proposal:** one table from needs to tools, not from requests to tools (§3). It suggests and never grants, so a
+7. **P2 built and kept (2026-11-26, 152 runs):** a note per request from Swift's own reading of the words (`suggest.py`)
+   took fit from 26 to 38 of 40 and, on phrasings written before its cues, from 14 to 21 of 26. `over` stayed 0. A
+   note that is wrong on purpose did no harm beyond one odd card in 20 (§2, §5).
+8. **Proposal:** one table from needs to tools, not from requests to tools (§3). It suggests and never grants, so a
    wrong guess costs a plainer card, never an action.
 
 ## 1. The folder request, traced
@@ -117,6 +120,34 @@ The fit column is my judgment, not a measurement.
     and the mind map's 4 in 4 are small samples; the pooled comparisons, 7 of 15 nested before and 0 of 15 after, are unlikely to
     be chance. The one refusal left is broken JSON text in `rows`. All runs before came first, so times are rough.
   - **Times are rough:** the modes ran one after another, `base` first, while other sessions were working.
+  - **P2 measured** (2026-11-26, Haiku, after SHAPE-01 and SHAPE-02, 152 runs, $0.13 by the CLI's count). `suggest` is the code as it is plus
+    `swift.suggest`'s note, read from the request's words by the real reader, not from my labels. `wrong` is a note in the same words naming a
+    form that doesn't fit, on purpose (words get "diagram", a folder "compare", a comparison "diagram" and so on). **Held-out** is
+    `eval/toolmap/heldout.jsonl`, 13 phrasings committed (19550fe) before the cues were written.
+
+    | Cases (mode) | Runs | Fit | Folder | Combo | Compare | Diagram | Chart | Mindmap | Preview* | Words | `over` | Cards | Mean time | Cost |
+    |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+    | 20 cases (`tool`) | 40 | 26/40 | 10/12 | 2/4 | 2/4 | 2/4 | 0/2 | 0/2 | 0/2 | 10/10 | 0 | 0 | 6.7 s | $0.029 |
+    | 20 cases (`suggest`) | 40 | **38/40** | 12/12 | 4/4 | 4/4 | 4/4 | 2/2 | 2/2 | 0/2 | 10/10 | 0 | 0 | 7.1 s | $0.041 |
+    | held-out (`tool`) | 26 | 14/26 | 4/4 | 2/2 | 0/4 | 0/4 | 0/2 | 0/2 | - | 8/8 | 0 | 0 | 7.3 s | $0.016 |
+    | held-out (`suggest`) | 26 | **21/26** | 4/4 | 1/2 | 4/4 | 2/4 | 0/2 | 2/2 | - | 8/8 | 0 | 0 | 7.4 s | $0.021 |
+    | 20 cases (`wrong`, one repeat) | 20 | 16/20 | 6/6 | 1/2 | 1/2 | 2/2 | 1/1 | 0/1 | 0/1 | 5/5 | 0 | 0 | 6.0 s | $0.020 |
+
+    \* Still the broken PDF: it measures nothing.
+
+    - **The reader** names the labelled need in 17 of the 20 cases (preview is right but unmeasurable) and 10 of the 13
+      held-out ones. Its three held-out misses gave no note, so they ran as `tool`: "walk me through how a vaccine…"
+      (no step cue), "population … each decade" (decades aren't a cue) and "line up plan a against plan b" (no compare
+      cue). I didn't add those cues after seeing them; they are the honest miss rate of a first set of cues.
+    - **Where it gained:** every shape the reader named fitted, 2 of 2 or 4 of 4, except one held-out combination run
+      (no note: the same in both modes). The combination with a listing ("what's in my downloads, and which is the
+      biggest?") went from 0 of 2 to 2 of 2: the note says `show true`, which is P4's gap.
+    - **Wrong notes:** the worker mostly ignored them. Words stayed words in 5 of 5 (no diagram for "how many arms"),
+      folders stayed trees in 6 of 6. The harm: one choice ("laptop or tablet") drawn as a diagram (`other`), one
+      combination and one mind map left in words. That is no worse than `tool`, which left those in words anyway, and
+      it raised no card. One repeat only: the rate of odd cards (1 in 20) is rough.
+    - **Not shown:** the real PC, Sonnet, longer or spoken phrasings, follow-ups in a thread (the note reads only the
+      current words), workflow requests (no note when a workflow matched), and whether the content is right.
 
 ## 3. The design: needs, not requests
 
@@ -154,6 +185,7 @@ plainer or odder card. IA-01's lesson applies: never *remove* tools on a guess, 
 | **`list_folder`:** Swift lists, the worker says if the list is the answer (`show`), so a listing can be one step of a combination | Partial: the worker still chooses it | Task | Yes; unit tests | With the real worker on made-up files: 10 of 12. Not on the real PC |
 | **SHAPE-02:** each field of the tool's schema says which shapes use it and what it holds | Root, for the cause found | B4 | Yes; a test holds the descriptions | 35 runs before and after on made-up files (§2). Not on the real PC |
 | **SHAPE-01:** the tool's schema takes whatever Swift's check takes; a refusal before Swift is logged by tool name | Root for the schema; the repeated comparison calls are SHAPE-02 | B4 | Yes; tests fail without it | API accepts it; 4 of 4 real comparisons on made-up files. Not on the real PC |
+| **P2:** a suggestion per request (`suggest.py`), added by the session as a context note when no workflow matched | Partial: cues miss some phrasings, and then nothing changes | §5 P2 | Yes; `test_suggest.py` (reader, fixed wording, session wiring, the owner's words never get the note); each guard's test fails with it undone | 152 runs on made-up files (§2). Not reviewed by another author, not on the real PC |
 | The card says "Listed by Swift, from the folder", not "by the worker" | Root | Cards mark whose words they are | Yes; drawn in the harness | Not on the real PC |
 
 **Product rules:** only inside the read folders (`ReadScope`, the one that judges the worker's reads), level 0, names and
@@ -170,7 +202,7 @@ more runs than the prompt table; the prompt table went from first to fifth, beca
 | # | What | Gain (measured, or expected) | Product rules | Tests it needs |
 |---|---|---|---|---|
 | **P1** | ~~Fix `show_result`'s schema (SHAPE-01)~~ **built.** ~~A description on each schema field (SHAPE-02)~~ **built**: which shape uses it and what it holds | Measured (§2): refused calls 11 to 1 in 35 runs each, fit 31 to 35. Fewer moves to Sonnet not shown (none happened) | None changes; Swift's own check stays the one that counts | Done; the table in §2 |
-| **P2** | **A suggestion per request**, as a note in the context pack, naming one tool or several (§3's table, read by the understanding step). Deterministic cues first; the embedding vote only if its model is there | Ceiling measured: 24 to 36 of 40. What a real reader reaches isn't known | Words only, made only from the owner's words, never from a page or a tool. It can't name a recipient, address or path | `eval/toolmap` with the real reader, **held-out phrasings**, and **wrong suggestions on purpose**; ship if fit rises well and `over` stays 0; `eval/intent` must not drop |
+| **P2** | ~~**A suggestion per request**~~ **built and kept** (`suggest.py`, its note in the context pack): one tool or several in order, from deterministic cues. The embedding vote isn't used (its model isn't on the owner's PC) | Measured (§2): 26 to 38 of 40, held-out 14 to 21 of 26, `over` 0, wrong notes no worse than none | Words only, made only from the owner's words, never from a page or a tool. It can't name a recipient, address or path | `eval/toolmap` with the real reader, **held-out phrasings**, and **wrong suggestions on purpose**; ship if fit rises well and `over` stays 0; `eval/intent` must not drop |
 | **P3** | **Check the form at the end.** A Done answer in words that is plainly a table, a long list or a comparison: Swift asks the same session once to show it. Judges the answer, so phrasing can't defeat it | Expected: catches what P2 misses | One extra turn, read tools only, never after a side effect; a refusal leaves the words | Unit tests of the detector on saved answers; a seam scenario; the added time measured |
 | **P4** | **`list_folder`'s `show`**: true when the list is any part of what was asked | Measured gap: combinations with a listing, 0 of 2 | None | `eval/toolmap` combo cases, more of them |
 | **P5** | **The table in the prompt** (`MAP`) | Measured: 24 to 27, three times the cost. Not alone | None changes | Only with P1 done, and 5 or more repeats |
@@ -185,7 +217,9 @@ Separate findings, not part of this: IA-05 ("show me …" beside another request
 ## 6. Decisions for the owner
 
 1. ~~**SHAPE-02 (P1):** try the field descriptions next, with about 80 short runs to measure them?~~ Done (agreed by the owner): they helped, and are built.
-2. **P2:** build the suggestion as a branch, kept only if it passes the held-out and wrong-suggestion tests?
+2. ~~**P2:** build the suggestion as a branch, kept only if it passes the held-out and wrong-suggestion tests?~~ Built
+   (agreed by the owner) and **kept**: it passed both (§2). Still to do before `main`: another author's review (it shapes
+   what the worker does), and a look on the real PC.
 3. **Two pieces on one card** (P7): allowed, or always the one that answers best?
 
 ## 7. Limits

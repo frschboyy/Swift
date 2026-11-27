@@ -4142,3 +4142,17 @@
     could be (p 0.03). The one refusal left is another fault: rows sent as broken JSON text. The test holds that each
     field says its shapes, not that the model obeys. Not shown: fewer moves to Sonnet (none in either set), cards, tree
     and preview (not run), and anything on the real PC. Before ran first, so times are rough (7.1 to 5.8 s).'
+- id: TOOLMAP-01
+  title: '"spell necessary for me" is often answered with a question about a file, not the spelling.'
+  source: the P2 tool suggestion session, 2026-11-26 (real runs on made-up files)
+  module: src/swift/executors/claude_code.py
+  area: actions
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'eval/toolmap held-out case h-words-4, light model: in 3 of 4 runs (2 with no note, 2 with P2 on, which gives
+    no note for it) the worker called ask_owner ("Did you want a spelling check on a file?") instead of spelling the
+    word. The context names the Documents folder, which may pull it towards files. Unproven which cause.'
+  test: null
+  note: 'Not caused by P2 (no note either way). Small sample, made-up folders.'

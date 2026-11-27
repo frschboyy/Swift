@@ -42,6 +42,7 @@ export const TO_OVERLAY = [
   {"type": "presence", "data": {"state": "away", "reason": "locked", "listening": false, "wake": true, "paused": false}},
   {"type": "presence", "data": {"state": "here", "reason": "start", "listening": true, "wake": true, "paused": false, "asking": true}},
   {"type": "confirm.hold", "data": {"request_id": "a-1:1", "held": true}},
+  {"type": "call.end", "data": {"seconds": 2520}},
   {"type": "countdown", "data": {"request_id": "a-1:1", "left_s": 40.5, "running": false}},
   {"type": "timers", "data": {"items": []}},
   {"type": "next_meeting", "data": {"items": []}},

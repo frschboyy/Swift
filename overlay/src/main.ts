@@ -49,6 +49,7 @@ import { bump, nextChips } from "./learn";
 import { SCENARIOS, type Activity, type Agent, type Artifact, type ErrorData, type Explore, type Hints, type Inbound, type Meeting, type Origin, type PlanStep, type Scenario, type StackAction, type TimerRow, type UiState } from "./protocol";
 import { wantsRaise } from "./raise";
 import * as S from "./stack";
+import * as Hold from "./calls";
 import { dressCards } from "./dress";
 import { endRun, saysReady, startRun } from "./ready";
 import * as T from "./timers";
@@ -405,12 +406,16 @@ function drawRows(): void {
   scheduleRegions();
 }
 
+/** A3: on a call with Swift holding, nothing waiting is shown or can be opened: the moon pill counts it instead. */
+const holding = (): boolean => !!presence?.call;
+const shownStack = (): S.StackView | null => Hold.visible(holding(), S.stackView(stack, Date.now()));
+
 /** The panes wanted now: the reader, the stack, the text box, the tray menu and the live views. */
 const wanted = (): Panes.PaneSpec[] => {
-  const view = S.stackView(stack, Date.now());
+  const view = shownStack();
   return Panes.wantedPanes(reader, {
     stack: view && { ...view, mainX: Math.round(window.screenX + window.innerWidth / 2) }, typing, tray, live: L.openRuns(live).map((r) => ({ ...L.view(r), place: watchPlace })),
-    history: historyOpen ? S.historyView(stack, Date.now()) : null,
+    history: historyOpen && !holding() ? S.historyView(stack, Date.now()) : null,
     workspace: workspace && { ...workspace, pinned: stack.items.some((i) => i.id === `pinned:${workspace?.runId}`) },
   });
 };
@@ -601,7 +606,7 @@ function stackAction(id: string, action: StackAction): void {
 const stackEl = document.getElementById("stack");
 function drawStackInline(): void {
   if (!stackEl) return;
-  const view = paneWindows ? null : S.stackView(stack, Date.now());
+  const view = paneWindows ? null : shownStack();
   stackEl.hidden = !view;
   if (!view) {
     stackEl.replaceChildren();
@@ -647,6 +652,7 @@ function onStackMessage(items: S.Stack["items"]): void {
   void syncEscape();
   void syncPanes();
   drawStackInline();
+  drawHold();
 }
 
 // ---- typing to Swift (ADR-015 §10) ----------------------------------------------------------
@@ -1353,6 +1359,40 @@ function onView(v: Extract<Inbound, { type: "view" }>["data"]): void {
   else if (!v.open && card.querySelector(".artifact")) setStage("idle");
 }
 
+// ---- A3: holding during a call ---------------------------------------------------------------------
+
+/** The moon pill on the orb while cards wait for the call to end; amber "OK" only when one needs an OK. Read-only. */
+function drawHold(): void {
+  const h = holding() ? Hold.held(S.stackView(stack, Date.now())) : { n: 0, ok: false };
+  let pill = capsuleEl.querySelector<HTMLElement>(".hold-pill");
+  capsuleEl.toggleAttribute("data-hold", h.n > 0);
+  if (!h.n) {
+    pill?.remove();
+    return;
+  }
+  if (!pill) {
+    pill = el("span", { class: "hold-pill", role: "status" });
+    capsuleEl.append(pill);
+  }
+  pill.replaceChildren(icon("moon"), el("b", {}, Hold.pillText(h)), ...(h.ok ? [el("span", { class: "badge badge--ok" }, icon("shield"), "OK")] : []));
+}
+
+/** The call is over: one digest card of what waited, each row opening as a normal card. Never over a request or an
+ * OK (the presenter refuses), and not while away; what waited is in the stack either way. */
+function onCallEnd(seconds: number): void {
+  drawHold();
+  const d = Hold.digest(S.stackView(stack, Date.now()), seconds);
+  if (!d || pres.away || !presentAnswer("notice", 120_000)) return;
+  const open = (id: string): void => { dismiss(); stackAction(id, "open"); };
+  drawCard({
+    state: "notice", look: "result digest", onclick: dismissUnlessControl,
+    origin: el("header", { class: "card-head origin--swift" }, el("span", { class: "origin-mark" }, icon("moon")), el("b", {}, d.origin), Card.iconButton("x", "Close", dismiss)),
+    body: [el("ul", { class: "digest-list" }, ...d.rows.map((r) => el("li", { class: r.ok ? "digest-row digest-row--ok" : "digest-row" },
+      el("button", { class: "digest-open", onclick: () => open(r.id) }, el("span", { class: "digest-title" }, r.title), el("span", { class: "digest-line" }, r.line)))))],
+    foot: [el("button", { class: "btn btn--primary", onclick: () => open(d.first) }, "Go through them")],
+  });
+}
+
 // ---- presence: whether Swift is listening, and why not (ADR-014 §8, ADR-017) -------------------
 
 function onPresence(p: Extract<Inbound, { type: "presence" }>["data"]): void {
@@ -1374,6 +1414,9 @@ function onPresence(p: Extract<Inbound, { type: "presence" }>["data"]): void {
   if (before !== pres.away && stageNow() === "confirm" && lastConfirm) renderConfirm(lastConfirm);
   drawCapsule();
   refreshTray();
+  drawHold();
+  void syncPanes();  // A3: the stack hides while holding, and comes back
+  drawStackInline();
 }
 
 // ---- follow-up window: reply without the wake phrase, just after an answer ---------------
@@ -2569,6 +2612,9 @@ function onMessage(msg: Inbound): void {
       break;
     case "confirm.hold":
       onConfirmHold(msg.data);
+      break;
+    case "call.end":
+      onCallEnd(msg.data.seconds);
       break;
     case "countdown":
       pres = P.onCountdown(pres, msg.data.request_id, msg.data.left_s, msg.data.running, Date.now());

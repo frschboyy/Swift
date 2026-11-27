@@ -1887,3 +1887,30 @@ code {
 #stage .plan-row:not(.plan-row--asks) .plan-state .icon { color: var(--ok); }
 #stage .plan-hint { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 #stage .plan-hint .icon { width: 14px; height: 14px; flex: none; }
+
+/* Halo A3, Hold during calls: the moon pill on the orb (read-only, never takes a click) with an amber Badge · OK when
+   a held card needs an OK; the digest after the call lists what waited, an OK marked. */
+#stage .hold-pill {
+  position: absolute; top: 50%; right: calc(100% + 12px); transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 12px; white-space: nowrap;
+  border-radius: var(--radius-pill); background: var(--panel-solid); border: 1px solid var(--rim); box-shadow: var(--shadow);
+  font-size: 12px; pointer-events: none;
+}
+#stage[data-anchor$="left"] .hold-pill { right: auto; left: calc(100% + 12px); }
+#stage .hold-pill .icon { width: 13px; height: 13px; color: var(--accent); }
+#stage .hold-pill b { font-weight: 600; padding-right: 6px; }
+#stage .hold-pill b:last-child { padding-right: 6px; }
+#stage .hold-pill .badge { min-width: 0; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; background: var(--warn); color: var(--on-warn); }
+#stage .hold-pill .badge .icon { width: 11px; height: 11px; color: inherit; }
+#stage .capsule[data-timer] .hold-pill { top: calc(50% - 28px); }
+.digest-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
+.digest-row { border-top: 1px solid var(--rim); }
+.digest-open { all: unset; box-sizing: border-box; display: grid; width: 100%; gap: 2px; padding: 10px 2px; cursor: pointer; }
+.digest-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+.digest-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.digest-line { font-size: 13px; color: var(--muted); }
+.digest-row--ok .digest-line { color: var(--warn-text); font-weight: 600; }
+@media (forced-colors: active) {
+  #stage .hold-pill { background: Canvas; color: CanvasText; border: 1px solid CanvasText; forced-color-adjust: none; }
+  #stage .hold-pill .badge { background: Highlight; color: HighlightText; }
+}

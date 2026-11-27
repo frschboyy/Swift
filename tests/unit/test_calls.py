@@ -174,7 +174,8 @@ async def test_a_call_hold_is_announced_and_its_end_too() -> None:
     await life.set_call(True, 0)
     assert sent[-1].type == "presence" and sent[-1].data["call"] is True
     await life.set_call(False, 600)
-    assert sent[-1].type == "presence" and "call" not in sent[-1].data
+    assert sent[-2].type == "presence" and "call" not in sent[-2].data
+    assert sent[-1].type == "call.end" and sent[-1].data == {"seconds": 600}  # last: the overlay draws the digest
 
 
 def test_a_key_opened_hours_ago_is_stale() -> None:

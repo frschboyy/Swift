@@ -3169,6 +3169,22 @@ or call hold and the noisy-room "say it again" across a hold are covered by test
 
 The report checks: nothing (LOOK).
 
+<a id="check-a3-overlay-8654b0-1"></a>**Check a3-overlay-8654b0-1. What you see while Swift holds for a call (A3, explore.hold_during_calls)**
+With `explore: hold_during_calls: true` and a real Teams, Zoom or Meet call (or a presentation).
+1. Join the call. Ask Swift for something that needs an OK (a file edit) and set a 1-minute timer. Look at the orb.
+2. Click and hover where the card and the stack would be; say "yes" with the hotkey held.
+3. Leave the call. Look at the screen for 10 seconds.
+4. If the digest shows, click "Go through them", then one row on its own.
+5. Join and leave a call again with nothing asked; then lock the PC during a call and leave it.
+
+You should see: (1) no card, no stack and no sound; the orb wears a moon pill "Holding 2 till your call ends" with an
+amber OK badge, and the pill ignores the pointer; (2) nothing happens and nothing is approved; (3) the OK is the card
+in front again with its full time, the timer's notice shows, the pill is gone; the digest "While you were in your call
+· N min" shows only when something else waited, an OK marked "Still needs your OK"; (4) "Go through them" opens the OK
+first, a row opens just that card, and each asks for your OK as any card does; (5) with nothing held, no pill and no
+digest; locked, no digest (what waited is in the stack when you are back). Say whether the pill covers anything you
+share, and whether the digest felt right or too much.
+
 <a id="check-422"></a>**Check 422. "Ask me about everything" (modes study §3)**
 1. Say "Hey Swift, ask me about everything".
 2. Say "Hey Swift, set a timer for 3 minutes". Answer the question with a plain "yes".

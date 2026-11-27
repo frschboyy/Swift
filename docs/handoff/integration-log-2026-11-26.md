@@ -40,3 +40,34 @@ merges. Merges 2 to 4 are the three safety fixes that passed the independent rev
 with RCR-01..10, ASK-01). INT-01's test passed in this run, so it may be flaky rather than always failing. PLAN-07
 (open here) and PLAN-08 are fixed on `claude/fix-plan-08-quoting`, which is not merged: it needs its own review.
 Still nothing here ran on the real PC; owner check 429 (hold the card hotkey) is the first to run on this build.
+
+## Second batch, 2026-11-28 (every finished branch)
+
+| # | Branch | Merge commit | Conflicts, and how they were resolved |
+|---|---|---|---|
+| 5 | `claude/a12-next-meeting-c62ba0` | 95ec299 | none |
+| 6 | `claude/a3-overlay-8654b0` | f1f84e5 | `protocol.py`: both frame names kept (`call.end`, `next_meeting`); `owner-checks.md`, ledger: both checks and areas kept; `PROGRESS.md` A3 row: the overlay side's "built" text, then the RCS/RCR review history |
+| 7 | `claude/zen-tharp-d37ea0` | 136e9d1 | `styles.css`: both blocks kept, each `@media (forced-colors)` closed (braces 930/930) |
+| 8 | `claude/a2-followup-run-284469` | 5168afb | none |
+| 9 | `claude/determined-feistel-808db2` | ddb1b4a | none |
+| 10 | `claude/review-callwatch-timeout` | 0e19d3e, b988e98 | the first merge lost RCS-07 (my commit had joined it to RCR-10's note); fixed on the branch and merged again |
+| 11 | `claude/p2-tool-suggestion-b753aa` | 80961d1 | `session.py`: one import line with both `folders` and `threadrun` |
+| 12 | `claude/jovial-einstein-7ec745` | 12691b2 | `replay.ts`: both imports kept |
+| 13 | `claude/answer-retention-cca1ef` | a8babc6 | `recent.py` `_ended`: kept answers' list and forgotten filter with A2's one entry per conversation and its front-request rule (A2's test holds it); `backend/__main__.py`: both lines; checks both kept; `PROGRESS.md` A4 row from kept answers, A12 row from A12 |
+| 14 | `claude/fix-plan-08-quoting` (with `fix-plan-07-dbd9b3`) | 9d099f0 | `PROGRESS.md`: the ASK row, the plan card row with PLAN-07, A2's row |
+| 15 | `claude/a12-next-meeting-c62ba0` (fix cf1e7dd) | e86b56e | none. A12 failed two tests on its own branch: a 79th `noqa` (gate: 78) and a tray test's hand-built Lifecycle without `glance`. Fixed on the branch (root) |
+
+`findings.yaml` was rebuilt entry by entry in every merge (`merge-base`, ours, theirs): no entry changed on both
+sides except RCR-10 in row 10, and no id appears twice (324 entries).
+
+**Suites after row 15:** pytest 3450 passed, 0 failed, 33 xfailed, 1 skipped (3 min 28 s); ruff clean; parity 413/423
+(unchanged); tsc clean; npm test 222: 221 pass, 0 fail (1 todo); cargo test 52 passed.
+
+**Not merged:** uncommitted work in `answer-retention-cca1ef` (saved recordings, a spoken forget), `p2-tool-suggestion`
+(`suggest.py`), `jovial-einstein` (two review todo tests); duplicates of reviews already in (`review-a7-focus`,
+`review-calls-sender`, `elegant-lederberg`); branches older than this batch (`backup/*`, `dazzling-curie`,
+`intent-phases-3-4`, `phase3-review` scratch, `plan01-fixes`, `frosty-rhodes`, `magical-antonelli`).
+
+**Still needs review by someone other than its author before `main`:** PLAN-07/05 and PLAN-08 (plan card), the typing
+focus rule change (TYPE-07, `open_pane` focusing a live box), kept answers (ADR-022, its level 3 Clear card).
+A12 and A3's overlay side also say "needs review" in their rows. The SHAPE and folder fixes are not product rules.

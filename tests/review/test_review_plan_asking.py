@@ -121,9 +121,18 @@ async def test_a_change_while_the_because_card_is_open_still_voids_it():
 # ---- re-review of PLAN-07's fix, 2026-11-28 --------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="PLAN-08: quoted pieces join into //host")
-@pytest.mark.parametrize("command", ['ls "/"/host/share', "ls '/'/host/share", 'mkdir "/"/host/share/x', 'git add "/"/host/share/f'])
+@pytest.mark.parametrize("command", [
+    'ls "/"/host/share', "ls '/'/host/share", 'mkdir "/"/host/share/x', 'git add "/"/host/share/f',
+    'ls "/""/host/share"', "ls /'/host/share'", 'git commit -m "a"/b', 'mkdir a"b c"',
+])
 def test_quoted_pieces_cannot_name_another_machine(command):
     from swift.executors.step_grant import reversible
 
-    assert not reversible(command)  # FINDING PLAN-08: bash hands the program //host/share
+    assert not reversible(command)  # PLAN-08 (fixed): a shell joins the pieces, e.g. into //host/share
+
+
+@pytest.mark.parametrize("command", ['git commit -m "First notes"', "git commit -m 'a  b'", 'mkdir "My notes"', "ls -la docs"])
+def test_whole_quoted_words_still_count(command):
+    from swift.executors.step_grant import reversible
+
+    assert reversible(command)  # PLAN-08's fix refuses only words joined from pieces

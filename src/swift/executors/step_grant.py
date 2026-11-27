@@ -27,6 +27,10 @@ import shlex
 # shortcut: gh auth status / gh repo view still ask GitHub with the owner's login (read only); the owner chose them
 # in B2, so they stay until he says otherwise.
 _SYNTAX = re.compile(r"""[;&|<>`$(){}\[\]!%^\\*?]""")  # chain, redirect, expand or hide another command
+# Words split by spaces only, each plain or quoted whole (PLAN-08): a shell joins '"/"/host' into //host, which the
+# word checks below would see as two harmless words.
+_WORD = r"""(?:"[^"]*"|'[^']*'|[^\s"']+)"""
+_WORDS = re.compile(rf"{_WORD}(?: +{_WORD})*")
 _OPTS = {
     "status": {"-s", "--short", "-b", "--branch", "--porcelain"},
     "log": {"--oneline", "--stat", "--graph", "--decorate", "--name-only"},
@@ -78,6 +82,8 @@ def _git(words: list[str]) -> bool:
 def reversible(command: str) -> bool:
     """True only for one plain command Swift knows can be undone. Unknown or ambiguous: False."""
     if not command or command != command.strip() or not all(" " <= c <= "~" for c in command) or _SYNTAX.search(command):
+        return False
+    if not _WORDS.fullmatch(command):
         return False
     try:
         words = shlex.split(command, posix=False)

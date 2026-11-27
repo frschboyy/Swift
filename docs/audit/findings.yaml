@@ -4167,7 +4167,7 @@
   area: actions
   severity: high
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: Ran - reversible is True for 'ls "/"/host/share', "ls '/'/host/share", 'mkdir "/"/host/share/x' and 'git
     add "/"/host/share/f'; Git Bash passes each program //host/share. shlex(posix=False) ends a word at a closing
@@ -4176,3 +4176,6 @@
   test: tests/review/test_review_plan_asking.py
   note: Likely root fix, refuse a command where shlex.split(command) (posix, as bash reads it) and the posix=False
     split give a different number of words, so no word can be joined from pieces. PLAN-07 is not closed until then.
+    FIXED (root, claude/fix-plan-08-quoting, 2026-11-28) - reversible covers a command only when it is words split by
+    spaces, each plain or quoted whole, so no shell (Bash or PowerShell) can join two of them. A word like a"b c" now
+    asks. Product rule - needs a re-review by someone other than its author. Not run against a real share.

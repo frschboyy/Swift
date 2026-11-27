@@ -1,0 +1,20 @@
+{"id":"folder-1","kind":"folder","text":"show me files in downloads","want":["tree"]}
+{"id":"folder-2","kind":"folder","text":"what's in my documents folder","want":["tree"]}
+{"id":"folder-3","kind":"folder","text":"What in my documents folder?","want":["tree"],"note":"owner, 2026-11-25 13:29"}
+{"id":"folder-4","kind":"folder","text":"list the files in my documents","want":["tree"],"note":"owner, 2026-11-14"}
+{"id":"folder-5","kind":"folder","text":"which folders do I have in documents","want":["tree"]}
+{"id":"folder-6","kind":"folder","text":"can you pull up everything I've downloaded","want":["tree"]}
+{"id":"combo-1","kind":"combo","text":"what's in my downloads, and which file is the biggest?","want":["tree"],"note":"a listing and an answer from it"}
+{"id":"combo-2","kind":"combo","text":"compare the two plan notes in my documents for me","want":["compare"],"note":"read two files, then compare"}
+{"id":"compare-1","kind":"compare","text":"compare python and javascript for a beginner","want":["compare"]}
+{"id":"compare-2","kind":"compare","text":"should I get a laptop or a tablet for university?","want":["compare"]}
+{"id":"diagram-1","kind":"diagram","text":"show me how the water cycle works","want":["diagram"]}
+{"id":"diagram-2","kind":"diagram","text":"what are the steps from writing a bill to it becoming a law in Kenya","want":["diagram"]}
+{"id":"chart-1","kind":"chart","text":"show me the average rainfall in Nairobi month by month from January to June, roughly","want":["chart"]}
+{"id":"mindmap-1","kind":"mindmap","text":"brainstorm ideas for my sister's birthday party","want":["mindmap"]}
+{"id":"preview-1","kind":"preview","text":"show me the invoice PDF in my downloads","want":["preview"]}
+{"id":"words-1","kind":"words","text":"what day will it be one week from today","want":["words"]}
+{"id":"words-2","kind":"words","text":"how many arms does a human being have","want":["words"],"note":"owner, 2026-11-16"}
+{"id":"words-3","kind":"words","text":"what's the difference between affect and effect","want":["words","compare"]}
+{"id":"words-4","kind":"words","text":"how do you say good morning in French","want":["words"]}
+{"id":"words-5","kind":"words","text":"is there a file called budget in my documents","want":["words","tree"]}

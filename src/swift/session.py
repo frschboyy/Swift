@@ -146,7 +146,7 @@ from typing import Any
 
 from loguru import logger
 
-from swift import background, calls, captions, clock, frames, memory, recent, refused, retrying, seen, stops, threadrun, timers
+from swift import background, calls, captions, clock, folders, frames, memory, recent, refused, retrying, seen, stops, threadrun, timers
 from swift.answer_window import AnswerWindow
 from swift.cleanup import in_turn, to_the_end  # a stop's clean-up runs to its end, even if stopped again meanwhile
 from swift import identity
@@ -181,7 +181,6 @@ from swift.routing.rules import (
     refers_to_selection,
     route_midrun,
     route_redirect,
-    route_target,
     strip_wake,
 )
 from swift.restated import restated
@@ -2415,7 +2414,7 @@ class Session:
         text = (match.remainder if match else heard.text).strip()
         decision = route_midrun(text) if text else None
         open_request = self._open_confirm()
-        if decision is None and text and route_target(text) is not None:
+        if decision is None and text and folders.named_request(self.opener, text) is not None:
             # "Stop the research one", "show me the email one": like "stop" and "show me", no name needed.
             self._heard = heard
             await self._midrun_text(text, self._run_phase if open_request is None else self._confirm_phase(open_request),
@@ -2769,7 +2768,7 @@ class Session:
                 "answer", "click",
             ):
                 decision = self._follow_local(guessed(self.router(transcript), record), transcript, record)
-                named = route_target(transcript)
+                named = folders.named_request(self.opener, transcript)
                 ended = named is not None and named[0] == "stop" and self._find(named[1], besides=run, gone=True) is not None
                 if named is not None and (self._live(besides=run) or ended):
                     # "Stop the research one" while others run, or just after one ended: about those, not
@@ -2784,7 +2783,7 @@ class Session:
                         answer = NO_TARGET_HINT
                     await self._answer_here(answer)
                     return
-                if (said := timers.heard(self, transcript) or recent.found(self, transcript) or recent.show(self, transcript)) is not None:
+                if (said := timers.heard(self, transcript) or recent.found(self, transcript) or recent.show(self, transcript) or await folders.show(self, transcript, record)) is not None:
                     return await self._answer_here(*said, record=record)
                 answered = self._answer_fix(decision, fix, record, run, transcript)
                 if answered is not None:
@@ -3986,7 +3985,7 @@ class Session:
             return False
         addressed = match_address(text, self.wake_greetings)
         said = (addressed.remainder if addressed is not None else text).strip()
-        named = route_target(said)
+        named = folders.named_request(self.opener, said)
         # Only the plain word: "never mind", "enough" and "quiet" are for the answer on the card.
         return (named is not None and named[0] == "stop") or _PLAIN_STOP.fullmatch(_normalize(said)) is not None
 
@@ -4538,7 +4537,7 @@ class Session:
                 return
         decision = route_midrun(text)
         action = decision.action if decision else None
-        named = route_target(text)
+        named = folders.named_request(self.opener, text)
         if named is not None and (action is None or named[0] == "show"):
             answer = await self._named(named, view=action == "show")
             if answer is None and action is None:

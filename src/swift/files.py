@@ -4,6 +4,9 @@ The worker may name the folder its tree lists (``root``). Swift believes it only
 absolute folder inside the read folders that exists (``verify_tree``), and then each entry is marked ``found`` only
 if the file system has it under that folder. Only those rows get Open / Show in folder in the overlay.
 
+``list_tree`` is the tree Swift makes itself (the worker's ``list_folder``): the worker names a folder, and every
+row on the card comes from the file system.
+
 ``open_from_tree`` takes the path the overlay sends back and acts only if it resolves under a folder Swift verified
 this session and exists now: the path comes from the file system, never from the worker's words. A file that runs
 code (an .exe, a script, a shortcut) is never opened: it is shown in its folder instead. Nothing here deletes.
@@ -13,13 +16,17 @@ Opening a file or folder the owner clicked is level 0 (reversible, on the owner'
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
+import stat
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
 from loguru import logger
+
+from swift import shapes
 
 # Folders Swift verified as a tree's root this session (resolved, case-folded): what Open may act under.
 _VERIFIED: list[str] = []
@@ -54,6 +61,61 @@ def verify_tree(shape: dict[str, Any], read_verdict: Callable[[str], str]) -> di
         _VERIFIED.append(_key(resolved))
         del _VERIFIED[:-_MAX_VERIFIED]
     return {**rest, "root": str(resolved), "entries": _mark(shape["entries"], resolved)}
+
+
+def _size(n: float) -> str:
+    for unit in ("B", "KB", "MB"):
+        if n < 1024:
+            return f"{n:.0f} {unit}" if unit == "B" or n >= 10 else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} GB"
+
+
+def named_folder(said: str, read_dirs: Iterable[str]) -> Path | None:
+    """The folder a worker names: an absolute path, or a read folder by its name, with or without a folder inside it
+    ("Downloads", "Documents/Swift"). Only a name is looked up; ``list_tree`` judges the path."""
+    path = Path(said.strip())
+    if path.is_absolute():
+        return path
+    first, *rest = path.parts or ("",)
+    here = next((d for d in read_dirs if Path(d).name.casefold() == first.casefold()), None)
+    return Path(here, *rest) if here else None
+
+
+def list_tree(folder: Path, read_verdict: Callable[[str], str]) -> tuple[dict[str, Any] | None, int] | None:
+    """One folder's tree, listed by Swift itself: names and sizes from the file system, folders first (no shape when
+    it's empty), and how many it holds in all. None unless it's in the read folders and exists. Hidden and system
+    entries, never-read ones and names a card won't show are left out. Reads the disk: call it off the event loop."""
+    try:
+        if not folder.is_absolute() or read_verdict(str(folder)) != "read" or not folder.is_dir():
+            return None
+        real = folder.resolve(strict=True)
+        entries: list[dict[str, Any]] = []
+        with os.scandir(real) as found:
+            for item in found:
+                with contextlib.suppress(OSError):  # an entry that can't be read is left out, not the folder
+                    entry = _entry(item, read_verdict)
+                    entries += [entry] if entry else []
+    except OSError:
+        return None
+    entries.sort(key=lambda e: (not e.get("folder"), e["name"].casefold()))
+    shown = entries[:shapes.TREE_ITEMS]
+    title = (real.name or str(real))[:60]
+    title = title if len(shown) == len(entries) else f"{title}: {len(shown)} of {len(entries)}"
+    shape, _problems = shapes.check({"shape": "tree", "title": title, "root": str(real), "entries": shown})
+    if shape is None:  # empty, or a folder name a card won't show
+        return (None, 0) if not entries else None
+    return verify_tree(shape, read_verdict) | {"by": "swift"}, len(entries)
+
+
+def _entry(item: os.DirEntry[str], read_verdict: Callable[[str], str]) -> dict[str, Any] | None:
+    info = item.stat(follow_symlinks=False)
+    if info.st_file_attributes & (stat.FILE_ATTRIBUTE_HIDDEN | stat.FILE_ATTRIBUTE_SYSTEM):
+        return None
+    if read_verdict(item.path) == "never":
+        return None
+    entry = {"name": item.name, "folder": True} if item.is_dir() else {"name": item.name, "meta": _size(info.st_size)}
+    return entry if shapes.check({"shape": "tree", "entries": [entry]})[0] else None
 
 
 def _mark(entries: list[dict[str, Any]], base: Path) -> list[dict[str, Any]]:

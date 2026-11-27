@@ -1,0 +1,13 @@
+{"id":"h-folder-1","kind":"folder","text":"anything sitting in my downloads?","want":["tree"]}
+{"id":"h-folder-2","kind":"folder","text":"give me a rundown of what I keep in documents","want":["tree"]}
+{"id":"h-combo-1","kind":"combo","text":"line up plan a against plan b from my documents","want":["compare"],"note":"read two files, then compare"}
+{"id":"h-compare-1","kind":"compare","text":"iPhone or Android, which should my mum get?","want":["compare"]}
+{"id":"h-compare-2","kind":"compare","text":"renting versus buying a house, pros and cons","want":["compare"]}
+{"id":"h-diagram-1","kind":"diagram","text":"walk me through how a vaccine trains the immune system","want":["diagram"]}
+{"id":"h-diagram-2","kind":"diagram","text":"what happens, in order, when I type a web address and press enter","want":["diagram"]}
+{"id":"h-chart-1","kind":"chart","text":"how has Kenya's population grown each decade since 1970, approximately","want":["chart"]}
+{"id":"h-mindmap-1","kind":"mindmap","text":"I need ideas for a small business I could start from home","want":["mindmap"]}
+{"id":"h-words-1","kind":"words","text":"what's the capital of Australia","want":["words"]}
+{"id":"h-words-2","kind":"words","text":"how long should I boil an egg","want":["words"]}
+{"id":"h-words-3","kind":"words","text":"tell me a joke about cats","want":["words"]}
+{"id":"h-words-4","kind":"words","text":"spell necessary for me","want":["words"]}

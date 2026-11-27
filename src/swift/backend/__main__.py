@@ -431,9 +431,11 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
     # ADR-015: and until the overlay says it drew them.
     attention = Attention(require_seen=True)
     parked = ParkedThreads(Path(settings.logging.interactions).parent / "parked.json")
+    executor = _make_executor(settings, mock, tools)
+    opener.reads = getattr(executor, "reads", None)
     session = Session(
         server.send,
-        _make_executor(settings, mock, tools),
+        executor,
         tools=tools,
         confirm_timeout_s=settings.executor.confirm_timeout_s,
         debug_executor=mock if settings.debug else None,

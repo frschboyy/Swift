@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+import jsonschema
 import pytest
+from claude_agent_sdk.types import AssistantMessage, ToolResultBlock, ToolUseBlock, UserMessage
+from loguru import logger
 
 from swift import shapes
 from swift.executors.claude_code import ClaudeCodeExecutor, _Run, _show_result
@@ -358,3 +361,92 @@ def test_a5_a_caveat_is_one_short_plain_line() -> None:
     assert shapes.caveat({"why": "<b>trust me</b>"}) is None
     assert shapes.caveat({"why": "one" + chr(10) + "two"}) is None
     assert shapes.caveat("nope") is None
+
+
+# ---- the tool's input schema (SHAPE-01): the SDK refuses by it before Swift's own check, and silently ---------
+
+# Each shape as full as Swift's check takes it: every field, every length and count at its limit, no padding.
+_FULL: list[dict[str, Any]] = [
+    {"shape": "compare", "title": "t" * shapes.TITLE_MAX, "items": ["i" * shapes.CELL_MAX] * shapes.MAX_ITEMS, "pick": shapes.MAX_ITEMS - 1,
+     "rows": [{"label": "l" * shapes.CELL_MAX, "values": ["v" * shapes.CELL_MAX] * shapes.MAX_ITEMS}] * shapes.MAX_ROWS},
+    {"shape": "diagram", "title": "t" * shapes.TITLE_MAX, "source": "flowchart LR\n" + "A" * (shapes.SOURCE_MAX - 13)},
+    {"shape": "mindmap", "title": "t" * shapes.TITLE_MAX, "root": "r" * shapes.LABEL_MAX,
+     "children": [{"label": "l" * shapes.LABEL_MAX}] * shapes.MAP_IDEAS},
+    {"shape": "preview", "path": "C:/" + "d" * 32000 + "/a.pdf"},
+    {"shape": "chart", "title": "t" * shapes.TITLE_MAX, "type": "bar", "x": ["x" * shapes.CHART_LABEL_MAX] * shapes.CHART_POINTS,
+     "unit": "u" * 16, "pick": list(range(shapes.CHART_POINTS)),
+     "series": [{"name": f"{n}" * 40, "values": [float(shapes.CHART_VALUE_MAX)] * shapes.CHART_POINTS} for n in range(shapes.CHART_SERIES)]},
+    {"shape": "cards", "title": "t" * shapes.TITLE_MAX, "cards": [{
+        "title": "t" * shapes.PROJECT_TITLE_MAX, "detail": "d" * shapes.PROJECT_DETAIL_MAX, "meta": "m" * shapes.PROJECT_META_MAX,
+    }] * shapes.PROJECT_CARDS},
+    {"shape": "tree", "title": "t" * shapes.TITLE_MAX, "root": "C:/" + "r" * 32000, "entries": [{
+        "name": "n" * shapes.TREE_NAME_MAX, "meta": "m" * shapes.TREE_META_MAX, "folder": True, "open": True, "entries": [],
+    }] * shapes.TREE_ITEMS},
+]
+
+
+def _optional_as_null(args: dict[str, Any]) -> dict[str, Any]:
+    """The same shape with every field Swift lets be null sent as null, as a model often does."""
+    out = dict(args)
+    for name, value in args.items():
+        if name != "shape" and shapes.check({**args, name: None})[0] is not None:
+            out[name] = None
+        elif name in ("cards", "entries"):
+            out[name] = [{k: None if k in ("meta", "detail") else v for k, v in e.items()} for e in value]
+    return out
+
+
+@pytest.mark.parametrize("args", [*_FULL, *map(_optional_as_null, _FULL)], ids=lambda a: a["shape"])
+def test_whatever_swifts_check_takes_the_tools_schema_takes(args: dict[str, Any]) -> None:
+    assert shapes.check(args)[1] == []
+    jsonschema.validate(args, shapes.SCHEMA)  # the SDK's own check, as it calls it
+
+
+def test_the_schema_has_every_field_of_every_shape_and_no_other() -> None:
+    assert {a["shape"] for a in _FULL} == set(shapes.MODELS)  # a new shape gets a row above
+    assert set(shapes.SCHEMA["properties"]) == {f for m in shapes.MODELS.values() for f in m.model_fields}
+
+
+@pytest.mark.parametrize("pick", ["0", 1.5, -1, [-1], [0.5], ["0"], [0] * 9, {}])
+def test_a_pick_that_is_neither_an_index_nor_a_list_of_them_is_still_refused(pick: Any) -> None:
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**LAPTOPS, "pick": pick}, shapes.SCHEMA)
+
+
+@pytest.mark.parametrize(("args", "want"), [
+    (LAPTOPS | {"pick": [0]}, 0), (LAPTOPS | {"pick": 2}, 2), (LAPTOPS | {"pick": None}, None), (LAPTOPS | {"pick": []}, None),
+    (_FULL[4] | {"pick": 3}, [3]), (_FULL[4] | {"pick": [1, 2]}, [1, 2]), (_FULL[4] | {"pick": None}, None),
+])
+def test_a_pick_is_taken_as_an_index_or_a_list_for_either_shape(args: dict[str, Any], want: Any) -> None:
+    """The shapes share the field, so a worker sends either spelling (Haiku sent a comparison's as [0], 2026-11-25)."""
+    shape, problems = shapes.check(args)
+    assert problems == [] and shape is not None and shape.get("pick") == want
+
+
+@pytest.mark.parametrize("pick", [[0, 1], [9], ["0"], True, [True]])
+def test_a_comparison_has_one_pick_and_it_is_one_of_its_items(pick: Any) -> None:
+    assert shapes.check(LAPTOPS | {"pick": pick})[0] is None
+
+
+async def test_a_call_the_sdk_refuses_is_logged_by_tool_with_none_of_its_words() -> None:
+    lines: list[str] = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="INFO", format="{message} {extra}")
+    run, ex = _Run(), ClaudeCodeExecutor(cwd=None, claude="claude.exe")
+    try:
+        for tool in ("mcp__swift__show_result", "WebFetch"):
+            await ex._watch(run, AssistantMessage([ToolUseBlock(tool, tool, {})], "m"))
+            said = "Input validation error: 'Dr Ada Lovelace' is too long"
+            await ex._watch(run, UserMessage([ToolResultBlock(tool, said, True)]))
+        await ex._watch(run, UserMessage([ToolResultBlock("mcp__swift__show_result", "The connection dropped", True)]))
+    finally:
+        logger.remove(sink)
+    refused = [line for line in lines if "refused by its schema" in line]
+    assert len(refused) == 1 and "show_result" in refused[0] and "Ada" not in "".join(lines)
+
+
+def test_each_field_says_which_shapes_use_it() -> None:
+    """SHAPE-02: one flat schema for seven shapes, so a field says whose it is, or the light model fills it wrong."""
+    for name, field in shapes.SCHEMA["properties"].items():
+        users = {shape for shape, model in shapes.MODELS.items() if name in model.model_fields}
+        if name != "shape":  # every shape's
+            assert {s for s in shapes.MODELS if f"{s}:" in field["description"] or f"{s}," in field["description"]} == users, name

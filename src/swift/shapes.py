@@ -18,7 +18,7 @@ import unicodedata
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat, StringConstraints, ValidationError, model_validator,
+    AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, FiniteFloat, StringConstraints, ValidationError, model_validator,
 )
 
 from swift.previews import PreparedPreview
@@ -131,12 +131,23 @@ class Row(_Strict):
     values: list[Cell]
 
 
+def _one(pick: Any) -> Any:
+    """A comparison's pick sent as a list, as a chart's is: the two share the field, and [0] means 0."""
+    if isinstance(pick, list) and len(pick) < 2:
+        return pick[0] if pick else None
+    return pick
+
+
+def _many(pick: Any) -> Any:
+    return [pick] if isinstance(pick, int) else pick
+
+
 class Compare(_Strict):
     shape: Literal["compare"]
     title: _words(TITLE_MAX) | None = None
     items: list[Cell] = Field(min_length=2, max_length=MAX_ITEMS)
     rows: list[Row] = Field(min_length=1, max_length=MAX_ROWS)
-    pick: int | None = None
+    pick: Annotated[int | None, BeforeValidator(_one)] = None
 
     @model_validator(mode="after")
     def _fits(self) -> Compare:
@@ -198,7 +209,7 @@ class Chart(_Strict):
     series: list[ChartSeries] = Field(min_length=1, max_length=CHART_SERIES)
     unit: _words(16) | None = None
     # D7: the categories the worker points out (indexes into x), drawn as the worker's, in a grey outline.
-    pick: list[int] | None = Field(default=None, max_length=CHART_POINTS)
+    pick: Annotated[list[int] | None, BeforeValidator(_many)] = Field(default=None, max_length=CHART_POINTS)
 
     @model_validator(mode="after")
     def _fits(self) -> Chart:
@@ -283,20 +294,30 @@ MODELS: dict[str, type[_Strict]] = {
 }
 
 
-# What the tool's input schema says, for the SDK's own check; the backend checks again above.
+# What the tool's input schema says, for the SDK's own check; the backend checks again above. The shapes share it (a
+# tool's schema can't be "one of" several), so a field two shapes use says what either takes, and an optional one may be
+# null: it must take whatever ``check`` takes, or the SDK refuses a good call before Swift sees it (SHAPE-01).
 _CELL = {"type": "string", "maxLength": CELL_MAX}
+
+
+def _optional(n: int) -> dict[str, Any]:
+    return {"type": ["string", "null"], "minLength": 1, "maxLength": n}
+
+
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "shape": {"type": "string", "enum": list(MODELS)},
-        "title": {"type": "string", "maxLength": TITLE_MAX},
+        "title": _optional(TITLE_MAX),
         "items": {"type": "array", "items": _CELL, "minItems": 2, "maxItems": MAX_ITEMS},
         "rows": {"type": "array", "maxItems": MAX_ROWS, "minItems": 1, "items": {
             "type": "object", "properties": {"label": _CELL, "values": {"type": "array", "items": _CELL}},
             "required": ["label", "values"]}},
-        "pick": {"type": "integer", "minimum": 0},
+        # compare: one index; chart: a list of them.
+        "pick": {"type": ["integer", "array", "null"], "minimum": 0, "maxItems": CHART_POINTS,
+                 "items": {"type": "integer", "minimum": 0}},
         "source": {"type": "string", "maxLength": SOURCE_MAX},
-        "root": {"type": "string", "maxLength": LABEL_MAX},
+        "root": _optional(32767),  # tree: a folder's path; mindmap: a label, which ``check`` holds to LABEL_MAX
         "children": {"type": "array", "maxItems": MAP_IDEAS, "items": {
             "type": "object", "properties": {"label": {"type": "string", "maxLength": LABEL_MAX},
                                              "children": {"type": "array", "items": {"type": "object"}}},
@@ -312,23 +333,43 @@ SCHEMA: dict[str, Any] = {
                     "type": "number", "minimum": -CHART_VALUE_MAX, "maximum": CHART_VALUE_MAX,
                 }, "minItems": 2, "maxItems": CHART_POINTS},
             }, "required": ["name", "values"]}},
-        "unit": {"type": "string", "minLength": 1, "maxLength": 16},
+        "unit": _optional(16),
         "entries": {"type": "array", "minItems": 1, "maxItems": TREE_ITEMS, "items": {
             "type": "object", "properties": {
                 "name": {"type": "string", "minLength": 1, "maxLength": TREE_NAME_MAX},
                 "folder": {"type": "boolean"}, "open": {"type": "boolean"},
-                "meta": {"type": "string", "minLength": 1, "maxLength": TREE_META_MAX},
+                "meta": _optional(TREE_META_MAX),
                 "entries": {"type": "array", "items": {"type": "object"}},
             }, "required": ["name"]}},
         "cards": {"type": "array", "minItems": 1, "maxItems": PROJECT_CARDS, "items": {
             "type": "object", "properties": {
                 "title": {"type": "string", "minLength": 1, "maxLength": PROJECT_TITLE_MAX},
-                "detail": {"type": "string", "minLength": 1, "maxLength": PROJECT_DETAIL_MAX},
-                "meta": {"type": "string", "minLength": 1, "maxLength": PROJECT_META_MAX},
+                "detail": _optional(PROJECT_DETAIL_MAX),
+                "meta": _optional(PROJECT_META_MAX),
             }, "required": ["title"]}},
     },
     "required": ["shape"],
 }
+# Which shapes use a field and what it holds. Without them the light model puts an option and its blurb together in
+# ``items`` and leaves out a mind map's ``root`` (SHAPE-02).
+for _field, _says in {
+    "title": "compare, diagram, mindmap, chart, cards, tree: optional, a short title.",
+    "items": 'compare: only the names of the options, one plain string each, like ["Tea", "Coffee"]. What each is like goes in rows.',
+    "rows": "compare: one per measure; values has one short string per option, in the order of items, like "
+            '{"label": "Caffeine", "values": ["Low", "High"]}.',
+    "pick": "compare: optional, the index in items of the one you recommend; chart: optional, a list of indexes in x.",
+    "source": "diagram: the Mermaid source.",
+    "root": 'mindmap: required, the theme in the middle, like "Growing tomatoes"; tree: optional, an absolute folder.',
+    "children": "mindmap: the ideas under root, each {label, children}.",
+    "path": "preview: the document's local path.",
+    "type": "chart: which kind.",
+    "x": "chart: the categories' short labels.",
+    "series": "chart: named sets of numbers, one value per category in x.",
+    "unit": "chart: optional, the unit of the values.",
+    "entries": "tree: the files and folders, each {name, folder, meta, open, entries}.",
+    "cards": "cards: one per project, each {title, detail, meta}.",
+}.items():
+    SCHEMA["properties"][_field]["description"] = _says
 
 DESCRIPTION = (
     "Show the result on the user's card in a shape that fits it, instead of only words. shape 'compare': "
@@ -354,6 +395,19 @@ DESCRIPTION = (
 )
 
 
+LIST_FOLDER_DESCRIPTION = (
+    "List a folder: Swift reads it and gives you its folders and files with their sizes. folder: a name (Documents, "
+    "Downloads, Documents/Taxes) or an absolute path. Use it, never the shell, to see what is in a folder. show: true "
+    "when the list is what the user asked for (\"what's in my documents\", \"pull up everything I downloaded\"): Swift "
+    "shows it on the card as a file tree, so don't call show_result too and don't repeat the list, answer in one "
+    "sentence. show: false when you only need the names for another step."
+)
+LIST_FOLDER_SCHEMA: dict[str, Any] = {
+    "type": "object", "required": ["folder", "show"],
+    "properties": {"folder": {"type": "string", "minLength": 1, "maxLength": 32767}, "show": {"type": "boolean"}},
+}
+
+
 def fallback(args: Any) -> str:
     """B4: the one grey line on a Done card whose shape Swift refused: why it reads as words. Swift's words."""
     name = args.get("shape") if isinstance(args, dict) else None
@@ -377,6 +431,11 @@ def check(args: Any) -> tuple[dict[str, Any] | None, list[str]]:
     return shape.model_dump(exclude_none=True), []
 
 
+def _rows(entries: list[dict[str, Any]]) -> int:
+    """A checked tree's entries. Not the model again: ``verify_tree`` has added ``found``, which the worker may not send."""
+    return sum(1 + _rows(e.get("entries", [])) for e in entries)
+
+
 def extent(shape: dict[str, Any]) -> tuple[int, int]:
     """How much a checked shape holds, and how much of that a card shows (the rest opens with Read more)."""
     if shape["shape"] == "preview":
@@ -389,7 +448,7 @@ def extent(shape: dict[str, Any]) -> tuple[int, int]:
     if shape["shape"] == "chart":
         return len(shape["x"]), CARD_CHART_POINTS
     if shape["shape"] == "tree":
-        return _entries([TreeEntry.model_validate(e) for e in shape["entries"]]), CARD_TREE_ROWS
+        return _rows(shape["entries"]), CARD_TREE_ROWS
     if shape["shape"] == "cards":
         text_units = len(shape.get("title", "")) + sum(
             len(card["title"]) + len(card.get("detail", "")) + len(card.get("meta", "")) for card in shape["cards"]
@@ -412,5 +471,5 @@ def details(shape: dict[str, Any], rest: str = "", preview: PreparedPreview | No
         }
     held, fits = extent(shape)
     size = "expanded" if held > fits else "card"
-    return {"kind": shape["shape"], **{k: v for k, v in shape.items() if k != "shape"}, "by": "worker", "size": size,
+    return {"kind": shape["shape"], **{k: v for k, v in shape.items() if k != "shape"}, "by": shape.get("by", "worker"), "size": size,
             **({"text": rest} if rest.strip() else {})}

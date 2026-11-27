@@ -209,6 +209,10 @@ NEVER_READ_MESSAGE = (
 CHANGED_MESSAGE = "That call changed after the user approved it, so it wasn't run. Ask again if it's still needed."
 # What a step card's approval is bound to: the command as listed, whichever shell runs it.
 STEP_TOOL = "command"
+LIST_REFUSED_MESSAGE = (
+    "Swift can list only a folder that exists in one of these, by name or absolute path: {folders}. If the one asked "
+    "for isn't there, say so in words."
+)
 SHAPE_SHOWN_MESSAGE = (
     "Swift will show this on the card with your answer. Now give the final answer: the conclusion in one or "
     "two sentences, without repeating the data."
@@ -315,6 +319,7 @@ class _Run:
     fallback: str = ""  # B4: why a refused shape reads as words, Swift's one grey line on the Done card
     caveat: str = ""  # A5: the worker's one line on why the answer may be wrong
     approved_reads: set[str] = field(default_factory=set)
+    calls: dict[str, str] = field(default_factory=dict)  # Swift's tools called and not answered yet: id -> name
     # Modes §2: the steps of an approved plan after ``grant``, in order; ``grant`` moves on when its commands are used up.
     later: tuple[Grant, ...] = ()
     # The approvals each command of ``grant`` and ``later`` is bound to (OWN-05), one per listing; set together
@@ -653,6 +658,13 @@ class ClaudeCodeExecutor:
             return {"content": [{"type": "text", "text": await _show_result(run, args, self.reads, self.cwd)}]}
 
         sdk_tools.append(show_result)
+
+        @tool("list_folder", shapes.LIST_FOLDER_DESCRIPTION, shapes.LIST_FOLDER_SCHEMA)
+        async def list_folder(args: dict[str, Any]) -> dict[str, Any]:
+            run, _run_id = current()
+            return {"content": [{"type": "text", "text": await _list_folder(run, args, self.reads)}]}
+
+        sdk_tools.append(list_folder)
 
         @tool("add_caveat", shapes.CAVEAT_DESCRIPTION, shapes.CAVEAT_SCHEMA)
         async def add_caveat(args: dict[str, Any]) -> dict[str, Any]:
@@ -1011,13 +1023,18 @@ class ClaudeCodeExecutor:
         """Swift's own escalation signals: many steps on one model, or tool calls failing twice in a row."""
         kind = type(message).__name__
         if kind == "AssistantMessage":
-            if any(type(b).__name__ == "ToolUseBlock" for b in message.content):
-                run.steps_at_level += 1
+            used = [b for b in message.content if type(b).__name__ == "ToolUseBlock"]
+            run.steps_at_level += bool(used)
+            run.calls.update({b.id: b.name for b in used if getattr(b, "name", "").startswith("mcp__swift__")})
         elif kind == "UserMessage" and isinstance(message.content, list):
             for block in message.content:
                 if type(block).__name__ != "ToolResultBlock":
                     continue
-                run.web.note(result_text(getattr(block, "content", None)))  # addresses it may fetch next
+                said = result_text(getattr(block, "content", None))
+                run.web.note(said)  # addresses it may fetch next
+                tool = run.calls.pop(getattr(block, "tool_use_id", None), None)
+                if tool and block.is_error and _SCHEMA_REFUSED.search(said):  # Swift's own code never saw the call
+                    logger.info("swift tool call refused by its schema", tool=tool)  # its text holds the call's words
                 if block.is_error and run.expected:
                     run.expected -= 1  # the owner decided, or nobody matched: not the model struggling
                 else:
@@ -1204,6 +1221,28 @@ async def _show_result(run: _Run, args: Any, reads: ReadScope, cwd: str | None) 
     return _accepted_shape(run, shape, preview)
 
 
+async def _list_folder(run: _Run, args: Any, reads: ReadScope) -> str:
+    """B13, the list_folder tool: Swift lists a read folder itself (files.list_tree) and, when the worker says the
+    list is the answer (``show``), shows it as the file tree; else the worker only gets the names, for another step.
+    Only the read folders: anywhere else is refused, and a shell command or Glob there asks on its card as before."""
+    said = args.get("folder") if isinstance(args, dict) else None
+    folder = files.named_folder(said, reads.read_dirs) if isinstance(said, str) else None
+    listed = await asyncio.to_thread(files.list_tree, folder, reads.verdict) if folder is not None else None
+    if listed is None:
+        logger.info("folder listing refused")  # no path in the log
+        return LIST_REFUSED_MESSAGE.format(folders=", ".join(Path(d).name for d in reads.read_dirs))
+    shape, total = listed
+    if shape is None:
+        return "That folder is empty."
+    rows = "; ".join(f"{e['name']} ({e['meta'] if 'meta' in e else 'folder'})" for e in shape["entries"])
+    held = f"It holds {total} items: {rows}"
+    if args.get("show") is not True:
+        return held
+    run.fallback = ""
+    run.preview = None
+    return f"{_accepted_shape(run, shape)} {held}"
+
+
 def _accepted_shape(
     run: _Run, shape: dict[str, Any], preview: previews.PreparedPreview | None = None
 ) -> str:
@@ -1220,6 +1259,7 @@ def _words(details: dict[str, Any] | None) -> str:
     return details["text"] if details.get("kind") == "text" else "\n".join(f"- {i}" for i in details.get("items", []))
 
 
+_SCHEMA_REFUSED = re.compile(r"validation ?error", re.I)  # the SDK's and the CLI's words for it
 _MODEL_UNCONFIRMED = re.compile(r"couldn.?t confirm model|could not confirm model", re.I)
 
 

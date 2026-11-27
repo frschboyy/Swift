@@ -27,6 +27,7 @@ Line numbers are as of `55a4886` and will drift; the function names won't, as of
 | Contacts and recipients | `workflows/tools.find_contact` writes `RunScope.resolved`; the gateway checks it | none found |
 | Web addresses | `security/web_scope.WebScope` (the matcher) | two callers with different source rules: `claude_code` (WebFetch) and `desktop_tools._open_url` (OWN-06) |
 | Read scope | `executors/read_scope.ReadScope` | none found (`desktop/base.NeverRead` is the separate list for apps and window titles) |
+| Listing a folder for a card | `files.list_tree` (inside `ReadScope`) | none: `folders.show` (the owner's own words) and the worker's `list_folder` both call it |
 | Memory | `memory.Store` | none found |
 | Speech recognition | `stt/transcriber` | none found |
 | Wake | `wake` (words); `wake_acoustic` not wired in | none found |

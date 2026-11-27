@@ -4610,3 +4610,74 @@
     shown that the real probe (registry, psutil, shell32) raises it.
   test: tests/unit/test_review_calls_sender.py
   note: In the timeout branch, keep the future only while it is not done.
+- id: TREE-01
+  title: A worker's file tree with a verified root never reached the card; the run ended with an error instead.
+  source: the tree and tool mapping session, 2026-11-25 (found while measuring the worker with list_folder)
+  module: src/swift/shapes.py, src/swift/executors/claude_code.py
+  area: screen
+  severity: high
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: files.verify_tree adds found to each entry, and shapes.extent sized the tree by validating it again with the
+    worker's strict model, which refuses found. show_result raised, and ClaudeCodeExecutor._final raised again. Reproduced
+    on main at 2ab947d; since 609d124 (2026-11-18). A tree with no root was not affected.
+  test: tests/unit/test_tree_open.py::test_a_workers_tree_with_a_verified_root_reaches_the_done_card
+  note: 'The unit tests checked verify_tree and extent apart. Check 436 has not passed. Fix label: root.'
+- id: IA-05
+  title: Beside another request, "show me ..." is taken for a request named by what it is about, and dead-ends.
+  source: the tree and tool mapping session, 2026-11-25
+  module: src/swift/routing/rules.py, src/swift/session.py
+  area: routing
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: rules.route_target reads "show me how the water cycle works" as ("show", "how the water cycle works"). While
+    another request is live, session._named finds none by those words and the owner gets NO_TARGET_HINT, so the request is
+    lost. Reproduced for "show me files in downloads" in the seam replay (test_b13_whats_in_a_folder_..., busy), which
+    folders.named_request now lets through; other "show me ..." requests still dead-end.
+  test: null
+  note: Likely fix, not built. A "show" that names no live request is a new request, not a hint. Needs its own seam scenario.
+- id: SHAPE-01
+  title: show_result's input schema refuses calls Swift's own check accepts, so they never reach Swift and nothing is logged.
+  source: the tree and tool mapping session, 2026-11-25 (eval/toolmap)
+  module: src/swift/shapes.py
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: shapes.SCHEMA is one flat object for seven shapes. root is capped at LABEL_MAX (60, for a mind map), so a tree
+    whose folder path is longer is refused, and pick is an integer (compare), so a chart's pick, a list, is refused. It also refused null for every optional field, which check takes. The
+    SDK validates first (claude_agent_sdk create_sdk_mcp_server) and answers isError, so _show_result never runs. Both
+    reproduced by validating SCHEMA against arguments that shapes.check accepts.
+  test: tests/unit/test_shapes.py::test_whatever_swifts_check_takes_the_tools_schema_takes
+  note: 'Fix label: root for the schema, which now takes whatever check takes; a pick may be an index or a list for either
+    shape. A refusal before Swift is logged by tool name (swift tool call refused by its schema). A first version widened
+    pick in the schema only, which turned a comparison with pick [0] from a retry into words (0 of 6 real runs); fixed in
+    the same commit, 4 of 4 after. It did not explain the repeated comparison calls: see SHAPE-02.
+    Suspected, unproven: it made a mind map''s root look optional (mind maps in hint mode fitted 2 of 2 before it, 0 of 4
+    after, each with no root, and 4 of 4 with SHAPE-02). Never merge it without 8dab8c8.'
+- id: SHAPE-02
+  title: The light model often sends a comparison malformed, so it takes two to four show_result calls or ends in words.
+  source: the tree and tool mapping session, 2026-11-25 (real runs on made-up files)
+  module: src/swift/shapes.py
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'In 9 real runs whose calls were kept in view, of "compare python and javascript for a beginner", 5 had at least one call refused because items
+    held a list (an option with its values) instead of the options'' names, and one call held a single item. The schema is
+    right to refuse them. Each refusal costs a call, and two in a row move the run to Sonnet. Measured again on 2026-11-25
+    (light model, 35 runs before and 35 after, same cases and repeats): items held [name, blurb] pairs in 7 of 15
+    runs of the two requests that failed, and a mind map had no root in 4 of 4, which Swift''s own check refuses and so ends in words. The schema
+    said only that the fields exist, not which shape uses them or what they hold; a description on each field took
+    these to 0 of 15 and 0 of 4.'
+  test: tests/unit/test_shapes.py::test_each_field_says_which_shapes_use_it
+  note: 'Fix label: root for that cause, shown by the change, not by the model''s insides. Refused calls 11 to 1 and fit 31 to
+    35 of 35; with 15 comparison runs the gain is unlikely to be chance (7 to 0, p 0.006 two-sided), with 4 mind maps it
+    could be (p 0.03). The one refusal left is another fault: rows sent as broken JSON text. The test holds that each
+    field says its shapes, not that the model obeys. Not shown: fewer moves to Sonnet (none in either set), cards, tree
+    and preview (not run), and anything on the real PC. Before ran first, so times are rough (7.1 to 5.8 s).'

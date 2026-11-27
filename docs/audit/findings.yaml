@@ -4160,3 +4160,19 @@
     direction, read only - after typing, a button reached by the main window shows "Enter presses" while Enter sends the text.
   test: null
   note: Test drawType itself - reach a button, type, Enter, expect type-send and never type-press.
+- id: PLAN-08
+  title: A step or plan card still covers a command that reaches another machine, by quoting one slash.
+  source: independent re-review of the PLAN-07 fix (ccea489, f43773c), 2026-11-28
+  module: src/swift/executors/step_grant.py reversible, _path
+  area: actions
+  severity: high
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: Ran - reversible is True for 'ls "/"/host/share', "ls '/'/host/share", 'mkdir "/"/host/share/x' and 'git
+    add "/"/host/share/f'; Git Bash passes each program //host/share. shlex(posix=False) ends a word at a closing
+    quote, so the "//" check sees two words. plan_card.build marked the ls and mkdir steps covered with a real
+    ReadScope. Main's reversible accepts 'ls "/"/host/share' too. Nothing was run against a real share.
+  test: tests/review/test_review_plan_asking.py
+  note: Likely root fix, refuse a command where shlex.split(command) (posix, as bash reads it) and the posix=False
+    split give a different number of words, so no word can be joined from pieces. PLAN-07 is not closed until then.

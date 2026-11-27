@@ -116,3 +116,14 @@ async def test_a_change_while_the_because_card_is_open_still_voids_it():
                     perform=perform, targets_required=False)
     outcome = await gateway.execute(RunScope(publish, confirm), action)
     assert (outcome.status, done, seen) == ("denied", [], [asking.NOTE])
+
+
+# ---- re-review of PLAN-07's fix, 2026-11-28 --------------------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="PLAN-08: quoted pieces join into //host")
+@pytest.mark.parametrize("command", ['ls "/"/host/share', "ls '/'/host/share", 'mkdir "/"/host/share/x', 'git add "/"/host/share/f'])
+def test_quoted_pieces_cannot_name_another_machine(command):
+    from swift.executors.step_grant import reversible
+
+    assert not reversible(command)  # FINDING PLAN-08: bash hands the program //host/share

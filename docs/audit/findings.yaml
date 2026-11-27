@@ -4596,3 +4596,17 @@
     direction, read only - after typing, a button reached by the main window shows "Enter presses" while Enter sends the text.
   test: 'overlay/tests/keyed.test.ts::"the text box feeds enterAction"'
   note: Test drawType itself - reach a button, type, Enter, expect type-send and never type-press. Guard, not a behaviour test. No DOM package here, so the test reads pane.ts for the three links (typing sets the flag, Tab clears it, Enter passes it to enterAction); removing the flag line fails it (checked). Needs a re-review.
+- id: RCS-07
+  title: A call probe that raises TimeoutError is never run again, so the call state is stuck until restart.
+  source: independent re-review of the RCS-04 fix (b54de9d), 2026-11-28
+  module: src/swift/calls.py CallWatch.poll
+  area: actions
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: Ran with a stand-in probe - after one TimeoutError it was called once in five polls. TimeoutError is
+    asyncio.TimeoutError, so the probe's own error takes the hung-probe branch and the finished future is kept. Not
+    shown that the real probe (registry, psutil, shell32) raises it.
+  test: tests/unit/test_review_calls_sender.py
+  note: In the timeout branch, keep the future only while it is not done.

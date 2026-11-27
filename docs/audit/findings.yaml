@@ -106,6 +106,28 @@
     draft''s empty subject reads as free, so Swift would write into the owner''s draft (a product rule). Whether
     Gmail''s real tree puts the older compose first is check 372. The fix (fields from one compose dialog) touches
     a product rule: it waits for the orchestrator.'
+- id: REV-A12-01
+  title: With the orb glance on, the next-meeting read holds up a new overlay's "ready" for as long as Google takes
+    (up to 45 s offline), and every overlay frame after it (Stop, a card's click, typed words) waits behind it.
+  source: independent review of A12 (06b804a, cf1e7dd, claude/a12-next-meeting-c62ba0), 2026-11-28
+  module: src/swift/lifecycle.py announce, src/swift/next_meeting.py send
+  area: perf
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Ran - with a calendar whose list_events never returns, Session.handle("ready") (on_ready is
+    Lifecycle.announce) does not finish within 1 s (TimeoutError); the stack and the resync are not sent. Read - the
+    real connector waits up to CALL_DEADLINE_S (45 s) with retries (connectors/google.py call); ipc/server.py awaits
+    each frame''s handler before reading the next, so frames sent after "ready" queue behind it. The same await sits
+    in every other announce: set_call sends call.end (the A3 digest) only after it, and the lifecycle tick waits on
+    it. Only with explore.orb_glance on (off by default). Privacy holds: no title in swift.log, nothing acted on,
+    failures send an empty line (test_next_meeting.py, read and run). Not run against the real Google account.'
+  test: tests/unit/test_review_a2_a3_a12.py::test_a12_a_slow_calendar_never_holds_up_a_new_overlay
+  note: 'Strict xfail. Likely root fix - announce never awaits the calendar: keep the last rows and refresh them in a
+    background task (one in flight), the way ToolHost.known_titles refreshes calendar titles, sending next_meeting when
+    they change. Also lowers the calendar calls from one per announce (each presence change and each minute) to one
+    per refresh.'
 - id: B-10
   title: Result and failure texts name the provider ("Claude Code stopped there") instead of Swift.
   source: docs/audit/2026-10-audit.md §2; 2026-11-seams-audit.md X-06

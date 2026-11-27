@@ -10,7 +10,8 @@ shortcut: a short allowlist, so most commands still ask; widen it only with the 
 command shape at a time, each with a test that its destructive forms stay out.
 
 Not stopped, on purpose: an allowed ``git commit`` (or ``git add``) still runs the hooks and filters the
-owner's own repository already has (husky and the like). The owner saw that exact command on the card.
+owner's own repository already has (husky and the like), in the run's own folder only: ``-C`` never counts, since
+another folder's ``.git/config`` names code of its own (PLAN-10). The owner saw that exact command on the card.
 What is stopped is a step installing new ones: ``git init --template`` would let a later commit in the
 same step run code with no card.
 """
@@ -40,6 +41,8 @@ _OPTS = {
     "init": set(),
 }
 _PATH = re.compile(r"[\w.~+@,=:/ -]+")
+_REPO = re.compile(r"[\w][\w.-]*/[\w][\w.-]*")  # OWNER/REPO: one slash, a name on each side
+_DRIVE = re.compile(r"[A-Za-z]:(?:/[^:]*)?")  # "C:" or "C:/…", and no other colon
 _NAME = re.compile(r"[\w][\w.-]*")
 _URL = re.compile(r"https://[\w.-]+(:\d+)?/[\w./-]+|git@[\w.-]+:[\w./-]+")  # not file://, ext:: or a bare path
 _LS = {"-a", "-l", "-h", "-1", "-la", "-al", "-lh", "-lah", "-alh"}
@@ -52,10 +55,13 @@ def _unquote(word: str) -> str:
 
 
 def _path(word: str) -> bool:
-    """A plain place on this PC: never an option, and never "//" anywhere (another machine, threat model T5)."""
+    """A plain place on this PC: never an option, and never "//" anywhere (another machine, threat model T5). A colon
+    only as one drive letter ("C:/notes"): PowerShell's ls is Get-ChildItem, and "env:", "HKCU:" or "Cert:" are its
+    drives of secrets and settings (PLAN-09).
+    shortcut: a mapped letter (Z:) can still be another machine; telling needs the drive's type, not the text."""
     inner = _unquote(word)
     return bool(_PATH.fullmatch(inner)) and inner == inner.strip() and "//" not in inner and not inner.startswith("-") and (
-        " " not in inner or inner != word)
+        " " not in inner or inner != word) and (":" not in inner or bool(_DRIVE.fullmatch(inner)))
 
 
 def _args(args: list[str], opts: set[str], most: int = 8) -> bool:
@@ -63,11 +69,9 @@ def _args(args: list[str], opts: set[str], most: int = 8) -> bool:
 
 
 def _git(words: list[str]) -> bool:
-    if words[:1] == ["-C"]:  # in another folder; "-c" sets config that can run code: never
-        if len(words) < 3 or not _path(words[1]):
-            return False
-        words = words[2:]
-    if not words:
+    # Only in the run's own folder: another folder's .git/config (core.fsmonitor, filters, textconv) runs its own
+    # code, so "-C" never counts (PLAN-10), nor "-c", which sets such config.
+    if not words or words[0].startswith("-"):
         return False
     sub, args = words[0].lower(), words[1:]
     if sub == "remote":
@@ -96,7 +100,9 @@ def reversible(command: str) -> bool:
         return _git(args)
     if lead == "gh":
         pair = [a.lower() for a in args[:2]]
-        return (pair == ["auth", "status"] and len(args) == 2) or (pair == ["repo", "view"] and _args(args[2:], set(), 1))
+        # repo view: this folder's repository, or OWNER/REPO on GitHub; never HOST/OWNER/REPO, another host (PLAN-11)
+        return (pair == ["auth", "status"] and len(args) == 2) or (
+            pair == ["repo", "view"] and (len(args) == 2 or (len(args) == 3 and bool(_REPO.fullmatch(args[2])))))
     if lead == "mkdir":
         return _args(args, {"-p"})
     if lead in ("ls", "dir"):

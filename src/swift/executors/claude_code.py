@@ -144,7 +144,7 @@ COMMAND_TOOLS = ("Bash", "PowerShell")
 STEP_PROMPT = (
     " When one step of the request needs several shell commands, first call propose_step with a plain "
     "sentence for the step (like a command's description) and its commands, each one simple command on one "
-    "line (no &&, pipes or redirects; forward slashes in paths; git -C for another folder), then run them exactly as listed. The user approves the step once; a "
+    "line (no &&, pipes or redirects; forward slashes in paths; git only in this folder, never git -C), then run them exactly as listed. The user approves the step once; a "
     "command that isn't listed, or that deletes, sends, publishes or pays, still asks on its own card."
 )
 # Modes §2 (decision 5): a plan for a task of several steps; commands only, and only those Swift knows can be undone.

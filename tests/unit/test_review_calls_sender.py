@@ -157,3 +157,28 @@ async def test_the_improvement_passs_failed_card_carries_no_detail() -> None:
     assert out.last("error")["detail"] is None and "tea notes" in record["error_detail"]
     await session._send_failure(raw, {"source": "voice"})
     assert "tea notes" in out.last("error")["detail"]
+
+
+@pytest.mark.xfail(strict=True, reason="RCS-07: a probe that raises TimeoutError is never run again")
+def test_a_probe_that_raises_timeout_is_run_again():
+    from swift.calls import CallWatch
+
+    class Probe:
+        runs = 0
+
+        def in_call(self):
+            Probe.runs += 1
+            if Probe.runs == 1:
+                raise TimeoutError("from the OS")
+            return False
+
+    async def main():
+        async def change(*_):
+            pass
+
+        watch = CallWatch(Probe(), change)
+        for _ in range(3):
+            await watch.poll()
+
+    asyncio.run(main())
+    assert Probe.runs > 1  # FINDING RCS-07: the finished future is kept and re-raised for ever

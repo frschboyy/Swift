@@ -71,3 +71,16 @@ sides except RCR-10 in row 10, and no id appears twice (324 entries).
 **Still needs review by someone other than its author before `main`:** PLAN-07/05 and PLAN-08 (plan card), the typing
 focus rule change (TYPE-07, `open_pane` focusing a live box), kept answers (ADR-022, its level 3 Clear card).
 A12 and A3's overlay side also say "needs review" in their rows. The SHAPE and folder fixes are not product rules.
+
+## Third batch, 2026-11-28 (finished sessions and reviews)
+
+| # | Branch | Merge commit | Conflicts, and how they were resolved |
+|---|---|---|---|
+| 16 | `claude/jovial-einstein-7ec745` (REV-TYPE-01 fix, REV-TYPE-02 unproven) | f282b3f | none |
+| 17 | `claude/p2-tool-suggestion-b753aa` (P2 suggestion note) | 21eb645 | `session.py`: both import lines kept |
+| 18 | `claude/review-plan-card-fixes-8e9a02` (PLAN-09, 10, 11 open: the plan card fixes fail review) | 5b26185 | none |
+| 19 | `claude/review-a3-a12-a2-c8a9f3` (A3 and A2 pass; A12 passes with REV-A12-01 open) | fb62d44 | none |
+| 20 | integration fix | a9ef89e | P2 x kept answers: `test_a_resumed_conversation_is_not_part_of_the_kept_answers` waited for a question the old test double asked only because "task" contains "ask"; P2 fixed the double. The test's own claim is unchanged |
+
+**Suites after row 20:** pytest 3473 passed, 0 failed, 45 xfailed, 1 skipped; ruff clean; parity 413/423; tsc clean;
+npm test 224: 223 pass (1 todo); no Rust changed since row 15 (cargo 52 passed there).

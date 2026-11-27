@@ -28,3 +28,16 @@ test("typed text then Enter sends the text and never presses the card's button (
   assert.equal(enterAction(null, false, ""), null);
 });
 
+
+// OVL-01: enterAction is right only if the text box's listeners feed it. drawType needs a window (no DOM package here),
+// so this reads pane.ts: typing must set the flag, Tab must clear it, Enter must hand the flag to enterAction.
+import { readFileSync } from "node:fs";
+
+test("the text box feeds enterAction: typing sets the flag, Tab clears it, Enter reads it (OVL-01)", () => {
+  const src = readFileSync(new URL("../src/pane.ts", import.meta.url), "utf8");
+  const input = src.match(/addEventListener\("input", \(\) => \{([\s\S]*?)\n  \}\);/)?.[1] ?? "";
+  assert.match(input, /typedSinceReach = true/);
+  const tab = src.match(/ev\.key === "Tab"\) \{([\s\S]*?)\} else if/)?.[1] ?? "";
+  assert.match(tab, /typedSinceReach = false/);
+  assert.match(src, /enterAction\(on, typedSinceReach, input\.value\)/);
+});

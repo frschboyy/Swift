@@ -4492,3 +4492,107 @@
   note: >-
     Root fix: make in_front required, and have test_one_decider record and check it per door.
     FIXED, label root. intake.approves takes in_front as a required keyword, with no default: a door that forgets it fails at the call. restated.py's caller passes _on_screen(q) (what _take_answer checked just before); _fix_refused passes the RCR-05 check. test_one_decider's stand-in requires in_front and refuses when it is False, as the real one does. Test: test_every_caller_of_approves_says_whether_the_thing_is_in_front (strict xfail before).
+- id: ASK-01
+  title: Typed "forget everything" (or "forget ask me about everything") turns off "ask me about everything".
+  source: independent review of 64dd679, b3721d3, 5d872cb, 2026-11-25
+  module: src/swift/memory.py answer, _matching
+  area: actions
+  severity: high
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: Ran on 2ab947d. The router sends both phrases to the forget path; memory.answer with source "typed" matches
+    the setting's own record in _matching and forgets it, and asking.is_on turns False. asking.answer, which refuses
+    typed words, is never reached. "forget everything" needs the setting to be the only match. The session call
+    (session.py 3052 passes the record's source) was read, not run.
+  test: tests/review/test_review_plan_asking.py::test_no_forget_phrase_from_any_source_turns_it_off
+  note: Root fix, leave the setting records (asking-everything, captions-on) out of _matching, from the one key list that
+    recall already uses. captions-on looks reachable the same way (not run). Root. memory.SETTINGS lists the setting records; _matching and recall read the one list, Store.forget refuses a setting unless its own module passes setting=True (asking.answer, the spoken or tray path), so no phrase or source reaches it. Needs a re-review by someone other than its author.
+
+- id: ASK-03
+  title: Typed "remember asking everything is off" lands on the setting's own key (asking-everything).
+  source: audit of the doors to the asking record while fixing ASK-01, 2026-11-26
+  module: src/swift/memory.py write, answer
+  area: actions
+  severity: medium
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: key_of("asking everything is off") is asking-everything, so remember wrote or replaced the setting's record from any owner words (replacing the spoken source with typed, or creating it). Same for captions-on.
+  test: tests/review/test_review_plan_asking.py::test_remember_cannot_overwrite_or_create_the_setting
+  note: Root. Store.write refuses a SETTINGS key it wasn't given explicitly; answer says it is a setting. Needs a re-review.
+
+- id: PLAN-07
+  title: A step or plan card covers commands that delete, reach another machine or show the owner's token.
+  source: independent review of the plan card (Modes §2), 2026-11-25
+  module: src/swift/executors/step_grant.py reversible
+  area: actions
+  severity: high
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: reversible matches leading words only, and options after them can change what runs. Through _propose_plan,
+    each was shown as covered and then ran with no card of its own - "git remote -v remove origin", "git remote -v
+    set-url origin URL", "git remote -v update", "git remote add --fetch o URL", "ls //host/share", "mkdir
+    //host/share/x", "git -C //host/share/repo status", "gh auth status --show-token", "gh repo view --web". The first
+    two were run in a scratch repo, where git deleted the remote and changed its address; the rest were not run. The
+    command is listed on the card, but as one Swift says can be undone. Level 3 is never covered by a plan, and UNC
+    paths are threat model T5. The same list serves B2's step card.
+  test: tests/review/test_review_plan_asking.py
+  note: Root fix, match git remote -v exactly with nothing after it, allow only named options per command shape
+    instead of refusing named bad ones, and refuse any path that starts with two slashes.
+- id: PLAN-05
+  title: A plan or step card has no limit on how many commands it lists, so it can be too long to read.
+  source: independent review of the plan card (Modes §2), 2026-11-25
+  module: src/swift/executors/plan_card.py build; src/swift/executors/claude_code.py _propose_plan, _propose_step
+  area: actions
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: Ran - 8 steps of 150 commands made a 25,519-character card, accepted. A file-change card over WRITE_MAX
+    (12,000) is refused. _propose_step was read, not run. What the overlay shows of such a card was not checked (PLAN-03).
+  test: tests/review/test_review_plan_asking.py
+  note: Limit the whole card, as single command and file-change cards are limited.
+- id: PLAN-06
+  title: A plan or step grant is not ended when the owner locks the PC, goes away or pauses listening.
+  source: independent review of the plan card (Modes §2), 2026-11-25
+  module: src/swift/executors/claude_code.py _ask
+  area: actions
+  severity: medium
+  product_rule: true
+  status: open
+  confidence: suspected
+  evidence: Read, not run. _ask spends a grant with no presence check, and nothing in session, presence or lifecycle
+    touches run.grant. Threat model T7 says nothing executes outside ACTIVE. Whether a lock stops the run some other
+    way was not checked.
+  test: null
+  note: Owner's decision, since the approval itself was given while present. To end it, clear the grant on lock or away.
+- id: ASK-02
+  title: Saying "undo that", or a redo like "no, make it four", undoes with no question while "ask me about everything" is on.
+  source: independent review of 64dd679, 2026-11-25
+  module: src/swift/system/lane.py undo, redo
+  area: actions
+  severity: low
+  product_rule: true
+  status: open
+  confidence: suspected
+  evidence: Read, not run. start() asks when ask_everything() is on; undo() and the undo inside redo() do not. After a no
+    to redo's question the earlier change is already undone.
+  test: null
+  note: Owner's decision. Make undo ask, or write the exception in action-authority.md. Reviewer recommends leaving undo as it is and writing the exception in action-authority.md. Left for the owner.
+
+- id: OVL-01
+  title: The typed-text fix (373e932) is tested only as a pure function; the listener that makes it work has no test.
+  source: independent review of 373e932, 2026-11-25
+  module: overlay/src/pane.ts drawType; overlay/tests/keyed.test.ts
+  area: screen
+  severity: low
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: With "typedSinceReach = true" removed from the input listener, the overlay suite still passed (192 tests, 191
+    passed, 0 failed), so undoing the fix goes unnoticed. The fix itself was read, not run on screen. Safe
+    direction, read only - after typing, a button reached by the main window shows "Enter presses" while Enter sends the text.
+  test: 'overlay/tests/keyed.test.ts::"the text box feeds enterAction"'
+  note: Test drawType itself - reach a button, type, Enter, expect type-send and never type-press. Guard, not a behaviour test. No DOM package here, so the test reads pane.ts for the three links (typing sets the flag, Tab clears it, Enter passes it to enterAction); removing the flag line fails it (checked). Needs a re-review.

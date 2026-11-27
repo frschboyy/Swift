@@ -4227,7 +4227,7 @@
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: Ran - reversible is True for 'gh repo view example.invalid/a/b'; GH_DEBUG=api gh repo view
     example.invalid/a/b sent POST https://example.invalid/api/graphql (failed at DNS; .invalid never resolves). The
@@ -4237,3 +4237,4 @@
   test: tests/review/test_review_plan_asking.py
   note: Likely root fix, gh repo view takes no operand, or only OWNER/REPO (one slash, _NAME on each side), never three
     parts.
+    FIXED (root, claude/fix-plan-09-11, 2026-11-28) - gh repo view takes nothing (this folder's repository) or one OWNER/REPO, a name on each side of one slash; a host, three parts or a bare name ask. Product rule - needs re-review by someone other than its author.

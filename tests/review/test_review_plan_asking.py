@@ -156,7 +156,6 @@ def test_git_in_another_folder_is_not_covered(command):
     assert not reversible(command)  # core.fsmonitor / filter / textconv there run with no card of their own
 
 
-@pytest.mark.xfail(strict=True, reason="PLAN-11: gh repo view HOST/OWNER/REPO contacts the host the worker named")
 @pytest.mark.parametrize("command", ["gh repo view example.invalid/a/b", "gh repo view evil.example/owner/repo"])
 def test_gh_repo_view_names_no_other_host(command):
     from swift.executors.step_grant import reversible

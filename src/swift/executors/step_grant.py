@@ -41,6 +41,7 @@ _OPTS = {
     "init": set(),
 }
 _PATH = re.compile(r"[\w.~+@,=:/ -]+")
+_REPO = re.compile(r"[\w][\w.-]*/[\w][\w.-]*")  # OWNER/REPO: one slash, a name on each side
 _DRIVE = re.compile(r"[A-Za-z]:(?:/[^:]*)?")  # "C:" or "C:/…", and no other colon
 _NAME = re.compile(r"[\w][\w.-]*")
 _URL = re.compile(r"https://[\w.-]+(:\d+)?/[\w./-]+|git@[\w.-]+:[\w./-]+")  # not file://, ext:: or a bare path
@@ -99,7 +100,9 @@ def reversible(command: str) -> bool:
         return _git(args)
     if lead == "gh":
         pair = [a.lower() for a in args[:2]]
-        return (pair == ["auth", "status"] and len(args) == 2) or (pair == ["repo", "view"] and _args(args[2:], set(), 1))
+        # repo view: this folder's repository, or OWNER/REPO on GitHub; never HOST/OWNER/REPO, another host (PLAN-11)
+        return (pair == ["auth", "status"] and len(args) == 2) or (
+            pair == ["repo", "view"] and (len(args) == 2 or (len(args) == 3 and bool(_REPO.fullmatch(args[2])))))
     if lead == "mkdir":
         return _args(args, {"-p"})
     if lead in ("ls", "dir"):

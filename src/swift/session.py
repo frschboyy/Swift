@@ -147,6 +147,7 @@ from typing import Any
 from loguru import logger
 
 from swift import background, calls, captions, clock, folders, frames, memory, recent, refused, retrying, seen, stops, timers
+from swift import suggest  # P2: the tools a request's words suggest, a note only
 from swift.answer_window import AnswerWindow
 from swift.cleanup import in_turn, to_the_end  # a stop's clean-up runs to its end, even if stopped again meanwhile
 from swift import identity
@@ -2910,7 +2911,7 @@ class Session:
                     if resumed is not None:
                         thread = resumed.as_context(time.time())
                     else:
-                        notes += [self._unclear_note(record), retrying.note(record)]
+                        notes += [self._unclear_note(record), retrying.note(record), "" if workflow else suggest.note(decision.text)]
                         thread = self._thread_context(record)
                     if workflow is None and self.library is not None and self.tools is not None:
                         notes.append(self.library.catalogue())  # the model picks a workflow if one fits

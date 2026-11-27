@@ -38,3 +38,12 @@ test("Esc closes, always; Tab is named only when the card has buttons to reach a
 test("a long question is cut so the box stays one line", () => {
   assert.ok(typeWords({ ask: "x".repeat(200) }).note!.text.length < 80);
 });
+
+test("REV-TYPE-04: over Swift's own yes/no that a yes would approve, the box says typing can't approve, not that Enter answers it", { todo: "REV-TYPE-04: open finding" }, () => {
+  // "Open example.com?" (desktop_tools.py, approval=True): a typed yes is refused (session.py TYPED_YES_HINT), so
+  // "Enter answers" sends the owner to a yes that does nothing. The ask message carries no approval flag yet: the
+  // fix sends one and typeWords reads it (the field name here is the suggestion).
+  const w = typeWords({ ask: "Open example.com?", approval: true } as Parameters<typeof typeWords>[0]);
+  assert.notEqual(w.enter, "answers");
+  assert.match(w.note?.text ?? "", /can't approve/);
+});

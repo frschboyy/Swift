@@ -42,10 +42,11 @@ async function overlay({ buildMs = 0, connected = true, takenFor = 0, hello = fa
   const views: { draft: string; notice?: string }[] = [];
   const sent: string[] = [];
   const registered: string[] = [];
+  const windows = new Set<string>();  // the pane windows there now, as pane_labels lists them
   let next = 1;
   const invoke = async (cmd: string, a: Record<string, never> = {}): Promise<unknown> => {
-    if (cmd === "open_pane") { shell.push(`open ${a.label}`); await wait(buildMs); return null; }
-    if (cmd === "close_pane") shell.push(`close ${a.label}`);
+    if (cmd === "open_pane") { shell.push(`open ${a.label}`); await wait(buildMs); windows.add(a.label); return null; }
+    if (cmd === "close_pane") { shell.push(`close ${a.label}`); windows.delete(a.label); }
     if (cmd === "plugin:event|listen") listeners.set(a.event, [...(listeners.get(a.event) ?? []), a.handler]);
     if (cmd === "plugin:event|emit_to" && a.event === "pane") views.push((a.payload as { view: { draft: string } }).view);
     if (cmd === "backend_info") return { port: 1, token: "" };
@@ -55,7 +56,7 @@ async function overlay({ buildMs = 0, connected = true, takenFor = 0, hello = fa
       // Another app has the key for the first `takenFor` tries.
       return spec && registered.length <= takenFor ? [{ name: "type", spec, reason: "in_use", detail: "taken" }] : [];
     }
-    if (cmd === "pane_labels") return [];
+    if (cmd === "pane_labels") return [...windows];
     if (cmd === "get_prefs") return { anchor: "bottom-center", smart: true };
     if (cmd === "get_placement") return { anchor: "bottom-center", flipped: false };
     if (cmd === "overlay_ready") return { startup_ms: 1, backend_ms: 1 };
@@ -102,6 +103,8 @@ async function overlay({ buildMs = 0, connected = true, takenFor = 0, hello = fa
     press: (name = "type"): void => { emit("hotkey", { name, state: "down" }); emit("hotkey", { name, state: "up" }); },
     /** What the text box's window says to the overlay. */
     box: (action: string, text: string): void => emit("pane-action", { label: "pane-type", action, text }),
+    /** A pane window goes without telling anyone (Alt+F4 with no blur, or a crash that takes the window). */
+    die: (label: string): void => void windows.delete(label),
   };
 }
 
@@ -166,7 +169,7 @@ test("TYPE-05: Enter pressed twice sends once", async () => {
   assert.deepEqual(o.sent, ["hello"]);
 });
 
-test("HA-UI-06: a box whose window went away opens on the next press", { todo: "REV-TYPE-01: open finding" }, async () => {
+test("HA-UI-06: a box whose window went away opens on the next press", async () => {
   // The window was closed outside PaneSync (pane_labels lists none), and no blur came: the press only "closes" it.
   const o = await overlay();
   o.press();
@@ -249,6 +252,7 @@ test("REV-TYPE-01: a box that had the keyboard and whose window died unreported 
   o.press();
   await wait(20);
   o.box("type-focus", "");
+  o.die("pane-type");
   o.press();
   await wait(20);
   assert.equal(o.shell.at(-1), "open pane-type", "this press only closed a box that is not there");

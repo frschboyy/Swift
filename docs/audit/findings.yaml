@@ -4186,7 +4186,7 @@
   area: actions
   severity: high
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: Ran - reversible is True for 'ls env:', 'dir env:', 'ls env:GH_TOKEN', 'ls variable:', 'ls HKCU:', 'ls
     Cert:' and 'mkdir HKCU:/Software/x' (_PATH allows ":"). A grant is spent for Bash and PowerShell alike
@@ -4198,6 +4198,7 @@
   note: Likely root fix, _path refuses a word with a drive-like "name:" prefix other than one letter (C:), so provider
     drives (env:, variable:, HKCU:, Cert:, WSMan:) never count as a plain place; or cover ls/dir only for Bash. Also
     not checkable by text - a mapped drive letter (Z:/) is another machine; that needs the drive type, not the regex.
+    FIXED (root, claude/fix-plan-09-11, 2026-11-28) - _path takes a colon only as one drive letter at the start (C - or C:/...), so env, variable, HKCU, Cert and the other PowerShell drives are never a plain place. Left - a mapped letter (Z) can be another machine; that needs the drive type. Product rule - needs re-review by someone other than its author.
 - id: PLAN-10
   title: A covered git command runs code that a folder's own .git/config names, and "git -C" points it at any folder.
   source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28

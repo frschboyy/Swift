@@ -40,6 +40,7 @@ _OPTS = {
     "init": set(),
 }
 _PATH = re.compile(r"[\w.~+@,=:/ -]+")
+_DRIVE = re.compile(r"[A-Za-z]:(?:/[^:]*)?")  # "C:" or "C:/…", and no other colon
 _NAME = re.compile(r"[\w][\w.-]*")
 _URL = re.compile(r"https://[\w.-]+(:\d+)?/[\w./-]+|git@[\w.-]+:[\w./-]+")  # not file://, ext:: or a bare path
 _LS = {"-a", "-l", "-h", "-1", "-la", "-al", "-lh", "-lah", "-alh"}
@@ -52,10 +53,13 @@ def _unquote(word: str) -> str:
 
 
 def _path(word: str) -> bool:
-    """A plain place on this PC: never an option, and never "//" anywhere (another machine, threat model T5)."""
+    """A plain place on this PC: never an option, and never "//" anywhere (another machine, threat model T5). A colon
+    only as one drive letter ("C:/notes"): PowerShell's ls is Get-ChildItem, and "env:", "HKCU:" or "Cert:" are its
+    drives of secrets and settings (PLAN-09).
+    shortcut: a mapped letter (Z:) can still be another machine; telling needs the drive's type, not the text."""
     inner = _unquote(word)
     return bool(_PATH.fullmatch(inner)) and inner == inner.strip() and "//" not in inner and not inner.startswith("-") and (
-        " " not in inner or inner != word)
+        " " not in inner or inner != word) and (":" not in inner or bool(_DRIVE.fullmatch(inner)))
 
 
 def _args(args: list[str], opts: set[str], most: int = 8) -> bool:

@@ -4141,3 +4141,40 @@
   note: Session.notice should have a run of its own. Found, not fixed here (out of scope). The same draws a notice
     (Clear saved recordings) over the Clear kept answers card, which then can't be approved; and a notice landing
     between a worker's answer and its request's end means that answer is never kept.
+- id: REV-KEPT-1
+  title: After Clear kept answers, a cleared request that had already left the screen is still named by "stop the ... one".
+  source: independent review of kept answers (ADR-022, ANS-01 to ANS-03), 2026-11-28
+  module: src/swift/recent.py
+  area: privacy
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: recent.clear drops the cleared runs from Gone.kept, the pins and session._runs, but not from the Gone deque
+    itself (session._gone, the last few that ended and are no longer shown). Session._find with gone=True reads that
+    deque, so "Hey Swift, stop the tea one" said after the Clear answers that the cleared request had already
+    finished, in the owner's words. _exchanges and on_card read the same deque, so the cleared run's exchange is still
+    within their reach; no path that sends it was reproduced (a typed reply naming its thread carried nothing).
+  test: tests/review/test_review_kept_answers.py::test_a_cleared_request_that_had_left_the_screen_is_never_named_again
+  note: Display only, nothing acts. A forgotten run is also appended to the Gone deque again when it leaves the front
+    later (Gone.append calls keep), so the same holds for the answer that was in front during the Clear. Dropping the
+    cleared runs from the Gone deque in recent.clear (or skipping gone.forgotten in _find and _exchanges) would close
+    it. A product-rule fix (what Clear forgets) needs a reviewer other than its author.
+- id: REV-KEPT-2
+  title: The Clear kept answers card deletes the set-aside answers.json.bad without showing it or binding the approval to it.
+  source: independent review of kept answers (ADR-022, ANS-01 to ANS-03), 2026-11-28
+  module: src/swift/clear_answers.py
+  area: actions
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: KeptAnswers.delete unlinks answers.json.bad, a file set aside because it couldn't be read, which can hold
+    every answer of an earlier file. The card counts only the entries Swift could read (recent.clearable) and says
+    "Deletes 1 answer kept on this PC"; with only a set-aside file it says "Deletes 0 answers" under "Empty History?".
+    recent.state, the digest the approval is bound to, covers the runs only, so the set-aside file is outside what the
+    approval covers. CLAUDE.md says an approval covers exactly what its card showed.
+  test: tests/review/test_review_kept_answers.py::test_the_clear_card_shows_the_set_aside_file_it_deletes
+  note: Deleting it is what ADR-022 specifies and what an owner who clears would expect, so the likely fix is the card's
+    words (a line that a file Swift couldn't read goes too) and its presence in the digest, not keeping the file. Owner
+    may instead accept the current wording. A product-rule fix needs a reviewer other than its author.

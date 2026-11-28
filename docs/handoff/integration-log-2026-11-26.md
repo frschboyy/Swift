@@ -84,3 +84,25 @@ A12 and A3's overlay side also say "needs review" in their rows. The SHAPE and f
 
 **Suites after row 20:** pytest 3473 passed, 0 failed, 45 xfailed, 1 skipped; ruff clean; parity 413/423; tsc clean;
 npm test 224: 223 pass (1 todo); no Rust changed since row 15 (cargo 52 passed there).
+
+## Fourth batch, 2026-11-28 (the last fixes and reviews)
+
+| # | Branch | Merge commit | Conflicts, and how they were resolved |
+|---|---|---|---|
+| 21 | `claude/review-typing-focus-79da19` (typing focus change passes; REV-TYPE-03 and 04 open, low) | 8d09824 | none |
+| 22 | `claude/fix-plan-09-11` (PLAN-09 PowerShell drives, PLAN-11 `gh` host: fixed; PLAN-10 partial, `git -C` refused) | 5952a73 | none |
+| 23 | `claude/review-plan-card-fixes-8e9a02` (re-review of rows 22: no new fault) | fc9c550 | none |
+| 24 | `claude/answer-retention-cca1ef` (ANS-03: Clear saved recordings asks on its own card; native tray Clear kept answers) | 15414ad | none. The spoken forget is not in it (ADR-022 question 4 is the owner's) |
+| 25 | `claude/review-kept-answers-89e208` (kept answers pass with REV-KEPT-1 and 2 open, low) | 81ca44a | none |
+
+**Suites after row 24:** pytest 3488 passed, 0 failed, 1 skipped; ruff clean; parity 413/423; tsc clean; npm test
+225: 223 pass (2 todo); cargo test 52 passed, 1 ignored.
+**After row 25** (tests and `findings.yaml` only): pytest 3488 passed, 36 xfailed, 1 skipped (3 min 13 s); `ruff check
+src tests` clean; 354 findings, no id twice.
+
+**Reviews before `main`:** every product-rule change above has now been reviewed by someone other than its author
+(plan card, typing focus, A3, A12, A2, kept answers). What is left open from them is low or waits on the owner:
+PLAN-10's remainder (a repository's own hooks), REV-A12-01, REV-TYPE-03 and 04, REV-KEPT-1 and 2.
+**Test campaign `campaign-1`** was ended by the owner on 2026-11-28 with no checks run, so `main` is open for this merge.
+**Left before `main`:** owner check 429 on this build, then the owner's go-ahead (fast-forward, then `plan.py
+--renumber` and `--write`).

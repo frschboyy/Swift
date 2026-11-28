@@ -3615,3 +3615,16 @@ nothing deleted yet; step 2, "Nothing was deleted." and the shelf and History un
 Clear request itself); step 4, the research is in History, also after the restart; step 5, "Pinned until Swift
 restarts…", the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; step 6, lines like
 "kept answers loaded" with counts and none of your words or the answers.
+
+<a id="check-answer-retention-cca1ef-3"></a>**Check answer-retention-cca1ef-3. Clear saved recordings asks on its own card (ANS-03)**
+1. With some saved recordings (speak to Swift a few times with `audio.keep_days` above 0), right-click Swift's icon in
+   the Windows tray and look at the menu. Click **Clear saved recordings**.
+2. On its card, click **Reject**. Look in `%LOCALAPPDATA%\Swift\audio`.
+3. **Clear saved recordings** again. While its card is up, type "approve", then say "yes" without Swift's name, then say
+   "Swift, approve".
+
+You should see: step 1, the menu has **Clear kept answers** below **Clear saved recordings**; the click shows a card
+"Delete all saved recordings?" saying how many clips and test-set clips and that it can't be undone, and nothing is
+deleted yet; step 2, "Nothing was deleted." and the .wav files still there; step 3, typing and a bare "yes" delete
+nothing, "Swift, approve" does: "Deleted the saved recordings (N clips) and the test set (N clips)." and no .wav files
+left.

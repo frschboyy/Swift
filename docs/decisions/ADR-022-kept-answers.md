@@ -109,5 +109,5 @@ Swift keeps **the worker's answers the owner can see again**, in one file, with 
 2. Plain file or encrypted? (Recommended: plain.)
 3. Clear kept answers asks on its own card first: keep it? (Recommended: yes; CLAUDE.md level 3 requires it.)
 4. A spoken "forget my history": wanted, and at which level? (It can't be undone, so recommended: the same card.)
-5. The native right-click tray menu (`lib.rs`) does not have **Clear kept answers**; only the overlay's tray pane does.
-6. **Clear saved recordings** is the same kind of delete and still happens on one click (finding ANS-03).
+5. The native right-click tray menu (`lib.rs`) now has **Clear kept answers** too (ANS-03).
+6. **Clear saved recordings** now asks on its own card too (finding ANS-03, owner check answer-retention-cca1ef-3).

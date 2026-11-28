@@ -4107,16 +4107,24 @@
 - id: ANS-03
   title: Clear saved recordings deletes permanently on one click in the tray, without its own card.
   source: kept answers, the Clear card (finding 18), 2026-11-25
-  module: src/swift/backend/__main__.py
+  module: src/swift/backend/__main__.py, src/swift/clear_answers.py, overlay/src-tauri/src/lib.rs
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
-  evidence: _recordings_action "clear" calls recordings.clear at once. CLAUDE.md level 3 gives a permanent delete its
-    own card; Clear kept answers has one now.
-  test: null
-  note: For the owner. The same executor pattern (clear_answers.py) would do.
+  evidence: _recordings_action "clear" called recordings.clear at once. CLAUDE.md level 3 gives a permanent delete its
+    own card; Clear kept answers had one. Now ClearRecordings (clear_answers.py, the same _AsksFirst run as
+    ClearAnswers) asks on the gateway's card (POLICY clear_recordings confirm, so intake.approves level 3 - a gesture
+    or Swift's name, never typed words) and deletes only when approved; the delete is re-checked on disk and a clip
+    left behind is a failure card. The native tray menu gained Clear kept answers. A spoken "forget my history" is
+    not built (it waits on the owner's answer to ADR-022 question 4).
+  test: tests/unit/test_clear_answers.py::test_clear_saved_recordings_asks_first_and_only_what_approves_level_3_deletes
+  note: 'Fix label: root. Also tested by test_recordings.py::test_the_tray_clear_item_only_asks and the seam scenario
+    test_seam_replay.py::test_clear_saved_recordings_asks_on_a_card_in_front_and_deletes_only_when_approved. Product-rule fix (a permanent delete is level 3): needs a review by someone other than its
+    author. The card is bound to "all saved recordings", not to the files listed: a clip saved while the card is up
+    (anything said meanwhile) is deleted with the rest, as the card says, rather than voiding the
+    approval. Not run on the PC: owner check answer-retention-cca1ef-3.'
 - id: ANS-04
   title: A reminder or notice drawn on a finished answer's card becomes that request's answer in History.
   source: kept answers, 2026-11-25

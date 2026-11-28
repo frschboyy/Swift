@@ -94,10 +94,11 @@ npm test 224: 223 pass (1 todo); no Rust changed since row 15 (cargo 52 passed t
 | 23 | `claude/review-plan-card-fixes-8e9a02` (re-review of rows 22: no new fault) | fc9c550 | none |
 | 24 | `claude/answer-retention-cca1ef` (ANS-03: Clear saved recordings asks on its own card; native tray Clear kept answers) | 15414ad | none. The spoken forget is not in it (ADR-022 question 4 is the owner's) |
 | 25 | `claude/review-kept-answers-89e208` (kept answers pass with REV-KEPT-1 and 2 open, low) | 81ca44a | none |
+| 26 | `claude/recheck-backlog-cbe078` (findings recheck: 146 of 201 still relevant, 8 fixed, 6 stale, 41 need the real PC; [summary](../audit/2026-11-28-backlog-recheck.md)) | 2e6837f | none. Register and summary only |
 
 **Suites after row 24:** pytest 3488 passed, 0 failed, 1 skipped; ruff clean; parity 413/423; tsc clean; npm test
 225: 223 pass (2 todo); cargo test 52 passed, 1 ignored.
-**After row 25** (tests and `findings.yaml` only): pytest 3488 passed, 36 xfailed, 1 skipped (3 min 13 s); `ruff check
+**After rows 25 and 26** (tests and `findings.yaml` only): pytest 3488 passed, 36 xfailed, 1 skipped (3 min 13 s); `ruff check
 src tests` clean; 354 findings, no id twice.
 
 **Reviews before `main`:** every product-rule change above has now been reviewed by someone other than its author

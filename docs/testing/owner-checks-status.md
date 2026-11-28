@@ -6,7 +6,7 @@ hand: `.gitattributes` keeps this side on a merge (`merge=ours`); run `plan.py -
 
 ## Run these first
 
-Worked out by `spikes/owner_checks/plan.py` on 2026-11-28 at `2ab947d`, from the ledger of past results
+Worked out by `spikes/owner_checks/plan.py` on 2026-11-28 at `5c308dd`, from the ledger of past results
 and what changed in the code since. Most urgent first, a section at a time (each section's setup is
 at its heading); a check that builds on another comes after it.
 
@@ -20,43 +20,43 @@ at its heading); a check that builds on another comes after it.
 
 **One way to draw every card (Halo Step B, 2026-11-14)**
 
-3. [305](owner-checks.md#check-305): Cards look and work as before. *Why: failed on 2026-11-14; 80 changes since (such as `59fa830` A long answer's opening is said once on its card (check 305, root)); asked for: Halo Step B (2026-11-14), one card renderer; the default look should be unchanged except the working card's time bar, not seen on the real PC.*
+3. [305](owner-checks.md#check-305): Cards look and work as before. *Why: failed on 2026-11-14; 98 changes since (such as `59fa830` A long answer's opening is said once on its card (check 305, root)); asked for: Halo Step B (2026-11-14), one card renderer; the default look should be unchanged except the working card's time bar, not seen on the real PC.*
 
 **Out from under Task Manager (2026-11-14)**
 
-4. [320](owner-checks.md#check-320): Swift's card moves out from under Task Manager, and comes back. *Why: failed on 2026-11-14; 80 changes since (such as `393126c` A10: at 125% or 150% the card moves where Task Manager covers least (check 320 failed; check 345)); asked for: A10, the owner's decision of 2026-11-14 after check 254 (Task Manager on top is in band 16); Swift's card now moves to the nearest uncovered anchor, not seen on the real PC.*
+4. [320](owner-checks.md#check-320): Swift's card moves out from under Task Manager, and comes back. *Why: failed on 2026-11-14; 98 changes since (such as `393126c` A10: at 125% or 150% the card moves where Task Manager covers least (check 320 failed; check 345)); asked for: A10, the owner's decision of 2026-11-14 after check 254 (Task Manager on top is in band 16); Swift's card now moves to the nearest uncovered anchor, not seen on the real PC.*
 
 **Where Swift is rigid: requests in your own words (2026-11-12)**
 
-5. [237](owner-checks.md#check-237): Things Swift may not be able to do yet. *Why: failed on 2026-11-13; 41 changes since (such as `7835158` Phase 1: one understanding step, one splitter, a gate on questions and retractions (IA-01)); asked for: the owner asked where Swift is rigid (2026-11-12); some are expected to fail, and that is the finding.*
-6. [235](owner-checks.md#check-235): One command, said six ways. *Why: failed on 2026-11-13; 32 changes since (such as `41a1773` "Play some music" checks that sound started before it says "Playing."); asked for: the owner asked where Swift is rigid (2026-11-12); some are expected to fail, and that is the finding.*
+5. [237](owner-checks.md#check-237): Things Swift may not be able to do yet. *Why: failed on 2026-11-13; 49 changes since (such as `42a3b78` PLAN-11: a covered gh repo view names no other host (root; product rule, needs re-review)); asked for: the owner asked where Swift is rigid (2026-11-12); some are expected to fail, and that is the finding.*
+6. [235](owner-checks.md#check-235): One command, said six ways. *Why: failed on 2026-11-13; 33 changes since (such as `41a1773` "Play some music" checks that sound started before it says "Playing."); asked for: the owner asked where Swift is rigid (2026-11-12); some are expected to fail, and that is the finding.*
 
 **Fixes from your checks of 2026-11-09**
 
-7. [203](owner-checks.md#check-203): Swift comes to the front when you call it. *Why: failed on 2026-11-13; 96 changes since (such as `09e9ebd` Orb stays still at rest; a wake capture no longer includes words said before "hey Swift"); asked for: ADR-020 §6.5, the fixes from the checks of 2026-11-09 are kept once these pass.*
-8. [206](owner-checks.md#check-206): Waiting for your answer looks different from working. *Why: failed on 2026-11-13; 62 changes since (such as `03c226c` IA-01 phase 4: misheard words are Swift's guess, never the grammar's (P4-1 to P4-4)); asked for: ADR-020 §6.5, the fixes from the checks of 2026-11-09 are kept once these pass.*
-9. [205](owner-checks.md#check-205): Asking again in other words gives one fresh card, not two in the stack. *Why: failed on 2026-11-13; 45 changes since (such as `767c177` Phase 4 review F5: "waffle" is no sound-alike until a saved clip shows it (IA-01)); asked for: ADR-020 §6.5, the fixes from the checks of 2026-11-09 are kept once these pass.*
+7. [203](owner-checks.md#check-203): Swift comes to the front when you call it. *Why: failed on 2026-11-13; 115 changes since (such as `1b01afe` Native tray menu: Clear kept answers, as the tray pane has it (ADR-022 question 5)); asked for: ADR-020 §6.5, the fixes from the checks of 2026-11-09 are kept once these pass.*
+8. [206](owner-checks.md#check-206): Waiting for your answer looks different from working. *Why: failed on 2026-11-13; 70 changes since (such as `03c226c` IA-01 phase 4: misheard words are Swift's guess, never the grammar's (P4-1 to P4-4)); asked for: ADR-020 §6.5, the fixes from the checks of 2026-11-09 are kept once these pass.*
+9. [205](owner-checks.md#check-205): Asking again in other words gives one fresh card, not two in the stack. *Why: failed on 2026-11-13; 57 changes since (such as `ec8c78d` RCR-10 and RCR-05: in_front is required, and the correction offer takes no yes while held or locked (root)); asked for: ADR-020 §6.5, the fixes from the checks of 2026-11-09 are kept once these pass.*
 
 **The Halo look, before anything is built (ADR-019 Step A, `SPEC.md` §15, 2026-11-07)**
 
-10. [218](owner-checks.md#check-218): A question and an approval are never confused. *Why: failed on 2026-11-13; 94 changes since (such as `09e9ebd` Orb stays still at rest; a wake capture no longer includes words said before "hey Swift"); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
-
-**Emails written as you, and people you've emailed**
-
-11. [49](owner-checks.md#check-49): Say "Hey Swift, email Test Me that I'm running late". *Why: failed on 2026-11-13; 36 changes since (such as `138b7b1` Tools: a refusal leaves its reason on the run record and in swift.log (IA-01 phase 0)); product rule: recipients only from contacts, find_contact, or an address in the owner's own words, marked on the card.*
+10. [218](owner-checks.md#check-218): A question and an approval are never confused. *Why: failed on 2026-11-13; 116 changes since (such as `96c0030` Clear saved recordings asks on its own card first: a permanent delete is level 3 (ANS-03, root)); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
 
 **Your calendar: look, change, cancel, Meet links, undo**
 
-12. [33](owner-checks.md#check-33): Hold the hotkey, say "set up a meeting with Test Me on Thursday at three with a Meet link", and let …. *Why: failed on 2026-11-13; 4 changes since (such as `71e1e6b` decision 8: swift.log says why a connector or desktop action failed; answers kept locally (root)).*
-13. [34](owner-checks.md#check-34): Right after check 33, say "Hey Swift, undo that". *Why: failed on 2026-11-13; 35 changes since (such as `80ef586` Card: Expand opens a workspace at the screen edge; Minimize brings the card back (owner item 5)); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
-14. [35](owner-checks.md#check-35): Hold the hotkey, say "change Swift check to 3 pm", and let go. Click **Approve**. *Why: failed on 2026-11-13; 35 changes since (such as `80ef586` Card: Expand opens a workspace at the screen edge; Minimize brings the card back (owner item 5)); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
-15. [36](owner-checks.md#check-36): Hold the hotkey, say "cancel Swift check", and let go. Click **Reject**. *Why: failed on 2026-11-13; 35 changes since (such as `80ef586` Card: Expand opens a workspace at the screen edge; Minimize brings the card back (owner item 5)); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
+11. [33](owner-checks.md#check-33): Hold the hotkey, say "set up a meeting with Test Me on Thursday at three with a Meet link", and let …. *Why: failed on 2026-11-13; 4 changes since (such as `71e1e6b` decision 8: swift.log says why a connector or desktop action failed; answers kept locally (root)).*
+12. [34](owner-checks.md#check-34): Right after check 33, say "Hey Swift, undo that". *Why: failed on 2026-11-13; 38 changes since (such as `96c0030` Clear saved recordings asks on its own card first: a permanent delete is level 3 (ANS-03, root)); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
+13. [35](owner-checks.md#check-35): Hold the hotkey, say "change Swift check to 3 pm", and let go. Click **Approve**. *Why: failed on 2026-11-13; 38 changes since (such as `96c0030` Clear saved recordings asks on its own card first: a permanent delete is level 3 (ANS-03, root)); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
+14. [36](owner-checks.md#check-36): Hold the hotkey, say "cancel Swift check", and let go. Click **Reject**. *Why: failed on 2026-11-13; 38 changes since (such as `96c0030` Clear saved recordings asks on its own card first: a permanent delete is level 3 (ANS-03, root)); product rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen.*
+
+**Emails written as you, and people you've emailed**
+
+15. [49](owner-checks.md#check-49): Say "Hey Swift, email Test Me that I'm running late". *Why: failed on 2026-11-13; 36 changes since (such as `138b7b1` Tools: a refusal leaves its reason on the run record and in swift.log (IA-01 phase 0)); product rule: recipients only from contacts, find_contact, or an address in the owner's own words, marked on the card.*
 
 Then run the report ("After the checks", at the end) and paste what it prints.
 
 ## Where every check stands
 
-As of 2026-11-28 at `2ab947d`. Each number links to its check.
+As of 2026-11-28 at `5c308dd`. Each number links to its check.
 
 - **Changed since it failed: run it again** (20): [13](owner-checks.md#check-13), [31](owner-checks.md#check-31), [32](owner-checks.md#check-32), [33](owner-checks.md#check-33), [34](owner-checks.md#check-34), [35](owner-checks.md#check-35), [36](owner-checks.md#check-36), [49](owner-checks.md#check-49), [197](owner-checks.md#check-197), [203](owner-checks.md#check-203), [205](owner-checks.md#check-205), [206](owner-checks.md#check-206), [218](owner-checks.md#check-218), [235](owner-checks.md#check-235), [237](owner-checks.md#check-237), [239](owner-checks.md#check-239), [252](owner-checks.md#check-252), [305](owner-checks.md#check-305), [310](owner-checks.md#check-310), [320](owner-checks.md#check-320)
 - **Never run** (214): [6](owner-checks.md#check-6), [9](owner-checks.md#check-9), [18](owner-checks.md#check-18), [19](owner-checks.md#check-19), [19b](owner-checks.md#check-19b), [20](owner-checks.md#check-20), [25](owner-checks.md#check-25), [37](owner-checks.md#check-37), [38](owner-checks.md#check-38), [39](owner-checks.md#check-39), [40](owner-checks.md#check-40), [44](owner-checks.md#check-44), [48](owner-checks.md#check-48), [58](owner-checks.md#check-58), [63](owner-checks.md#check-63), [64](owner-checks.md#check-64), [65](owner-checks.md#check-65), [66](owner-checks.md#check-66), [67](owner-checks.md#check-67), [70](owner-checks.md#check-70), [72](owner-checks.md#check-72), [73](owner-checks.md#check-73), [74](owner-checks.md#check-74), [75](owner-checks.md#check-75), [79](owner-checks.md#check-79), [80](owner-checks.md#check-80), [90](owner-checks.md#check-90), [95](owner-checks.md#check-95), [96](owner-checks.md#check-96), [116](owner-checks.md#check-116), [131](owner-checks.md#check-131), [135](owner-checks.md#check-135), [136](owner-checks.md#check-136), [137](owner-checks.md#check-137), [138](owner-checks.md#check-138), [140](owner-checks.md#check-140), [141](owner-checks.md#check-141), [142](owner-checks.md#check-142), [143](owner-checks.md#check-143), [144](owner-checks.md#check-144), [145](owner-checks.md#check-145), [147](owner-checks.md#check-147), [148](owner-checks.md#check-148), [150](owner-checks.md#check-150), [151](owner-checks.md#check-151), [152](owner-checks.md#check-152), [156](owner-checks.md#check-156), [157](owner-checks.md#check-157), [158](owner-checks.md#check-158), [159](owner-checks.md#check-159), [162](owner-checks.md#check-162), [163](owner-checks.md#check-163), [164](owner-checks.md#check-164), [165](owner-checks.md#check-165), [166](owner-checks.md#check-166), [167](owner-checks.md#check-167), [169](owner-checks.md#check-169), [170](owner-checks.md#check-170), [171](owner-checks.md#check-171), [172](owner-checks.md#check-172), [173](owner-checks.md#check-173), [174](owner-checks.md#check-174), [175](owner-checks.md#check-175), [176](owner-checks.md#check-176), [177](owner-checks.md#check-177), [178](owner-checks.md#check-178), [179](owner-checks.md#check-179), [180](owner-checks.md#check-180), [181](owner-checks.md#check-181), [182](owner-checks.md#check-182), [183](owner-checks.md#check-183), [184](owner-checks.md#check-184), [192](owner-checks.md#check-192), [198](owner-checks.md#check-198), [199](owner-checks.md#check-199), [200](owner-checks.md#check-200), [212](owner-checks.md#check-212), [221](owner-checks.md#check-221), [229](owner-checks.md#check-229), [230](owner-checks.md#check-230), [231](owner-checks.md#check-231), [238](owner-checks.md#check-238), [243](owner-checks.md#check-243), [250](owner-checks.md#check-250), [251](owner-checks.md#check-251), [253](owner-checks.md#check-253), [256](owner-checks.md#check-256), [257](owner-checks.md#check-257), [259](owner-checks.md#check-259), [260](owner-checks.md#check-260), [261](owner-checks.md#check-261), [262](owner-checks.md#check-262), [264](owner-checks.md#check-264), [271](owner-checks.md#check-271), [280](owner-checks.md#check-280), [281](owner-checks.md#check-281), [290](owner-checks.md#check-290), [291](owner-checks.md#check-291), [292](owner-checks.md#check-292), [293](owner-checks.md#check-293), [300](owner-checks.md#check-300), [301](owner-checks.md#check-301), [302](owner-checks.md#check-302), [304](owner-checks.md#check-304), [311](owner-checks.md#check-311), [340](owner-checks.md#check-340), [345](owner-checks.md#check-345), [350](owner-checks.md#check-350), [351](owner-checks.md#check-351), [352](owner-checks.md#check-352), [353](owner-checks.md#check-353), [370](owner-checks.md#check-370), [371](owner-checks.md#check-371), [372](owner-checks.md#check-372), [373](owner-checks.md#check-373), [374](owner-checks.md#check-374), [380](owner-checks.md#check-380), [381](owner-checks.md#check-381), [382](owner-checks.md#check-382), [383](owner-checks.md#check-383), [384](owner-checks.md#check-384), [385](owner-checks.md#check-385), [386](owner-checks.md#check-386), [387](owner-checks.md#check-387), [388](owner-checks.md#check-388), [389](owner-checks.md#check-389), [390](owner-checks.md#check-390), [391](owner-checks.md#check-391), [392](owner-checks.md#check-392), [393](owner-checks.md#check-393), [394](owner-checks.md#check-394), [395](owner-checks.md#check-395), [396](owner-checks.md#check-396), [397](owner-checks.md#check-397), [398](owner-checks.md#check-398), [399](owner-checks.md#check-399), [400](owner-checks.md#check-400), [401](owner-checks.md#check-401), [402](owner-checks.md#check-402), [403](owner-checks.md#check-403), [404](owner-checks.md#check-404), [405](owner-checks.md#check-405), [406](owner-checks.md#check-406), [407](owner-checks.md#check-407), [408](owner-checks.md#check-408), [409](owner-checks.md#check-409), [410](owner-checks.md#check-410), [411](owner-checks.md#check-411), [412](owner-checks.md#check-412), [413](owner-checks.md#check-413), [414](owner-checks.md#check-414), [415](owner-checks.md#check-415), [416](owner-checks.md#check-416), [417](owner-checks.md#check-417), [418](owner-checks.md#check-418), [419](owner-checks.md#check-419), [420](owner-checks.md#check-420), [421](owner-checks.md#check-421), [422](owner-checks.md#check-422), [423](owner-checks.md#check-423), [424](owner-checks.md#check-424), [425](owner-checks.md#check-425), [426](owner-checks.md#check-426), [427](owner-checks.md#check-427), [428](owner-checks.md#check-428), [430](owner-checks.md#check-430), [431](owner-checks.md#check-431), [432](owner-checks.md#check-432), [433](owner-checks.md#check-433), [434](owner-checks.md#check-434), [435](owner-checks.md#check-435), [436](owner-checks.md#check-436), [437](owner-checks.md#check-437), [438](owner-checks.md#check-438), [439](owner-checks.md#check-439), [440](owner-checks.md#check-440), [441](owner-checks.md#check-441), [443](owner-checks.md#check-443), [444](owner-checks.md#check-444), [445](owner-checks.md#check-445), [446](owner-checks.md#check-446), [447](owner-checks.md#check-447), [448](owner-checks.md#check-448), [449](owner-checks.md#check-449), [450](owner-checks.md#check-450), [451](owner-checks.md#check-451), [452](owner-checks.md#check-452), [453](owner-checks.md#check-453), [454](owner-checks.md#check-454), [455](owner-checks.md#check-455), [456](owner-checks.md#check-456), [457](owner-checks.md#check-457), [458](owner-checks.md#check-458), [459](owner-checks.md#check-459), [460](owner-checks.md#check-460), [461](owner-checks.md#check-461), [462](owner-checks.md#check-462), [463](owner-checks.md#check-463), [464](owner-checks.md#check-464), [465](owner-checks.md#check-465), [466](owner-checks.md#check-466), [467](owner-checks.md#check-467), [468](owner-checks.md#check-468), [469](owner-checks.md#check-469), [470](owner-checks.md#check-470), [471](owner-checks.md#check-471), [472](owner-checks.md#check-472), [473](owner-checks.md#check-473), [474](owner-checks.md#check-474), [475](owner-checks.md#check-475), [476](owner-checks.md#check-476), [477](owner-checks.md#check-477), [478](owner-checks.md#check-478), [479](owner-checks.md#check-479)
@@ -69,51 +69,27 @@ As of 2026-11-28 at `2ab947d`. Each number links to its check.
 
 **On branches not merged yet:**
 
-- `claude/a12-next-meeting-c62ba0`: adds checks a12-next-meeting-c62ba0-1; changes code behind 81 checks here (12, 13, 14, 18, 54, 58, 61, 63, 64, 65, 66, 67, …).
-- `claude/a2-followup-run-284469`: adds checks a2-followup-run-284469-1; changes code behind 60 checks here (15, 16, 106, 131, 167, 175, 197, 198, 205, 207, 210, 212, …).
-- `claude/a3-overlay-8654b0`: adds checks a3-overlay-8654b0-1; changes code behind 95 checks here (12, 13, 14, 18, 54, 58, 61, 63, 64, 65, 66, 67, …).
-- `claude/answer-retention-cca1ef`: adds checks answer-retention-cca1ef-1, answer-retention-cca1ef-2, answer-retention-cca1ef-3; changes code behind 202 checks here (4, 5, 6, 7, 8, 10, 14, 15, 16, 17, 18, 19, …).
 - `claude/dazzling-curie-f61a88`: adds checks halo-b8-build-4fbdf7-1, halo-b8-build-4fbdf7-2, halo-b8-build-4fbdf7-3, halo-b8-build-4fbdf7-4, halo-b8-build-4fbdf7-5, halo-b8-build-4fbdf7-6, halo-b8-build-4fbdf7-7, halo-b8-build-4fbdf7-8, halo-b8-gaps-6b8791-1, halo-b8-gaps-6b8791-2, halo-b8-gaps-6b8791-3, halo-b8-gaps-6b8791-4, halo-b8-gaps-6b8791-5, halo-b8-gaps-6b8791-6, halo-b8-gaps-6b8791-7, halo-b8-gaps-6b8791-8, halo-b8-gaps-6b8791-9, halo-b8-build-4fbdf7-9, halo-b8-build-4fbdf7-10, halo-b8-build-4fbdf7-11, halo-b8-build-4fbdf7-12, halo-b8-build-4fbdf7-13, halo-b8-build-4fbdf7-14, halo-b8-build-4fbdf7-15, halo-b8-build-4fbdf7-16, upbeat-poincare-d02e4a-1, upbeat-poincare-d02e4a-2, upbeat-poincare-d02e4a-3; changes code behind 10 checks here (77, 78, 79, 80, 446, 447, 448, 110, 120, 147).
-- `claude/determined-feistel-808db2`: changes code behind 8 checks here (414, 415, 416, 441, 473, 429, 455, 456).
-- `claude/elegant-lederberg-5b0d22`: changes code behind 8 checks here (414, 415, 416, 441, 473, 429, 455, 456).
-- `claude/fix-a7-01-1876d9`: changes code behind 108 checks here (17, 18, 19, 19b, 20, 21, 22, 23, 24, 25, 55, 58, …).
-- `claude/fix-ask-01-987e41`: changes code behind 6 checks here (290, 291, 292, 293, 330, 422).
-- `claude/fix-plan-07-dbd9b3`: changes code behind 46 checks here (19, 19b, 23, 24, 25, 28, 52, 56, 57, 59, 60, 148, …).
-- `claude/fix-plan-08-quoting`: changes code behind 46 checks here (19, 19b, 23, 24, 25, 28, 52, 56, 57, 59, 60, 148, …).
-- `claude/fix-plan-09-11`: changes code behind 46 checks here (19, 19b, 23, 24, 25, 28, 52, 56, 57, 59, 60, 148, …).
-- `claude/fix-rcr-onscreen-53714a`: adds checks fix-rcr-onscreen-53714a-1; changes code behind 132 checks here (2, 2b, 3, 4, 5, 6, 7, 8, 14, 16b, 17, 18, …).
-- `claude/fix-rcs-calls-44cb48`: changes code behind 8 checks here (414, 415, 416, 441, 473, 429, 455, 456).
-- `claude/integration-1126-ba401a`: adds checks fix-rcr-onscreen-53714a-1, a3-overlay-8654b0-1, a12-next-meeting-c62ba0-1, a2-followup-run-284469-1, zen-tharp-d37ea0-1, answer-retention-cca1ef-1, answer-retention-cca1ef-2, answer-retention-cca1ef-3; changes code behind 273 checks here (2, 2b, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, …).
 - `claude/intent-phases-3-4`: adds checks keen-moser-4e5a0c-1, intent-architecture-3011f9-1, intent-phase-2-b9b2d9-1, intent-phase-2-b9b2d9-2, intent-phase-4-81502b-1, intent-phase-3-ae18ba-1; changes code behind 79 checks here (4, 19, 29, 30, 53, 59, 61, 71, 77, 78, 79, 80, …).
-- `claude/jovial-einstein-7ec745`: changes code behind 124 checks here (17, 18, 19, 19b, 20, 21, 22, 23, 24, 25, 55, 58, …).
-- `claude/p2-tool-suggestion-b753aa`: changes code behind 112 checks here (4, 18, 19, 19b, 23, 24, 25, 28, 29, 30, 52, 54, …).
 - `claude/phase3-review-1cfc51`: adds checks keen-moser-4e5a0c-1, intent-architecture-3011f9-1, intent-phase-2-b9b2d9-1, intent-phase-2-b9b2d9-2, intent-phase-3-ae18ba-1.
-- `claude/recheck-backlog-cbe078`: adds checks fix-rcr-onscreen-53714a-1, a3-overlay-8654b0-1, a12-next-meeting-c62ba0-1, a2-followup-run-284469-1, zen-tharp-d37ea0-1, answer-retention-cca1ef-1, answer-retention-cca1ef-2, answer-retention-cca1ef-3; changes code behind 273 checks here (2, 2b, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, …).
-- `claude/review-a3-a12-a2-c8a9f3`: adds checks fix-rcr-onscreen-53714a-1, a3-overlay-8654b0-1, a12-next-meeting-c62ba0-1, a2-followup-run-284469-1, zen-tharp-d37ea0-1, answer-retention-cca1ef-1, answer-retention-cca1ef-2; changes code behind 273 checks here (2, 2b, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, …).
-- `claude/review-callwatch-timeout`: adds checks fix-rcr-onscreen-53714a-1; changes code behind 132 checks here (2, 2b, 3, 4, 5, 6, 7, 8, 14, 16b, 17, 18, …).
-- `claude/review-kept-answers-89e208`: adds checks answer-retention-cca1ef-1, answer-retention-cca1ef-2, answer-retention-cca1ef-3; changes code behind 202 checks here (4, 5, 6, 7, 8, 10, 14, 15, 16, 17, 18, 19, …).
-- `claude/review-plan-card-fixes-8e9a02`: changes code behind 46 checks here (19, 19b, 23, 24, 25, 28, 52, 56, 57, 59, 60, 148, …).
-- `claude/review-plan07-quoting`: changes code behind 46 checks here (19, 19b, 23, 24, 25, 28, 52, 56, 57, 59, 60, 148, …).
-- `claude/review-typing-focus-79da19`: changes code behind 124 checks here (17, 18, 19, 19b, 20, 21, 22, 23, 24, 25, 55, 58, …).
-- `claude/shape-02-field-descriptions-de145c`: changes code behind 112 checks here (4, 18, 19, 19b, 23, 24, 25, 28, 29, 30, 52, 54, …).
-- `claude/sweet-wu-339a74`: changes code behind 8 checks here (414, 415, 416, 441, 473, 429, 455, 456).
-- `claude/tree-and-tool-mapping-51441e`: changes code behind 112 checks here (4, 18, 19, 19b, 23, 24, 25, 28, 29, 30, 52, 54, …).
-- `claude/typing-fixes-ed9469`: changes code behind 124 checks here (17, 18, 19, 19b, 20, 21, 22, 23, 24, 25, 55, 58, …).
-- `claude/zen-tharp-d37ea0`: adds checks zen-tharp-d37ea0-1; changes code behind 127 checks here (10, 17, 18, 19, 19b, 20, 21, 22, 23, 24, 25, 54, …).
 
 **Next free check number: 480** (counted across `main` and every open branch; `plan.py --renumber` gives it to a branch's first provisional check when the branch merges).
 
 **Code changed in the last 14 days that no check covers** (add a check, or add the file to an area or to `ignore` in the ledger):
 
+- `src/swift/background.py`: 4 commits
+- `src/swift/executors/plan_card.py`: 3 commits
+- `overlay/src/toggle.ts`: 3 commits
 - `src/swift/frames.py`: 3 commits
 - `src/swift/trust.py`: 3 commits
 - `overlay/src/mermaid.ts`: 3 commits
+- `src/swift/files.py`: 2 commits
 - `src/swift/exchange.py`: 2 commits
-- `src/swift/background.py`: 2 commits
 - `overlay/src/tree.ts`: 2 commits
+- `src/swift/suggest.py`: 1 commit
+- `overlay/src/typehint.ts`: 1 commit
+- `src/swift/folders.py`: 1 commit
 - `src/swift/restart_note.py`: 1 commit
-- `src/swift/executors/plan_card.py`: 1 commit
-- `src/swift/files.py`: 1 commit
 - `src/swift/retrying.py`: 1 commit
 - `overlay/src/look/env.d.ts`: 1 commit
 - `overlay/src/look/halo.css`: 1 commit

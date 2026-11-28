@@ -4220,6 +4220,11 @@
     with GIT_CONFIG_COUNT overrides that turn those off. Partial clones fetching missing objects on log/diff were not
     checked.
     PARTIAL (claude/fix-plan-09-11, 2026-11-28) - root for another folder - a covered git takes no -C (nor any leading option), and the step tool no longer tells the worker to use git -C. Left - in the run's own folder its repository's own hooks and filters still run, which step_grant accepts as the owner's; checking that config, or GIT_CONFIG_COUNT overrides, would close it. Product rule - needs re-review by someone other than its author.
+    RE-REVIEW (independent, 2026-11-28) - pass as partial, as labelled. Ran - 'git -C x status' now asks; 'cd x && git
+    status' asks (& is shell syntax). Read, not run - "the run's own folder" is where the shell is, not Swift's cwd; a
+    separately approved 'cd sub' carries to later Bash calls, and git finds the repository in any parent folder, so a
+    covered git status can still run an untrusted folder's .git/config. The same root fix (check the config, or
+    GIT_CONFIG_COUNT overrides) closes both.
 - id: PLAN-11
   title: A step or plan card covers "gh repo view HOST/OWNER/REPO", which contacts whatever host the worker names.
   source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28

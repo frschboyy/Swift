@@ -358,12 +358,14 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: overlay/tests/seams-audit.test.ts:11 still marked todo; no fix commit found
-  test: null
+  test: 'overlay/tests/seams-audit.test.ts::"O-03: a text box whose window failed to open once is opened again without another change"'
   note: Reproduced only by a todo test (overlay/tests/seams-audit.test.ts "O-03"), not a strict xfail. Overlay tests
     not run here.
+    Rechecked 2026-11-28, fixed by 3fd9551 (2026-11-24), panes.ts retries a pane after a transient open failure;
+    the O-03 test in overlay/tests/seams-audit.test.ts is a passing regression test now (ran here).
 - id: O-04
   title: The Send card shows about 3 lines of the email with no scroll, so a long draft can't be read before Send
     (#15).
@@ -379,6 +381,9 @@
   test: null
   note: ab09f51 made the card scroll, not the draft box. The handoff's "confirm with check 137" is optimistic; the
     code still clips a long two-paragraph body.
+    Rechecked 2026-11-28, still reproduces, styles.css:1617-1619 the stage mail-body is 3 lines high and
+    main.ts:1762 offers Show the whole email only past DRAFT_LINES (8) newlines (main.ts:156), so a long
+    two-paragraph body stays clipped.
 - id: RA-02
   title: 'C2: the overlay can decline a frame and the backend is never told, so ordinary answers can vanish without
     trace.'
@@ -387,13 +392,16 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: partial
   confidence: confirmed
   evidence: presenter.ts:267-271 return shown:false with no message back; only due.shown and card.seen acks exist
     (ipc/protocol.py:80,103)
   test: null
   note: Planned fix is review item 9 (versioned screen snapshot acknowledged when drawn). Due cards no longer refused
     (fdfdb23, O-08).
+    Rechecked 2026-11-28, partly addressed by 6aadae9 (2026-11-13), the overlay now acknowledges what it drew
+    for every numbered frame (inbound screen, protocol.py:24-27 and 86-88; drawn.py); only due cards are put
+    back in line, so a declined ordinary answer is still not re-shown.
 - id: RV-10
   title: 'M4: speech acceptance is tuned incident by incident: confidence bars at 0.2-0.7 moved by eight commits
     with no proven cause.'
@@ -421,6 +429,8 @@
   evidence: no turn-manager module in src/swift; ADR-020 step 1 dropped (workflow audit §9.3)
   test: null
   note: Same family as RA-01.
+    Rechecked 2026-11-28, still applies, no turn-manager module in src/swift; session.py and
+    overlay/src/presenter.ts still each decide.
 - id: HA-SYS-01
   title: 'Airplane mode on: if Bluetooth refuses after Wi-Fi went off, the owner hears only the Bluetooth error,
     Wi-Fi stays off, and there is no undo.'
@@ -554,6 +564,8 @@
   evidence: 17 create_task( calls in session.py today (e.g. 1243, 1269, 3731, 3744, 4409); no architecture guard
   test: null
   note: Correctness risk; no leak measured.
+    Rechecked 2026-11-28, still applies, 18 create_task or ensure_future calls in session.py and no architecture
+    guard.
 - id: T-12
   title: A backend restart loses Later cards, lane questions and unfinished runs, with nothing logged.
   source: docs/audit/2026-11-seams-audit.md §3.2
@@ -565,7 +577,8 @@
   confidence: confirmed
   evidence: session.py:1737-1746 close() parks only _question; no in-flight marker
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, session.py:1675-1684 close() parks only _question; runs and lane
+    questions are not kept.'
 - id: O-10
   title: Overlay and Rust failures never reach swift.log, and most failed sends are ignored.
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -577,7 +590,8 @@
   confidence: confirmed
   evidence: no inbound log message in src/swift/ipc; console.warn still used in overlay/src (6 sites)
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, no inbound log message in src/swift/ipc/protocol.py; console.warn
+    at 5 sites in main.ts and 1 in panes.ts.'
 - id: V-02
   title: No echo cancellation, and a "no" said over Swift's voice is lost in four known cases (#7,
   source: docs/audit/2026-11-seams-audit.md §3.4
@@ -681,7 +695,8 @@
   confidence: confirmed
   evidence: spikes/usage/report.py:84-85 still uses interaction_ms; no first_output_ms anywhere
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, spikes/usage/report.py:84-85 still uses interaction_ms; no
+    first_output_ms in src/swift.'
 - id: R-09
   title: Dispatch is about 20 order-dependent rewrites in one long session.py function.
   source: docs/audit/2026-11-seams-audit.md §3.6
@@ -750,6 +765,7 @@
   evidence: session.py:1396 _send_stack, 12 call sites
   test: null
   note: Review item 9 (snapshot) would replace it.
+    Rechecked 2026-11-28, still applies, 13 _send_stack call sites in session.py.
 - id: RA-20
   title: session.py keeps growing (5,057 lines) though the agreed rule is small modules and a split.
   source: docs/audit/2026-11-reliability-audit.md §2; review M5; handoff §2 Root causes; workflow audit §3
@@ -762,6 +778,7 @@
   evidence: wc -l src/swift/session.py = 5057 (4,401 when the split was agreed, 4,824 in handoff)
   test: null
   note: Split not started; workflow routing also lives here.
+    Rechecked 2026-11-28, still applies, session.py is 4,967 lines (was 5,057); split not started.
 - id: RV-14
   title: Frames leave through two doors (_send, _raw_send) and fire-and-forget tasks, so order isn't guaranteed
     (a question's close could arrive after the answer).
@@ -775,6 +792,8 @@
   evidence: 'session.py today: 21 _raw_send(, 30 self._send(, 25 create_task/_background('
   test: null
   note: No single ordered outbox. Countdowns on both sides is seams T-08.
+    Rechecked 2026-11-28, still applies, session.py has 23 _raw_send and 29 self._send calls plus background
+    tasks; no single ordered outbox.
 - id: RV-18
   title: 'Item 9: no versioned screen snapshot derived from the owners and acknowledged when drawn.'
   source: docs/audit/2026-11-reliability-audit-review.md item 9
@@ -782,11 +801,13 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: partial
   confidence: design-concern
   evidence: no snapshot message in ipc/protocol.py; presenter still decides who shows
   test: null
   note: The planned fix for RA-02, RA-16, RV-14. Ledger decision waits on it.
+    Rechecked 2026-11-28, half built by 6aadae9, the overlay's screen acknowledgement exists (protocol.py:86-88,
+    drawn.py); no versioned snapshot derived from the owners is sent.
 - id: II-02
   title: TV speech written as 'Hey Swift Box...' started a request; text matching can't tell a TV from the owner.
   source: docs/audit/2026-11-08-interaction-investigation.md check 191, §3.2
@@ -839,6 +860,8 @@
   evidence: no card-arrived/left message in ipc/protocol.py or overlay/src (grep)
   test: null
   note: The doc says this should come first.
+    Rechecked 2026-11-28, still applies, the screen acknowledgement says what is drawn but no log line records
+    each card's arrival and why it left.
 - id: WL-01
   title: 'No run record: nothing records a workflow run''s steps, inputs, worker and outcome, so ''why did it fail''
     and ''last used'' can''t be answered.'
@@ -847,11 +870,13 @@
   area: process
   severity: medium
   product_rule: false
-  status: open
+  status: partial
   confidence: design-concern
   evidence: runlog.py is per interaction, journal per side effect; no run log module
   test: null
   note: Groundwork phase 1, shared with ADR-020.
+    Rechecked 2026-11-28, partly addressed, runs.py (093014b, e01e124) keeps one content-free event log per run
+    (started, worker, step, asked, ended); inputs and a per-workflow last used are still not recorded.
 - id: WL-02
   title: No Swift-owned writable store for workflows, setting values or memory; Swift can't create, edit or disable
     a workflow.
@@ -1131,6 +1156,8 @@
   note: Not reproduced; real DPI changes are an owner check (compare O-09, which covers pane size only). It fixes
     itself after the next hotkey press or drag. A voice-only session keeps the stale mapping, so a click on Approve
     or Reject can miss the card and land in the app behind it.
+    Rechecked 2026-11-28, still applies, no WM_DPICHANGED, WM_DISPLAYCHANGE or ScaleFactorChanged handling for
+    the hit geometry in overlay/src-tauri/src (lib.rs:205 only handles DPI during placement).
 - id: HA-INT-01
   title: Three pairs of packages import each other (executors and routing, routing and system, security and workflows),
     so none of them can be changed or tested alone.
@@ -1145,6 +1172,8 @@
   test: null
   note: A check that fails on a new two-way edge would stop it getting worse; breaking the existing cycles is part
     of the session.py split.
+    Rechecked 2026-11-28, still reproduces, grep shows two-way imports between executors and routing, routing
+    and system, security and workflows.
 - id: QA15-01
   title: No check runs by itself on any commit. There is no CI and no pre-commit hook, the lint rules that 78 noqa
     comments cite can't be run, and nothing scans the dependencies for known vulnerabilities.
@@ -1162,7 +1191,9 @@
   test: tests/unit/test_lint_gate.py::test_ruff_passes_on_src_and_tests
   note: 'Left open: no dependency scan (pip-audit, npm audit, cargo audit), no TypeScript or Rust lint in the hook,
     and the hook is inactive until `git config core.hooksPath .githooks` is run once per PC (the owner''s step at
-    merge). A local hook, not hosted CI, fits decision 13 (never push).'
+    merge). A local hook, not hosted CI, fits decision 13 (never push).
+    Rechecked 2026-11-28, unchanged, .githooks/pre-commit runs ruff and the register tests (core.hooksPath is
+    set on this PC); still no dependency scan and no TypeScript or Rust lint in the hook.'
 - id: PLAN-02
   title: The plan card leaves out "Runs in", the folder its commands run in, which every other command card shows.
   source: Review of dcac4c8 (Modes §2 plan card), 2026-11-18
@@ -1170,12 +1201,13 @@
   area: screen
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: confirmFacts returns planRows(data.facts.plan) before the runsIn block is built, though the backend
     still sends facts.runs_in on the plan card (_decide).
   test: null
   note: ADR-019 §8.1 asks for Swift's own "Runs in" on a command card. Not checked on screen.
+    Rechecked 2026-11-28, fixed by 477ee02 (2026-11-18), main.ts:1774-1775 puts Runs in above the plan rows.
 - id: PLAN-03
   title: A long plan card has no "more below" marker; only the step count is capped (8), not the commands per step.
   source: Review of dcac4c8 (Modes §2 plan card), 2026-11-18
@@ -1183,12 +1215,14 @@
   area: screen
   severity: low
   product_rule: false
-  status: open
+  status: partial
   confidence: suspected
   evidence: planRows is a plain ol, not in a scroll box with moreBelow (X-17), unlike the other command lists;
     plan_card.build caps steps at MAX_STEPS but not commands in a step.
   test: null
   note: Whether the card actually overflows its window was not checked in the harness.
+    Rechecked 2026-11-28, partly fixed, plan_card.py:21 MAX_COMMANDS caps what one card covers (PLAN-05);
+    planRows (main.ts:1820) still has no more-below marker; overflow not checked in the harness.
 - id: PLAN-04
   title: A step or plan approved, then masked by "Ask me about everything", covers again once that is turned off.
   source: Review of dcac4c8 (Modes §2 plan card), 2026-11-18
@@ -1234,6 +1268,8 @@
   evidence: no ping/heartbeat in overlay/src/ipc.ts or src/swift/ipc/server.py (grep)
   test: null
   note: Tray Restart Swift covers it by hand.
+    Rechecked 2026-11-28, still reproduces, no ping or heartbeat in overlay/src/ipc.ts or
+    src/swift/ipc/server.py.
 - id: H-07
   title: backend-error and backend-ready events from Rust have no listener in the overlay.
   source: docs/audit/2026-10-audit.md §2
@@ -1246,6 +1282,7 @@
   evidence: emitted at backend.rs:180,207,211,219; no listener in overlay/src (grep)
   test: null
   note: Harmless; the overlay polls backend_info.
+    Rechecked 2026-11-28, still reproduces, no listener for backend-error or backend-ready in overlay/src.
 - id: OCT-02
   title: Some apps treat Shift+Enter as submit (Excel moves a cell), and the paste route still pastes CRLF.
   source: docs/audit/2026-10-audit.md A-01 remaining risk
@@ -1298,6 +1335,7 @@
   evidence: same gap as T-12, listed open in docs/handoff/README.md §2; no fix commit found for T-12
   test: null
   note: Nothing is done without the card, so low risk.
+    Rechecked 2026-11-28, still reproduces, same gap as T-12 (session.py:1675-1684).
 - id: OCT-08
   title: '"Could you tell Ada I''m running late" goes to the general agent, not the email-draft workflow.'
   source: docs/audit/day-scenarios.md Lane choice
@@ -1335,10 +1373,12 @@
   evidence: lifecycle.py:99 create_task(self.handle(change)); no asyncio.Lock in handle (103)
   test: null
   note: Never reproduced.
+    Rechecked 2026-11-28, still applies, lifecycle.py:130 create_task(self.handle(change)) with no asyncio.Lock;
+    never reproduced.
 - id: O-11
   title: Content is capped with no marker (timer lists, "and N more", present lists and tables, calendar text).
   source: docs/audit/2026-11-seams-audit.md §3.3
-  module: src/swift/system/lane.py, src/swift/workflows/tools.py, src/swift/connectors/calendar.py
+  module: 'src/swift/system/lane.py, src/swift/workflows/tools.py, src/swift/workflows/calendar.py'
   area: screen
   severity: low
   product_rule: false
@@ -1347,6 +1387,10 @@
   evidence: system/lane.py:273 timers[:4]; lane.py:305-306 found[:5] with "and N more"
   test: null
   note: Calendar and present caps not rechecked.
+    Rechecked 2026-11-28, still reproduces, lane.py:347 timers[:4] lists four timers with no marker; lane.py:380
+    found[:5] does say and N more; workflows/calendar.py:169-170 cut location and description at MAX_TITLE and
+    MAX_TEXT silently. Module path corrected, src/swift/connectors/calendar.py never existed under that name
+    (the calendar is workflows/calendar.py).
 - id: O-12
   title: Answers fade after at most 20 s, whatever their length.
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -1371,7 +1415,8 @@
   confidence: confirmed
   evidence: server.py:26 CLOSE_REPLACED = 4409; ipc.ts:77-80 onclose special-cases 4401 only
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, ipc.ts:77-80 onclose special-cases 4401 only and server.py:27 sends
+    4409.'
 - id: V-04
   title: A quiet "Yes." below the fixed -50 dBFS gate never reaches the speech model.
   source: docs/audit/2026-11-seams-audit.md §3.4
@@ -1409,6 +1454,8 @@
   evidence: no cost handling on cancelled paths in session.py or claude_code.py (grep)
   test: null
   note: d6365aa mentions X-13 only as the same gap for exception text.
+    Rechecked 2026-11-28, still applies, no cost handling on cancelled paths in session.py or claude_code.py
+    (grep).
 - id: X-14
   title: Sign-in hints still say run `claude` in a terminal; the card times out while away; no card for "absent"
     Google; a loose "401" match.
@@ -1433,7 +1480,7 @@
   confidence: confirmed
   evidence: eval/parity holds only parity.jsonl and passing.txt; no real-request set
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still applies, eval/parity holds only parity.jsonl and passing.txt.'
 - id: RA-17
   title: Time limits (25 s to 24 h) live in many modules with no table showing them together.
   source: docs/audit/2026-11-reliability-audit.md §2 'What these do', §5 step 3; review item 11
@@ -1465,11 +1512,11 @@
   area: process
   severity: low
   product_rule: false
-  status: open
+  status: stale
   confidence: confirmed
   evidence: intake.py:27 from swift.stt.transcriber import FILLERS, _bare
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, superseded by HA-INT-02, which lists _bare (intake.py:27) among the private imports.'
 - id: VR-08
   title: Which requests count as new on a card is a word list; anything unclear stays a change to the card.
   source: docs/audit/2026-11-07-voice-and-requests.md 'What this doesn't solve'
@@ -1530,7 +1577,7 @@
   confidence: confirmed
   evidence: tools.py:526-540 _weather_facts returns place/now/today/hours, no source
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, tools.py:564 _weather_facts returns no source.'
 - id: II-11
   title: While TV speech is being transcribed, a real 'Hey Swift' waits behind it.
   source: docs/audit/2026-11-08-interaction-investigation.md §2
@@ -1643,6 +1690,7 @@
   evidence: _LATER refuses 'recipe' (library.py:426)
   test: null
   note: Designed for W3.
+    Rechecked 2026-11-28, still applies, library.py:413 _LATER still refuses recipe (W3).
 - id: HO-02
   title: 'X-17 leftover: an approved call to another file also clears the ''Blocked'' note, and it clears on approval
     rather than success.'
@@ -1656,6 +1704,7 @@
   evidence: claude_code.py:225 'only these stay out of the answer's Blocked note'; claude_mapping.py:290
   test: null
   note: Needs the agent to misreport; nothing unapproved is written.
+    Rechecked 2026-11-28, unchanged as read, claude_code.py:298 the Blocked note still clears on approval.
 - id: HO-03
   title: 'X-17 leftover: the file name in a confirm card''s title is still the agent''s text, unmarked.'
   source: docs/handoff/README.md §2 What X-17's review left
@@ -1668,6 +1717,7 @@
   evidence: not re-read; the marked path is shown below the title
   test: null
   note: Not rechecked.
+    Rechecked 2026-11-28, not traced today, needs the gateway card title followed to the screen.
 - id: HO-04
   title: 'X-17 leftover: lines of U+2800 aren''t collapsed as blank, and a card reopened after a hold may start
     at the top.'
@@ -1681,6 +1731,8 @@
   evidence: no U+2800 handling in src/swift or overlay/src (grep)
   test: null
   note: Scroll position on reopen not rechecked.
+    Rechecked 2026-11-28, still reproduces, no U+2800 handling in src/swift or overlay/src; scroll on reopen not
+    checked.
 - id: HA-SYS-04
   title: '''Turn on the light'' (a smart-home request) switches Windows to light mode.'
   source: health audit 2026-11-12
@@ -1771,6 +1823,9 @@
     swallows every exception (each block failing would go unseen).
   test: null
   note: Add the acoustic counters (and an error count) to the 5-minute wake listening line.
+    Rechecked 2026-11-28, still reproduces, session.py:2062-2079 counts the hits that reach the session, but the
+    detector's own dropped counter (wake_acoustic.py:138, 151) has no reader and wake_acoustic.py:203 swallows
+    every scorer error uncounted.
 - id: HA-CFG-05
   title: The backend crashes with an uncaught RuntimeError when APPDATA or LOCALAPPDATA is unset, while settings.py
     deliberately handles that case.
@@ -1871,7 +1926,9 @@
   test: null
   note: 'Whether a CLI outlives its parent''s closed pipes was not checked. Small fix: end the job in the reader
     thread when the current generation exits. A malformed ready line or SWIFT_BACKEND_PORT parses to port 0 (backend.rs:101,
-    205), and the overlay then shows "Reconnecting…" forever rather than an error.'
+    205), and the overlay then shows "Reconnecting…" forever rather than an error.
+    Rechecked 2026-11-28, still reproduces, backend.rs:146-152 exited() clears info only; TerminateJobObject
+    runs only in end() (260-275).'
 - id: HA-UI-05
   title: A card that has just joined the waiting stack stops glowing early when another card joins within FRESH_MS,
     so the owner may miss the first one.
@@ -1923,7 +1980,9 @@
   confidence: confirmed
   evidence: 'Run: hotkey_tests::two_registrations_of_one_name_leave_one_key (#[ignore]; cargo test -- --ignored) fails: a registration of "type" that lands while another is in the plugin leaves two "type" entries, neither unregistered. Read: register_hotkeys is an async command, so two calls run on the runtime''s threads at once; since 0b61970 the overlay makes a second caller, the minute''s retry of a taken typing key (retryTypeKey), beside the hello''s registerHotkeys on every reconnect. Before 19a642a the whole step held the table''s lock, so it could not interleave (and could deadlock, TYPE-10). Same spec twice: the second plugin call fails "already registered", reported as in_use, so the tray says another app has the key for up to a minute until the next retry re-registers it. Different specs (config changed during a retry): the old key stays registered system-wide, and an in-flight retry of the old spec can replace the owner''s new key. Not seen on the PC; the window is one plugin call wide.'
   test: overlay/src-tauri/src/lib.rs
-  note: 'Root fix: serialise registrations with a lock of their own (a Registering Mutex<()> held across take, plugin call and insert, never taken by on_shortcut), so TYPE-10 stays fixed; and in main.ts drop a retry''s result when registerHotkeys ran after it started (a generation count), so a stale spec never wins.'
+  note: 'Root fix: serialise registrations with a lock of their own (a Registering Mutex<()> held across take, plugin call and insert, never taken by on_shortcut), so TYPE-10 stays fixed; and in main.ts drop a retry''s result when registerHotkeys ran after it started (a generation count), so a stale spec never wins.
+    Rechecked 2026-11-28, still reproduces, lib.rs:347-357 register_in takes, calls the plugin and inserts with
+    no lock of its own across them.'
 - id: REV-TYPE-04
   title: 'The text box says "Enter answers “Open example.com?”" over Swift''s own yes/no that a yes would approve, but a typed yes never approves (foundation decision 1): the box sends the owner to an answer that is refused.'
   source: independent review of claude/jovial-einstein-7ec745 (TYPE-01..10, REV-TYPE-01), 2026-11-28
@@ -1968,6 +2027,9 @@
   evidence: ast import graph of src/swift at bb5cb89
   test: null
   note: Make each one public where it is shared (rename, no behaviour change). Supersedes the single _bare entry.
+    Rechecked 2026-11-28, still reproduces, 10 imports of private names (parked._clip four times,
+    workflows.tools._obj three times, claude_code._kill_tree and _claude_children, wake._TRIM,
+    transcriber._bare).
 - id: QA15-02
   title: A confirm card answered while it waits behind another leaves a task waiting forever on its "shown" event.
   source: docs/audit/2026-11-15-quality-audit.md §4
@@ -1983,6 +2045,8 @@
   test: null
   note: Found by reading, not reproduced. One pending task per such card, so a slow leak, not a fault. The fix is
     to cancel the loser after the wait. Related to T-09 (fire-and-forget tasks), not a duplicate of it.
+    Rechecked 2026-11-28, still reproduces, session.py:4234 the shown.wait() task is never cancelled when the
+    answer wins.
 - id: QA15-03
   title: The overlay's Rust code takes its locks with lock().unwrap() 49 times, so one panic while a lock is held
     makes every later command that needs that lock panic too.
@@ -1998,6 +2062,8 @@
   test: null
   note: No panic inside a guard has been seen. Worth checking only if the overlay ever stops answering after an
     error; the fix, if needed, is lock().unwrap_or_else(PoisonError::into_inner) at the few shared states.
+    Rechecked 2026-11-28, still applies, 56 lock().unwrap() in lib.rs, 20 in backend.rs, 1 each in hit.rs,
+    follow.rs and watchdog.rs; no poison recovery.
 - id: D-01
   title: Each entry point (voice, typed, click, lane) had its own copy of the dialogue and approval steps.
   source: docs/audit/2026-11-seams-audit.md §3.1
@@ -2161,12 +2227,15 @@
   area: screen
   severity: high
   product_rule: false
-  status: partial
+  status: fixed
   confidence: confirmed
   evidence: session.py:354, 793 due.shown acknowledgement (e602d8d, later fdfdb23)
   test: null
   note: The review calls it a workaround; only due cards are acknowledged, so any other frame can still be refused
     silently (presenter.ts, handoff §2).
+    Rechecked 2026-11-28, fixed by 6aadae9, a due card leaves the schedule only once the overlay's screen
+    acknowledgement shows it drawn and goes back in line otherwise (protocol.py:24-27, drawn.py); other frames
+    refused silently are RA-02.
 - id: X-17
   title: Edit and Write approval cards showed only 60-70 characters of what would be written.
   source: docs/audit/2026-11-seams-audit.md §3.7
@@ -2252,6 +2321,8 @@
   test: null
   note: No automatic relaunch (owner question 4 open). Rust test a_restart_starts_clean_and_the_old_readers_news_is_ignored
     exists but was not run here.
+    Rechecked 2026-11-28, unchanged, Restart Swift exists (backend.rs); still no automatic relaunch (owner
+    question 4).
 - id: B-05
   title: The first request after starting or coming back can be 8-25 s slower because the spare CLI connects beside
     the speech model.
@@ -2280,6 +2351,8 @@
   test: null
   note: The review found check 149 still passed 8 sent / 1 drawn at report.py:471; commit 6ae9672 targets it, not
     rechecked.
+    Rechecked 2026-11-28, changed, spikes/owner_checks/report.py:558-561 check 270 now counts due cards sent
+    against drawn and refused; the whole report was not rerun.
 - id: Q-02
   title: The fakes hide every seam; nothing drove the backend and overlay together.
   source: docs/audit/2026-11-seams-audit.md §3.8
@@ -2292,6 +2365,8 @@
   evidence: commit 2610e71 added test_seam_replay.py (real frames through the real presenter)
   test: null
   note: The replay is one-way, in a browser not Tauri, with no DOM or pane windows (handoff §1).
+    Rechecked 2026-11-28, unchanged, the seam replay is still one-way through the presenter with no DOM or pane
+    windows.
 - id: RA-04
   title: 'C4: tests confirm their own assumptions: they reach into session internals, guess timings with sleeps,
     and stopped at the overlay seam.'
@@ -2319,6 +2394,7 @@
   evidence: CLAUDE.md 'Fixing things' rules (one finding per commit, labels, seam scenario, reviewer)
   test: null
   note: Rules written; adherence not audited commit by commit.
+    Rechecked 2026-11-28, a process rule, not code; adherence per commit not audited here.
 - id: B-09
   title: Docs drift; architecture.md still describes a Tk overlay, Piper and Ollama.
   source: docs/audit/2026-10-audit.md §2; architecture-as-built.md
@@ -2326,12 +2402,14 @@
   area: process
   severity: low
   product_rule: false
-  status: partial
+  status: fixed
   confidence: confirmed
   evidence: threat_model.md:35 (T11) and :38 (T14) corrected; docs/architecture.md:10,16,22 still name Ollama, Tk,
     Piper
   test: null
   note: architecture.md thread table not rewritten.
+    Rechecked 2026-11-28, fixed by 71e82be and 40f59b2 (2026-11-18), docs/architecture.md was rewritten and
+    names Tk, Ollama and Piper only as never built.
 - id: RA-11
   title: Stack and set-aside lifetimes are more scattered constants; a set-aside card waits 30 min.
   source: docs/audit/2026-11-reliability-audit.md §3, §4.5
@@ -2382,6 +2460,7 @@
   evidence: commit b9ca8c3 fixed a 90% pane size from the opening animation and says it "may also explain"
   test: null
   note: Mixed DPI never tested; needs an owner check.
+    Rechecked 2026-11-28, can't tell without the real PC, mixed DPI needs an owner check.
 - id: RA-13
   title: The short 'Hey Swift' rule may raise false wakes by an unmeasured amount; false-wake rate is not measured.
   source: docs/audit/2026-11-reliability-audit.md §3, §4.7; handoff §2 Not understood yet
@@ -2493,6 +2572,7 @@
   evidence: owner checks 10, 41/43, 47, 58 named as not run in the October docs
   test: null
   note: Not rechecked; owner-check results not read here.
+    Rechecked 2026-11-28, can't tell without the owner's check results.
 - id: O-14
   title: The fallback inline live view loses its header in a short window (720x480).
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -2505,6 +2585,7 @@
   evidence: no fix commit found
   test: null
   note: Not rechecked (needs the harness).
+    Rechecked 2026-11-28, can't tell without the harness, not run today.
 - id: W-05
   title: A low-confidence trigger would see only about 25% of recognition errors.
   source: docs/audit/2026-11-seams-audit.md §3.5
@@ -2590,6 +2671,7 @@
   evidence: claude_mapping.py:290 _short cuts step lines; answer not logged
   test: null
   note: Needs a screenshot.
+    Rechecked 2026-11-28, can't tell without a screenshot.
 - id: HO-05
   title: 'X-17 leftover: the generic card for other tools still shows only 60-300 characters.'
   source: docs/handoff/README.md §2 What X-17's review left
@@ -2602,6 +2684,7 @@
   evidence: not rechecked; default confirm_tools don't reach it
   test: null
   note: Not rechecked.
+    Rechecked 2026-11-28, not reached by the default confirm_tools; needs a live card.
 - id: HO-06
   title: 'X-17 leftover: the card''s mouse wheel and the ''More below'' sign were never seen on the real PC.'
   source: docs/handoff/README.md §2 What X-17's review left
@@ -2614,6 +2697,7 @@
   evidence: harness pane was hidden and drew no frames; owner check 183
   test: null
   note: Waits on owner check 183.
+    Rechecked 2026-11-28, waits on owner check 183.
 - id: A-01
   title: A line break typed by keystrokes was a bare Enter, so multi-paragraph text sent each paragraph as a chat
     message.
@@ -3650,6 +3734,8 @@
   evidence: session.py _listen_for; nothing heard acts (_hear_transcribed checks _deaf first)
   test: null
   note: Display only. The same _deaf() check as peek_wake would close it.
+    Rechecked 2026-11-28, still reproduces, session.py:3329 _listen_for checks _away and listening_paused but
+    not the lock (_deaf, 1979-1982).
 - id: HA-REV-02
   title: An agent that keeps calling find_contact while the owner is away may stack repeated "Which Francis?" questions.
   source: independent review of the health audit fixes, 2026-11-13
@@ -3915,6 +4001,8 @@
   test: null
   note: Fix by accepting those two actions only from the text box's window (its label), or emitting them to the main
     window from the type pane alone.
+    Rechecked 2026-11-28, still reproduces, main.ts:571 and 586 handle type-tab and type-press without checking
+    the sending window.
 - id: FD-11
   title: A write into an ordinary app types control characters (a bare carriage return, a tab, Esc, Ctrl+C) that its
     question's preview or its card can't show.
@@ -3951,6 +4039,8 @@
   test: null
   note: The WIP and the refactor it builds on are in .claude/stale-wip/2026-11-15/ (festive-colden-b068a2.patch on
     top of festive-colden-b068a2-base-8fe61d5.patch). Main's own A10 work kept only a safeguard test (6c53326).
+    Rechecked 2026-11-28, still present as read, lib.rs:169 Place::Raise if p.uncovered starts from the owner's
+    anchor; not reproduced on the real PC.
 - id: FD-13
   title: A result card's footer named the provider ("Swift · via Claude Code"), and the handoff step between providers
     named both, though Swift speaks as itself.
@@ -4070,6 +4160,8 @@
     looked at. Neither lifetime looks at the other; A5''s rules say nothing about an open watch.'
   test: null
   note: Design first, B10 with A5, on whether an open watch keeps the card, or the card folds into the watch.
+    Rechecked 2026-11-28, still applies, a design question for B10 with A5; no change to the watch or card
+    lifetimes found.
 - id: BUI-03
   title: In the dev harness (no pane windows) "Open the answer" on an ended watch shows nothing.
   source: B UI review, 2026-11-17
@@ -4085,6 +4177,7 @@
   test: null
   note: B12 ("Open answer leads back to the answer") can't be judged in the harness until this works there. Whether
     it should open the reader or bring the answer card back is the owner's design call.
+    Rechecked 2026-11-28, can't tell without the harness; also waits on the owner's design call.
 - id: NV-01
   title: In a room with people or a TV talking, a hands-free request stayed open until the room paused (18 s at
     14:23 on 2026-11-17) and was answered from the room's words.
@@ -4122,6 +4215,7 @@
   note: Reproduce with a real push-to-talk (owner check) or a debug.ask followed by say "stop" while transcribing.
     Not fixed here (not blocking; src/swift is out of this session's scope).
     Re-checked 2026-11-25 on the real window and it reproduces. The backend started by hand was killed by the step and the overlay stayed on Reconnecting to Swift at 8 s until the backend was started again by hand.
+    Rechecked 2026-11-28, can't tell without the real window and a real push-to-talk.
 - id: LL-02
   title: 'Live loop driver assumptions that no longer hold - the engine step kills a backend by its config path, and the
     test copy has no backend supervisor.'
@@ -4140,6 +4234,8 @@
   test: null
   note: Update live-ui-loop.md section 4 row 11, or restart the backend inside the step.
     Re-checked 2026-11-25 on the real window and it reproduces. The backend started by hand was killed by the step and the overlay stayed on Reconnecting to Swift at 8 s until the backend was started again by hand.
+    Rechecked 2026-11-28, still applies as read, the live-loop docs and driver were not changed since
+    2026-11-25.
 - id: IA-02
   title: Two owners of 'is it a question' and 'is it a retraction' for a system request - understand.py beside library.is_question,
     the router's cancel words and dialogue's never mind.
@@ -4205,6 +4301,8 @@
     in forced colours. The amber band becoming Highlight (cyan here) is as specified.'
   test: null
   note: Give the dot a border in CanvasText/ButtonText (or forced-color-adjust none on the dot). Not fixed here (no product code).
+    Rechecked 2026-11-28, still applies as read, the step dots are background marks with no forced-colours
+    border in styles.css; not seen on screen today.
 - id: LW-02
   title: 'Live window pass 2026-11-25 - the Halo verify docs still call B5 "Show all / Show less"; the real card says Expand /
     Minimize and opens a separate workspace window.'
@@ -4213,12 +4311,14 @@
   area: process
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: 'The owner renamed it on 2026-11-24 (main.ts:1899). A sequence that clicks "Show all" finds nothing ("no Show all
     on screen"). The expanded card is a second WebView2 target (560x696), so it can be read over CDP while open.'
   test: null
   note: Update 03-verify.md section 4 and any seq step to Expand / Minimize.
+    Rechecked 2026-11-28, fixed by 43af99a, docs/handoff/halo-b8/03-verify.md section B5 now says Expand and
+    Minimize; no Show all left in spikes/live_ui.
 - id: LW-03
   title: 'Live window pass 2026-11-25 - paused pill at a right anchor: the Resume button touches the "Not listening" word
     (no gap).'
@@ -4234,6 +4334,7 @@
     compared.'
   test: null
   note: Check the gap in the mirrored layout; compare a left anchor.
+    Rechecked 2026-11-28, can't tell without the real window.
 - id: LW-04
   title: 'Live window pass 2026-11-25 - the live-loop driver is fragile: back-to-back launches fail with "no CDP" (3 of ~12), and the
     socket lookup gives up after 15 s, before vite''s first compile or a slow backend.'
@@ -4249,6 +4350,7 @@
     walk.mjs adds an 8 s gap as a workaround.'
   test: null
   note: Retry launch for 20 s, wait longer in adopt, take the ports from the environment.
+    Rechecked 2026-11-28, still applies as read, spikes/live_ui/live.mjs not changed since 2026-11-25.
 - id: A7-01
   title: A held hotkey (Ctrl+Alt+Enter) can press the card's Approve by key repeat, with no Enter pressed on purpose.
   source: independent review of A7 (943d42e, 373e932), 2026-11-25
@@ -4290,6 +4392,7 @@
   test: null
   note: Add a DOM-level test of enterCard and type-press for a held card, a replaced card and a double type-press; the
     second press finds keyOn null, so it is safe by reading. Real focus behaviour stays an owner check.
+    Rechecked 2026-11-28, still applies, overlay/tests/focus.test.ts still matches source lines.
 - id: RCS-01
   title: A named voice approval heard while a card is held (hidden by the away or call hold) approves it; the voice door never checks "on screen and in front".
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4348,7 +4451,9 @@
     test_the_probe_runs_off_the_event_loop), but a probe that hangs while not in a call means a call is never detected
     (fails open) and ties up one default-executor thread. Read from the code; not reproduced.
   test: null
-  note: 'asyncio.wait_for around the thread call, log once, keep the last state. PARTIAL, label safeguard (not root as b54de9d says): CallWatch.poll waits at most probe_s (10 s) on the probe, keeps the last state, logs once, and starts no second probe while one still runs; test_a_hung_call_probe_keeps_the_state_and_is_not_started_again (fails without the fix). Left: a probe that hangs during a call keeps the hold on for as long as it hangs (probed), so the hold has no bound of its own; opening the held card from the stack lifts it. Not tried against a real hung registry.'
+  note: 'asyncio.wait_for around the thread call, log once, keep the last state. PARTIAL, label safeguard (not root as b54de9d says): CallWatch.poll waits at most probe_s (10 s) on the probe, keeps the last state, logs once, and starts no second probe while one still runs; test_a_hung_call_probe_keeps_the_state_and_is_not_started_again (fails without the fix). Left: a probe that hangs during a call keeps the hold on for as long as it hangs (probed), so the hold has no bound of its own; opening the held card from the stack lifts it. Not tried against a real hung registry.
+    Rechecked 2026-11-28, unchanged, calls.py:166-167 a hung probe keeps the last state with no bound of its own
+    on the hold.'
 - id: RCS-05
   title: Result and notice cards are still drawn during a call hold, so a shared screen shows them.
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4363,7 +4468,9 @@
     during a call (hands-free rules untouched), so call audio can start requests; the Wi-Fi question went to the stack and
     "Swift, yes" did not approve it (pass).
   test: null
-  note: 'A hold for result cards, or a decision that screen-share exposure is accepted. OWNER DECISION, not fixed: whether result and notice cards are held during a call is a product choice (screen-share exposure against an answer the owner asked for and is waiting on). Nothing approves them either way.'
+  note: 'A hold for result cards, or a decision that screen-share exposure is accepted. OWNER DECISION, not fixed: whether result and notice cards are held during a call is a product choice (screen-share exposure against an answer the owner asked for and is waiting on). Nothing approves them either way.
+    Rechecked 2026-11-28, still reproduces as read, Session.notice and results still go out during a call hold;
+    waits on the owner''s decision.'
 - id: RCS-06
   title: A failed batch of due items is one card naming only the first item; the improvement pass's failed card carries the failure's detail text.
   source: independent review of §8.4 the sender, 2026-11-25
@@ -4873,7 +4980,9 @@
   confidence: suspected
   evidence: 'Read: the window is created focused, the input only when the view arrives after the pane''s "ready". The page alone took about 100 ms in the harness (five loads); the window''s own time is not measured. Half fixed 2026-11-26 (partial): the orb says Type… from the press (capsule presence ''typing''), tested in typing-usability.test.ts and capsule.test.ts. The wait for the window and the first letters lost are not changed (steps 7 and 10); not measured.'
   test: null
-  note: 'Not reproduced: needs the real window. Owner check C in the exploration doc.'
+  note: 'Not reproduced: needs the real window. Owner check C in the exploration doc.
+    Rechecked 2026-11-28, can''t tell without the real window, the wait for the window and the first letters
+    lost need owner check C.'
 - id: TYPE-07
   title: 'If Windows refuses the text box the keyboard, the next press of the hotkey closes the box instead of focusing it, and the window library has sent a fake Alt tap to the app in front.'
   source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
@@ -4994,6 +5103,8 @@
   note: Session.notice should have a run of its own. Found, not fixed here (out of scope). The same draws a notice
     (Clear saved recordings) over the Clear kept answers card, which then can't be approved; and a notice landing
     between a worker's answer and its request's end means that answer is never kept.
+    Rechecked 2026-11-28, still reproduces, session.py:1561-1563 notice sends its result as the request in
+    front.
 - id: PLAN-08
   title: A step or plan card still covers a command that reaches another machine, by quoting one slash.
   source: independent re-review of the PLAN-07 fix (ccea489, f43773c), 2026-11-28

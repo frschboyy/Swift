@@ -358,7 +358,7 @@ def test_clear_wipes_clips_index_and_test_set(rec: Recordings, clock: Clock) -> 
     assert rec.entries() == [] and rec.test_set() == []
 
 
-async def test_the_tray_clear_item_wipes_and_says_so(rec: Recordings, clock: Clock) -> None:
+async def test_the_tray_clear_item_only_asks(rec: Recordings, clock: Clock) -> None:
     finish(rec, clock, "a", confidence=0.1)
 
     class FakeSession:
@@ -373,10 +373,10 @@ async def test_the_tray_clear_item_wipes_and_says_so(rec: Recordings, clock: Clo
 
     session = FakeSession()
     act = _recordings_action(rec, session, object())  # type: ignore[arg-type]
-    await act({"action": "clear"})
+    await act({"action": "clear"})  # ANS-03: its own card first (test_clear_answers.py, on the real Session)
     await act({"action": "improve"})
-    assert session.notices == ["Deleted 1 saved recording and the test set."] and session.started == ["improve"]
-    assert not list(rec.audio_dir.glob("*.wav"))
+    assert session.notices == [] and session.started == ["clear_recordings", "improve"]
+    assert list(rec.audio_dir.glob("*.wav"))
     assert decode(json.dumps({"v": 1, "type": "recordings", "data": {"action": "clear"}})).type == "recordings"
 
 

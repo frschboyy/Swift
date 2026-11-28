@@ -40,7 +40,7 @@ from swift.attention import Attention
 from swift.calls import CallWatch, WindowsProbe as WindowsCallProbe
 from swift.lifecycle import Lifecycle
 from swift.memory import Store
-from swift.clear_answers import ClearAnswers
+from swift.clear_answers import ClearAnswers, ClearRecordings
 from swift.kept_answers import KeptAnswers
 from swift.parked import ParkedThreads
 from swift.presence import PresenceMonitor, WindowsProbe
@@ -162,9 +162,10 @@ def _last_pass(recordings: Recordings) -> float:
 def _recordings_action(
     recordings: Recordings, session: Session, improve: ImproveExecutor | None
 ) -> Callable[[dict[str, Any]], Awaitable[None]]:
-    """The tray's "Clear saved recordings", "Clear kept answers" (which asks first) and "Improve speech recognition"; the
-    card's correction of what Swift heard (a label: it writes the recordings index and nothing else)."""
+    """The tray's "Clear saved recordings" and "Clear kept answers" (each asks on its own card first) and "Improve speech
+    recognition"; the card's correction of what Swift heard (a label: it writes the recordings index and nothing else)."""
     answers = ClearAnswers(session)
+    clear = ClearRecordings(session, recordings)
 
     async def act(data: dict[str, Any]) -> None:
         action, clip = data["action"], str(data.get("clip") or "")
@@ -176,11 +177,7 @@ def _recordings_action(
         elif action == "clear_answers":
             await answers.ask()  # its own card first (ADR-022)
         elif action == "clear":
-            counts = await asyncio.to_thread(recordings.clear)
-            n = counts["clips"] + counts["test_set"]
-            text = (f"Deleted {n} saved recording{'s' if n != 1 else ''} and the test set."
-                    if n else "There were no saved recordings.")
-            await session.notice("recordings-cleared", text)
+            await clear.ask()  # its own card first (ANS-03)
         elif improve is not None:
             session.start_own(improve, IMPROVE_REQUEST, "improve")
 

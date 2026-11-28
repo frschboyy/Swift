@@ -18,13 +18,18 @@ from swift.security.gateway import POLICY
 pytestmark = VIRTUAL
 
 
-async def tray(t: Any) -> str | None:
+def wire(session: Any, recordings: Any = None) -> None:
+    """As the backend wires the tray (``_serve``)."""
+    if session.on_recordings is None:
+        session.on_recordings = _recordings_action(recordings, session, None)  # type: ignore[arg-type]
+
+
+async def tray(t: Any, action: str = "clear_answers", recordings: Any = None) -> str | None:
     """The tray's click, as the overlay sends it; the card's request id, if one came."""
     session, out = t[0], t[1]
-    if session.on_recordings is None:
-        session.on_recordings = _recordings_action(None, session, None)  # type: ignore[arg-type]
+    wire(session, recordings)
     cards = [m for m in out.messages if m.type == "confirm.request"]
-    msg = decode(json.dumps({"v": 1, "type": "recordings", "data": {"action": "clear_answers"}}))
+    msg = decode(json.dumps({"v": 1, "type": "recordings", "data": {"action": action}}))
     await session.handle(msg)
     await asyncio.sleep(0.05)
     now = [m for m in out.messages if m.type == "confirm.request"]
@@ -367,3 +372,70 @@ async def test_a_clear_brings_back_no_context_the_owner_dropped(path):  # noqa: 
     await until(lambda: len(agent.requests) == 3)
     assert "cocoa" not in agent.requests[-1] and "[Context" not in agent.requests[-1], agent.requests[-1]
     await finish_all(session, agent)
+
+
+# ---- Clear saved recordings (ANS-03, owner 2026-11-26) ----------------------------------------------
+
+
+@pytest.fixture
+def recordings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    from swift.stt.recordings import Recordings
+
+    async def inline(f: Any, *a: Any) -> Any:
+        return f(*a)
+
+    # A real thread races the virtual clock (time jumps while it runs); where the delete runs isn't what's tested.
+    monkeypatch.setattr("swift.clear_answers.asyncio.to_thread", inline)
+
+    rec = Recordings(tmp_path / "audio", tmp_path / "tests", keep_days=7, test_max=200)
+    for folder, n in ((rec.audio_dir, 2), (rec.test_dir, 1)):
+        folder.mkdir(parents=True)
+        for i in range(n):
+            (folder / f"c{i}.wav").write_bytes(b"RIFF")
+    return rec
+
+
+def wavs(rec: Any) -> int:
+    return len([*rec.audio_dir.glob("*.wav"), *rec.test_dir.glob("*.wav")])
+
+
+async def test_clear_saved_recordings_asks_first_and_only_what_approves_level_3_deletes(path, recordings):  # noqa: F811
+    t = boot(path)
+    session, out, _, stt = t
+    rid = await tray(t, "clear", recordings)
+    card = out.last("confirm.request")
+    assert rid and (card["title"], card["tool"]) == ("Delete all saved recordings?", "clear_recordings")
+    assert "2 clips now" in card["detail"] and "(1 clip)" in card["detail"] and wavs(recordings) == 3
+    await session.handle(Message("text", {"text": "Swift, approve"}))
+    await say(session, stt, "approve")
+    await asyncio.sleep(0.1)
+    assert wavs(recordings) == 3
+    assert await reply(t, rid, "approve") == "Deleted the saved recordings (2 clips) and the test set (1 clip)."
+    assert wavs(recordings) == 0
+
+
+async def test_clear_saved_recordings_rejected_keeps_them_and_a_failed_delete_is_said(path, recordings, monkeypatch):  # noqa: F811
+    t = boot(path)
+    assert await reply(t, await tray(t, "clear", recordings), "reject") == "Nothing was deleted."
+    assert wavs(recordings) == 3
+    rid = await tray(t, "clear", recordings)
+    with monkeypatch.context() as m:
+        real = Path.unlink
+
+        def held(self: Path, *a: Any, **k: Any) -> None:  # a clip another program has open; the index goes
+            if self.suffix == ".wav":
+                raise PermissionError("SECRET")
+            real(self, *a, **k)
+
+        m.setattr(Path, "unlink", held)
+        await t[0].handle(Message("confirm.reply", {"request_id": rid, "decision": "approve"}))
+        await until(lambda: t[1].last("error")["title"] == "Couldn't delete the saved recordings")
+    assert wavs(recordings) == 3
+
+
+async def test_with_no_recordings_it_says_so(path, recordings):  # noqa: F811
+    recordings.clear()
+    t = boot(path)
+    assert await tray(t, "clear", recordings) is None
+    await until(lambda: any(m.type == "result" and m.data["summary"] == "There are no saved recordings." for m in t[1].messages))
+

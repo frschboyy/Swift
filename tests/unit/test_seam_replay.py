@@ -1941,8 +1941,8 @@ async def test_a1_what_did_you_find_about_shows_that_answer_again_and_runs_nothi
     await finish_all(session, agent)
 
 
-def _kept_lane(path: Path) -> tuple[Any, Any, Any, Any]:
-    """Swift started on this file of kept answers (ADR-022), with the tray's Clear wired as the backend wires it."""
+def _kept_lane(path: Path, recordings: Any = None) -> tuple[Any, Any, Any, Any]:
+    """Swift started on this file of kept answers (ADR-022), with the tray's Clears wired as the backend wires them."""
     from swift import recent
     from swift.backend.__main__ import _recordings_action
     from swift.kept_answers import KeptAnswers
@@ -1950,7 +1950,7 @@ def _kept_lane(path: Path) -> tuple[Any, Any, Any, Any]:
 
     session, out, agent, stt, _control, _sched = _lane()
     recent.attach(session, KeptAnswers(path), Run)
-    session.on_recordings = _recordings_action(None, session, None)  # type: ignore[arg-type]
+    session.on_recordings = _recordings_action(recordings, session, None)  # type: ignore[arg-type]
     return session, out, agent, stt
 
 
@@ -2012,6 +2012,32 @@ async def test_clear_kept_answers_asks_on_a_card_in_front_and_empties_the_shelf_
     assert not path.exists()
     agent.runs[running]["go"].set()
     await until(lambda: path.exists())
+    agree(session, out)
+    await finish_all(session, agent)
+
+
+async def test_clear_saved_recordings_asks_on_a_card_in_front_and_deletes_only_when_approved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ANS-03, level 3: the tray's Clear saved recordings used to delete at once and say so; now it's a card in front,
+    and the recordings stay until it's approved."""
+    from swift.stt.recordings import Recordings
+
+    async def inline(f: Any, *a: Any) -> Any:
+        return f(*a)
+
+    monkeypatch.setattr("swift.clear_answers.asyncio.to_thread", inline)  # a real thread races the virtual clock
+    rec = Recordings(tmp_path / "audio", tmp_path / "tests")
+    rec.audio_dir.mkdir(parents=True)
+    (rec.audio_dir / "c.wav").write_bytes(b"RIFF")
+    session, out, agent, _stt = _kept_lane(tmp_path / "answers.json", rec)
+    await session.handle(Message("recordings", {"action": "clear"}))
+    await until(lambda: out.last("confirm.request")["tool"] == "clear_recordings")
+    rid = out.last("confirm.request")["request_id"]
+    assert agree(session, out)["confirm"] == rid and (rec.audio_dir / "c.wav").exists()
+    assert not [m for m in out.messages if m.type == "notice" and m.data.get("id") == "recordings-cleared"]
+    await session.handle(Message("confirm.reply", {"request_id": rid, "decision": "approve"}))
+    await until(lambda: not (rec.audio_dir / "c.wav").exists())
     agree(session, out)
     await finish_all(session, agent)
 

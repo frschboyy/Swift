@@ -75,7 +75,7 @@ Card box sampled every animation frame after a click (ms, top px, height px; the
 
 - Stack edge with its watch open (`deckEdgeWatching`, hover forced): "Close watch" spans x 338 to 420 inside an edge 26 to 474 wide, with Open after it: it fits.
 
-Not verified: real motion feel on the real PC (owner check `zen-tharp-d37ea0-1`); the workspace's fade/scale in a real
+Not verified: real motion feel on the real PC (owner check `476`); the workspace's fade/scale in a real
 second window (the harness has no pane windows); any frame capture of the pane fade.
 
 ## 4. Polish batch

@@ -58,7 +58,7 @@ areas:
   followup-run:
     rule: a follow-up on a card is part of the same run (A2); it shares no approval, grant or digest with the first request
     paths: [src/swift/threadrun.py, src/swift/runs.py, src/swift/recent.py]
-    checks: [a2-followup-run-284469-1]
+    checks: [475]
   stopping:
     paths: [src/swift/cleanup.py]
     checks: [242]
@@ -73,7 +73,7 @@ areas:
     checks: [203, 320, 345, 382]
   stack:
     paths: [src/swift/stack.py, src/swift/parked.py, src/swift/same_request.py, overlay/src/stack.ts, src/swift/recent.py]
-    checks: [15, 16, 106, 131, 167, 175, 197, 198, 205, 207, 210, 212, 388, 460, 461, 462, 463, 464, 465, 459, zen-tharp-d37ea0-1]
+    checks: [15, 16, 106, 131, 167, 175, 197, 198, 205, 207, 210, 212, 388, 460, 461, 462, 463, 464, 465, 459, 476]
   presence:
     rule: no hands-free listening while locked
     paths: [src/swift/presence.py, src/swift/lifecycle.py]
@@ -89,19 +89,19 @@ areas:
     checks: [400, 402, 403, 404, 405, 406, 407, 408]
   halo:
     paths: [overlay/src/dress.ts, overlay/src/geometry.ts, overlay/src/styles.css, overlay/src/views.ts, overlay/src/pane.ts, overlay/src/ready.ts, overlay/src/shuffle.ts, overlay/src/times.ts, overlay/src/timers.ts, src/swift/timers.py, src/swift/captions.py, src/swift/recent.py, src/swift/kept_answers.py, src/swift/clear_answers.py, overlay/src/display.ts]
-    checks: [answer-retention-cca1ef-1, answer-retention-cca1ef-2, answer-retention-cca1ef-3, 216-221, 417, 418, 419, 420, 421, 432, 433, 434, 435, 436, 437, 438, 439, 440, 424, 425, 426, 427, 428, 445, 457]
+    checks: [477, 478, 479, 216-221, 417, 418, 419, 420, 421, 432, 433, 434, 435, 436, 437, 438, 439, 440, 424, 425, 426, 427, 428, 445, 457]
   explore:
     rule: Halo's Explore ideas are off until the owner turns each on in config.yaml; none takes focus
     paths: [overlay/src/glance.ts, src/swift/next_meeting.py, overlay/src/learn.ts, overlay/src-tauri/src/follow.rs, src/swift/hints.py, src/swift/settings.py]
-    checks: [423, 442, 443, 444, 451, a12-next-meeting-c62ba0-1]
+    checks: [423, 442, 443, 444, 451, 474]
   hold-during-calls:
     rule: Calls hold cards and speech like away and never approve; the hold is off unless explore.hold_during_calls is on
     paths: [src/swift/calls.py, src/swift/lifecycle.py, overlay/src/calls.ts]
-    checks: [441, a3-overlay-8654b0-1]
+    checks: [441, 473]
   on-screen-approval:
     rule: Nothing approves unless it is on screen and in front, drawn now, not held, not locked, and said after it came into view
     paths: [src/swift/onscreen.py, src/swift/drawn.py, src/swift/refused.py, src/swift/intake.py]
-    checks: [fix-rcr-onscreen-53714a-1]
+    checks: [472]
   listening-feedback:
     rule: A capture started by the card's mic button or Space is a hands-free follow-up, never a gesture, and never starts while an OK or Swift's question waits
     paths: [src/swift/card_mic.py, overlay/src/orb.ts]
@@ -400,3 +400,9 @@ runs:
   note: 'A10 ''What can I say?'' removed at the owner''s request (run of 2026-11-18, item 6): the button, explore.what_can_i_say and its checks are gone; an older config.yaml with the key still starts.'
   checks:
     RETIRED: ['442']
+- date: 2026-11-28 12:06
+  commit: 23a9948
+  source: owner
+  note: Owner ran the integration build; it worked
+  checks:
+    PASS: ['429']

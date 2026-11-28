@@ -98,7 +98,7 @@ Swift keeps **the worker's answers the owner can see again**, in one file, with 
   test except two kept on purpose (previews are refused twice, by `kept_answers` and by `shapes.check`; a Clear writes
   the answers that ended meanwhile itself, though the next save would too); guards no test could tell apart were
   deleted.
-- **Verified:** nothing on the real PC yet; owner checks answer-retention-cca1ef-1 and -2. Not tested at all: a real
+- **Verified:** nothing on the real PC yet; owner checks 477 and -2. Not tested at all: a real
   power loss during a write, the tray's real window, and Clear while the owner is away (its card is held by `Attention`,
   which the tests' session doesn't have).
 
@@ -110,4 +110,4 @@ Swift keeps **the worker's answers the owner can see again**, in one file, with 
 3. Clear kept answers asks on its own card first: keep it? (Recommended: yes; CLAUDE.md level 3 requires it.)
 4. A spoken "forget my history": wanted, and at which level? (It can't be undone, so recommended: the same card.)
 5. The native right-click tray menu (`lib.rs`) now has **Clear kept answers** too (ANS-03).
-6. **Clear saved recordings** now asks on its own card too (finding ANS-03, owner check answer-retention-cca1ef-3).
+6. **Clear saved recordings** now asks on its own card too (finding ANS-03, owner check 479).

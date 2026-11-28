@@ -5208,9 +5208,9 @@
     context); fixed in c2d003d to de43ca3, except 17-19 (notice on the run in front, ANS-04) and 18 (undo).
   test: tests/unit/test_kept_session.py
   note: Implemented on claude/answer-retention-cca1ef, not merged, not verified on the PC. Open until the owner's
-    review and checks answer-retention-cca1ef-1 and -2. For the owner - encrypt or not, the limits, the Clear card,
+    review and checks 477 and -2. For the owner - encrypt or not, the limits, the Clear card,
     a spoken forget, the native tray item.
-    Rechecked 2026-11-28, waits on the owner's review and checks answer-retention-cca1ef-1 and -2; the named
+    Rechecked 2026-11-28, waits on the owner's review and checks 477 and -2; the named
     test file passes.
 - id: ANS-02
   title: parked.json holds the owner's words and progress, and a worker may read it when the log is moved.
@@ -5248,7 +5248,7 @@
     test_seam_replay.py::test_clear_saved_recordings_asks_on_a_card_in_front_and_deletes_only_when_approved. Product-rule fix (a permanent delete is level 3): needs a review by someone other than its
     author. The card is bound to "all saved recordings", not to the files listed: a clip saved while the card is up
     (anything said meanwhile) is deleted with the rest, as the card says, rather than voiding the
-    approval. Not run on the PC: owner check answer-retention-cca1ef-3.'
+    approval. Not run on the PC: owner check 479.'
 - id: ANS-04
   title: A reminder or notice drawn on a finished answer's card becomes that request's answer in History.
   source: kept answers, 2026-11-25

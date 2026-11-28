@@ -117,7 +117,7 @@ are counted under "can't tell" above, but are listed here because of their sever
 | RCS-03 | Should a due timer's chime sound during a call hold? |
 | RCS-05 | Should result and notice cards be held during a call (in case the screen is shared)? |
 | REV-KEPT-2 | Fix the Clear card's wording and its digest, or accept the wording as it is? |
-| ANS-01 | Kept answers: encrypt or not, the limits, the Clear card, a spoken forget (owner review and checks answer-retention-cca1ef-1, -2) |
+| ANS-01 | Kept answers: encrypt or not, the limits, the Clear card, a spoken forget (owner review and checks 477, -2) |
 | R-07 | Retarget the light lane or drop it; a config.yaml that says `quick_answers: true` still turns it on |
 | B-04 | Should Swift restart a backend that died by itself (owner question 4)? |
 | FD-01 | Should speech with the hotkey held answer Swift's question on screen, or start a new request? |

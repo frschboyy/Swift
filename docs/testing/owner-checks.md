@@ -3105,7 +3105,7 @@ folder (then steps in), Left closes it (or steps out), Enter opens. There is nev
 2. Say "Hey Swift, what did you find about tea?". Then "Hey Swift, what did you find about the moon landing?"
 
 You should see: the tea answer again as a Done card, at once (no Working card, nothing runs again); for the moon
-landing, "I haven't kept anything about “the moon landing”." (After a restart the tea answer is still there: see check answer-retention-cca1ef-1.)
+landing, "I haven't kept anything about “the moon landing”." (After a restart the tea answer is still there: see check 477.)
 
 <a id="check-438"></a>**Check 438. Captions turn on by themselves when the sound is muted or Live captions runs (A6)**
 1. If you ever said "captions on" or "captions off", note it: your words win, so this check needs neither said.
@@ -3151,7 +3151,7 @@ is approved (no card is there to answer); (3) the card is back with its full tim
 (4) with the setting off, the card shows during the call. Say which apps were detected and which weren't (a Meet tab,
 a share with no full screen) and how long the delay was either way: only an idle PC has been measured.
 
-<a id="check-fix-rcr-onscreen-53714a-1"></a>**Check fix-rcr-onscreen-53714a-1. A yes counts only for the card on screen and in front, when you can see it (RCR-01..10)**
+<a id="check-472"></a>**Check 472. A yes counts only for the card on screen and in front, when you can see it (RCR-01..10)**
 Nothing real: use a file edit in a scratch folder.
 1. Ask Swift for something that needs an OK (a file edit). With the card showing, wait 15 seconds without touching
    anything, then say "Swift, yes".
@@ -3169,7 +3169,7 @@ or call hold and the noisy-room "say it again" across a hold are covered by test
 
 The report checks: nothing (LOOK).
 
-<a id="check-a3-overlay-8654b0-1"></a>**Check a3-overlay-8654b0-1. What you see while Swift holds for a call (A3, explore.hold_during_calls)**
+<a id="check-473"></a>**Check 473. What you see while Swift holds for a call (A3, explore.hold_during_calls)**
 With `explore: hold_during_calls: true` and a real Teams, Zoom or Meet call (or a presentation).
 1. Join the call. Ask Swift for something that needs an OK (a file edit) and set a 1-minute timer. Look at the orb.
 2. Click and hover where the card and the stack would be; say "yes" with the hotkey held.
@@ -3211,7 +3211,7 @@ You should see: after a short moment a small box above the orb with the timer an
 1 needs your OK" in amber); it goes as you move away; it never takes the keyboard from your app. With
 `orb_glance: false` the orb lets clicks through to what's under it, as before.
 
-<a id="check-a12-next-meeting-c62ba0-1"></a>**Check a12-next-meeting-c62ba0-1. The orb glance's next meeting (A12)**
+<a id="check-474"></a>**Check 474. The orb glance's next meeting (A12)**
 1. With `explore:` `orb_glance: true` and Google signed in, rest the mouse on the orb when your calendar has a timed event later today.
 2. Move away. Sign out of Google (or pick a day with no events) and rest on the orb again.
 
@@ -3467,7 +3467,7 @@ You should see: step 1 asks and the theme stays as it was (if Swift turns dark m
 "dark mode": say "Hey Swift, turn off dark mode" and note it, that isn't this check failing); in step 2 the question
 is asked again after the repeated words (they aren't a yes), and Wi-Fi stays on.
 
-<a id="check-a2-followup-run-284469-1"></a>**Check a2-followup-run-284469-1. A follow-up is the same run: one card, one Stop, one row (A2)**
+<a id="check-475"></a>**Check 475. A follow-up is the same run: one card, one Stop, one row (A2)**
 1. Say "Hey Swift, research the history of tea in three paragraphs". Let the answer arrive.
 2. While the card is still on screen, click its text box, type "and coffee, in more detail" and press Enter.
 3. While it works, open the watch (the **Run** link or "show me") and click **Stop** there.
@@ -3645,7 +3645,7 @@ step 1 run shows no `not_asked` refusal.
 
 About 4 minutes, on the real PC. Motion feel can only be judged here; the numbers came from the dev harness.
 
-<a id="check-zen-tharp-d37ea0-1"></a>**Check zen-tharp-d37ea0-1. Expand, Minimize, Watch and Check sources go and come back smoothly, and say what the next press does**
+<a id="check-476"></a>**Check 476. Expand, Minimize, Watch and Check sources go and come back smoothly, and say what the next press does**
 1. Ask for a long answer ("Hey Swift, explain how a heat pump works, in detail"). Click **Expand**, then **Minimize**.
 2. Ask for something that takes a few steps ("Hey Swift, research the history of tea"). Click **Watch**, then the same button again.
 3. Open an answer that has a worker's caveat and sources, and click **Check sources**, then **Hide sources**.
@@ -3660,7 +3660,7 @@ grows or fades in because of these.
 
 The report checks: nothing (LOOK).
 
-<a id="check-answer-retention-cca1ef-1"></a>**Check answer-retention-cca1ef-1. A worker's answers and pins survive a restart, marked as from before (A1, A4; ADR-022)**
+<a id="check-477"></a>**Check 477. A worker's answers and pins survive a restart, marked as from before (A1, A4; ADR-022)**
 1. Ask two research questions (tea, then coffee). On the tea answer's card, or in History, **Pin** it. Leave the
    coffee answer on screen.
 2. Say "Hey Swift, what time is it?", then "Hey Swift, remember that my test word is marmalade", and **Pin** that answer.
@@ -3677,8 +3677,8 @@ about coffee or tea (each started a new conversation); the spoken coffee reply s
 restarted:"; "marmalade" isn't in the file. (B12's "Open the answer" after a restart isn't built: there is no watch to
 press it on. A calendar or contact detail inside a worker's answer is in the file: that is expected.)
 
-<a id="check-answer-retention-cca1ef-2"></a>**Check answer-retention-cca1ef-2. Clear kept answers asks first, and keeping nothing (ADR-022)**
-1. With a pin and some History (check answer-retention-cca1ef-1), open the tray pane and click **Clear kept answers**.
+<a id="check-478"></a>**Check 478. Clear kept answers asks first, and keeping nothing (ADR-022)**
+1. With a pin and some History (check 477), open the tray pane and click **Clear kept answers**.
 2. On its card, click **Reject**. Look at the shelf and History.
 3. Start a long research request, then **Clear kept answers** again. While its card is up, type "approve", then say "yes"
    without Swift's name, then click **Approve**.
@@ -3693,7 +3693,7 @@ Clear request itself); step 4, the research is in History, also after the restar
 restarts…", the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; step 6, lines like
 "kept answers loaded" with counts and none of your words or the answers.
 
-<a id="check-answer-retention-cca1ef-3"></a>**Check answer-retention-cca1ef-3. Clear saved recordings asks on its own card (ANS-03)**
+<a id="check-479"></a>**Check 479. Clear saved recordings asks on its own card (ANS-03)**
 1. With some saved recordings (speak to Swift a few times with `audio.keep_days` above 0), right-click Swift's icon in
    the Windows tray and look at the menu. Click **Clear saved recordings**.
 2. On its card, click **Reject**. Look in `%LOCALAPPDATA%\Swift\audio`.

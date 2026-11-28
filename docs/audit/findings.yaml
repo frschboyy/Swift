@@ -1,4 +1,5 @@
-# Swift findings register. One entry per finding from every audit, rechecked against the code on 2026-11-12.
+# Swift findings register. One entry per finding from every audit, rechecked against the code on 2026-11-12;
+# every unfixed one rechecked on 2026-11-28 (docs/audit/2026-11-28-backlog-recheck.md).
 # Format and rules: tests/unit/test_findings_register.py. Sorted: open first, then by severity.
 - id: IA-01
   title: A system action the owner plainly asked for, in words the grammar doesn't know or with one word misheard,
@@ -36,7 +37,8 @@
     Speech-recognition dead ends 10 to 6 of 25 (all 19 to 15 with the model, 33 to 27 without). A product-rule
     change (R4, R5): needs a review by someone other than its author before merge. Its review (2026-11-25) approved
     it with conditions F1, F2, applied with F3 (the owner: guesses off means no guess, from a sound-alike either; this also
-    fixed the phase 2 gap where enabled with guesses off still guessed), F4 and F5 (no "waffle"), one commit each.'
+    fixed the phase 2 gap where enabled with guesses off still guessed), F4 and F5 (no "waffle"), one commit each.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: EX-04
   title: A cancel (Esc, or Swift quitting) that lands while a Claude Code run closes never finishes; the request hangs
     and keeps one of the three run slots until Swift restarts.
@@ -105,7 +107,8 @@
     draft first in the tree (To collapsed), the fill gets Swift''s To but the draft''s Subject and Body, and the
     draft''s empty subject reads as free, so Swift would write into the owner''s draft (a product rule). Whether
     Gmail''s real tree puts the older compose first is check 372. The fix (fields from one compose dialog) touches
-    a product rule: it waits for the orchestrator.'
+    a product rule: it waits for the orchestrator.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: REV-A12-01
   title: With the orb glance on, the next-meeting read holds up a new overlay's "ready" for as long as Google takes
     (up to 45 s offline), and every overlay frame after it (Stop, a card's click, typed words) waits behind it.
@@ -127,7 +130,8 @@
   note: 'Strict xfail. Likely root fix - announce never awaits the calendar: keep the last rows and refresh them in a
     background task (one in flight), the way ToolHost.known_titles refreshes calendar titles, sending next_meeting when
     they change. Also lowers the calendar calls from one per announce (each presence change and each minute) to one
-    per refresh.'
+    per refresh.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: B-10
   title: Result and failure texts name the provider ("Claude Code stopped there") instead of Swift.
   source: docs/audit/2026-10-audit.md §2; 2026-11-seams-audit.md X-06
@@ -181,7 +185,10 @@
     (session.py:2458)
   test: tests/unit/test_seam_replay.py::test_a_request_said_just_after_the_lock_before_the_next_poll_starts_nothing
   note: 'Recent commits (5008544, 29a48dc) added more lock checks, which is the pattern warned about. Raised from
-    medium: breaks a product rule.'
+    medium: breaks a product rule.
+    Rechecked 2026-11-28, still applies, the named test passes but covers one door only (a request said after
+    the lock, before the poll); session.py still has 30 locked references and 15 _deaf() calls, and intake.py:10
+    presence is a label, not the one place the rule is checked.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.
@@ -350,6 +357,7 @@
   evidence: strict xfail still fails 2026-11-12; no fix commit found
   test: tests/unit/test_seams_audit_state.py::test_s05_an_answer_that_asks_is_put_in_the_stack_while_its_reply_window_is_still_open
   note: Park timer and reply window are still two deadlines.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: O-03
   title: A failed text-box open isn't retried, and `typing` stays set, so the next press closes it (#4,
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -357,12 +365,14 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: overlay/tests/seams-audit.test.ts:11 still marked todo; no fix commit found
-  test: null
+  test: 'overlay/tests/seams-audit.test.ts::"O-03: a text box whose window failed to open once is opened again without another change"'
   note: Reproduced only by a todo test (overlay/tests/seams-audit.test.ts "O-03"), not a strict xfail. Overlay tests
     not run here.
+    Rechecked 2026-11-28, fixed by 3fd9551 (2026-11-24), panes.ts retries a pane after a transient open failure;
+    the O-03 test in overlay/tests/seams-audit.test.ts is a passing regression test now (ran here).
 - id: O-04
   title: The Send card shows about 3 lines of the email with no scroll, so a long draft can't be read before Send
     (#15).
@@ -378,6 +388,9 @@
   test: null
   note: ab09f51 made the card scroll, not the draft box. The handoff's "confirm with check 137" is optimistic; the
     code still clips a long two-paragraph body.
+    Rechecked 2026-11-28, still reproduces, styles.css:1617-1619 the stage mail-body is 3 lines high and
+    main.ts:1762 offers Show the whole email only past DRAFT_LINES (8) newlines (main.ts:156), so a long
+    two-paragraph body stays clipped.
 - id: RA-02
   title: 'C2: the overlay can decline a frame and the backend is never told, so ordinary answers can vanish without
     trace.'
@@ -386,13 +399,16 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: partial
   confidence: confirmed
   evidence: presenter.ts:267-271 return shown:false with no message back; only due.shown and card.seen acks exist
     (ipc/protocol.py:80,103)
   test: null
   note: Planned fix is review item 9 (versioned screen snapshot acknowledged when drawn). Due cards no longer refused
     (fdfdb23, O-08).
+    Rechecked 2026-11-28, partly addressed by 6aadae9 (2026-11-13), the overlay now acknowledges what it drew
+    for every numbered frame (inbound screen, protocol.py:24-27 and 86-88; drawn.py); only due cards are put
+    back in line, so a declined ordinary answer is still not re-shown.
 - id: RV-10
   title: 'M4: speech acceptance is tuned incident by incident: confidence bars at 0.2-0.7 moved by eight commits
     with no proven cause.'
@@ -407,6 +423,8 @@
     clips' added
   test: null
   note: Related seams ids W-01..W-03, V-02 (strict xfails in test_seams_audit_stt.py, test_seams_audit_speech.py).
+    Rechecked 2026-11-28, still applies, session.py:692-693 wake_min_p 0.5 and wake_phrase_min_p 0.2 are still
+    hand-set bars with no scored cause.
 - id: II-01
   title: 'No single owner of the conversation''s state: mic mode, launcher and presenter each decide what speech
     means and what is in front.'
@@ -420,6 +438,8 @@
   evidence: no turn-manager module in src/swift; ADR-020 step 1 dropped (workflow audit §9.3)
   test: null
   note: Same family as RA-01.
+    Rechecked 2026-11-28, still applies, no turn-manager module in src/swift; session.py and
+    overlay/src/presenter.ts still each decide.
 - id: HA-SYS-01
   title: 'Airplane mode on: if Bluetooth refuses after Wi-Fi went off, the owner hears only the Bluetooth error,
     Wi-Fi stays off, and there is no undo.'
@@ -490,16 +510,20 @@
   area: actions
   severity: medium
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: 'Read in code: _propose_plan and _propose_step return CHANGE_MESSAGE on ("change", text) without
     _set_grant; their early returns (ask everything, not a plan, nothing covered) also keep it. change() sets the
     card''s future and leaves run.grant/run.later; only redirect() (_set_grant(Grant())) and a yes replace them. A
     no interrupts the run, so only change and the early returns are open. The kept commands were shown on an
     earlier approved card, so nothing unseen runs. Already in _propose_step before Modes §2.'
-  test: null
+  test: 'tests/unit/test_plan_card.py::test_a_change_on_a_step_card_ends_the_earlier_plan'
   note: 'Likely fix is one line, clearing the grant in change() (as redirect does) or on each non-yes return. A
-    product-rule fix: another author reviews it. Not reproduced with a test.'
+    product-rule fix: another author reviews it. Not reproduced with a test.
+    Rechecked 2026-11-28, fixed by 477ee02 and 8795922 (2026-11-18), claude_code.py:901 and 936 end the earlier
+    grant on every new step or plan proposal and 922, 954 and 984 on a change; tests/unit/test_plan_card.py
+    covers each path (test_a_change_on_a_step_card_ends_the_earlier_plan and siblings). Product rule, fixed
+    because the code ends the grant before any non-yes return.'
 - id: OCT-10
   title: Weather, news and "is it open now" go to the full agent (10-17 s); no web lane.
   source: docs/audit/2026-10-audit.md §1; performance.md
@@ -513,6 +537,8 @@
     module in src/swift/routing
   test: null
   note: ADR-016 Phase I, not built.
+    Rechecked 2026-11-28, still reproduces, rules.route("Is it going to rain today") is agent/standard and "what
+    is the news" agent/light; no web lane in src/swift/routing.
 - id: T-05
   title: No reply window opens after a spoken answer longer than about 8 s.
   source: docs/audit/2026-11-seams-audit.md §3.2
@@ -524,7 +550,7 @@
   confidence: confirmed
   evidence: strict xfail still fails 2026-11-12
   test: tests/unit/test_seams_audit_speech.py::test_s13_the_reply_window_opens_after_a_long_spoken_answer
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: T-08
   title: Every countdown runs separately in Python and in the overlay, paused by different signals.
   source: docs/audit/2026-11-seams-audit.md §3.2
@@ -532,11 +558,14 @@
   area: timers
   severity: medium
   product_rule: false
-  status: open
+  status: partial
   confidence: design-concern
   evidence: handoff §2 "each countdown runs on both sides (T-08)"; e602d8d sends time left, not one absolute deadline
   test: null
   note: Planned as review item 9.
+    Rechecked 2026-11-28, partly fixed by f0970e6 (2026-11-14), a confirm card's countdown has one clock in the
+    backend (session.py:819-820 sends countdown, presenter.ts onCountdown follows it); the reply window
+    (followupUntil) and fades (fadeAt) still run in the overlay.
 - id: T-09
   title: Fire-and-forget tasks in session.py, and timers not cancelled on overlay disconnect.
   source: docs/audit/2026-11-seams-audit.md §3.2
@@ -549,6 +578,8 @@
   evidence: 17 create_task( calls in session.py today (e.g. 1243, 1269, 3731, 3744, 4409); no architecture guard
   test: null
   note: Correctness risk; no leak measured.
+    Rechecked 2026-11-28, still applies, 18 create_task or ensure_future calls in session.py and no architecture
+    guard.
 - id: T-12
   title: A backend restart loses Later cards, lane questions and unfinished runs, with nothing logged.
   source: docs/audit/2026-11-seams-audit.md §3.2
@@ -560,7 +591,8 @@
   confidence: confirmed
   evidence: session.py:1737-1746 close() parks only _question; no in-flight marker
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, session.py:1675-1684 close() parks only _question; runs and lane
+    questions are not kept.'
 - id: O-10
   title: Overlay and Rust failures never reach swift.log, and most failed sends are ignored.
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -572,7 +604,8 @@
   confidence: confirmed
   evidence: no inbound log message in src/swift/ipc; console.warn still used in overlay/src (6 sites)
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, no inbound log message in src/swift/ipc/protocol.py; console.warn
+    at 5 sites in main.ts and 1 in panes.ts.'
 - id: V-02
   title: No echo cancellation, and a "no" said over Swift's voice is lost in four known cases (#7,
   source: docs/audit/2026-11-seams-audit.md §3.4
@@ -586,7 +619,8 @@
   test: tests/unit/test_seams_audit_speech.py::test_s07_no_over_the_card_hint_is_the_owner
   note: 'Also test_s07b, test_s08, test_s09. The AEC trial (S5, audio.echo_cancellation, d59d29c): on
     2026-11-17 in a quiet room the owner''s "hey Swift" was taken about 3 times in 8-10 with it on, 9 in 10 with it
-    off (21:21-21:26 and 21:34-21:37, swift.log). Windows'' communications processing hurts waking; it stays off.'
+    off (21:21-21:26 and 21:34-21:37, swift.log). Windows'' communications processing hurts waking; it stays off.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: V-03
   title: Speech confidence is three measures tuned case by case, and the logged number isn't the deciding one.
   source: docs/audit/2026-11-seams-audit.md §3.4
@@ -599,7 +633,8 @@
   evidence: no mean_p or deciding-gate log found in src/swift/stt or session.py; review M4 (eight tuning commits,
     no proven cause)
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still applies, session.py:1833-1836 and 2118 decide on mean_p beside the other
+    measures; no log line names the deciding gate.'
 - id: W-01
   title: Word-fix proposals swap common words without context ("text" to "Test").
   source: docs/audit/2026-11-seams-audit.md §3.5
@@ -637,7 +672,7 @@
   confidence: confirmed
   evidence: stt/recordings.py:230 still returns on "heard the same twice"
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, stt/recordings.py:273 still returns on heard the same twice.'
 - id: W-06
   title: Contacts aren't used when recognizing a name ("Test Me" heard as "Plectomy").
   source: docs/audit/2026-11-seams-audit.md §3.5
@@ -649,7 +684,7 @@
   confidence: confirmed
   evidence: no hotword or contact boost in src/swift/stt/transcriber.py
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, no hotword or contact boost in stt/transcriber.py.'
 - id: R-07
   title: The light lane never answered a real request, yet a second CLI is kept warm for it.
   source: docs/audit/2026-11-seams-audit.md §3.6
@@ -663,7 +698,9 @@
     QuickModel and no warm CLI is built; quick-lane routes go to the agent (session._quick_answer).'
   test: tests/unit/test_settings.py::test_the_light_lane_is_off_until_retargeted
   note: 'Owner decision 2 answered 2026-11-18: off until retargeted. Partial: retargeting it is not done, and a
-    config.yaml that says quick_answers true still turns it on.'
+    config.yaml that says quick_answers true still turns it on.
+    Rechecked 2026-11-28, unchanged, settings.py:184 quick_answers defaults false; backend/__main__.py:572 still
+    turns the light lane on when config.yaml says true; retargeting not built.'
 
 - id: R-08
   title: The agent-time metric includes the owner's own speaking and card waits.
@@ -676,7 +713,8 @@
   confidence: confirmed
   evidence: spikes/usage/report.py:84-85 still uses interaction_ms; no first_output_ms anywhere
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, spikes/usage/report.py:84-85 still uses interaction_ms; no
+    first_output_ms in src/swift.'
 - id: R-09
   title: Dispatch is about 20 order-dependent rewrites in one long session.py function.
   source: docs/audit/2026-11-seams-audit.md §3.6
@@ -688,7 +726,8 @@
   confidence: design-concern
   evidence: no routing/dispatch.py exists; session.py is 5057 lines
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still applies, no routing/dispatch.py; dispatch is still in session.py (4,967
+    lines).'
 - id: X-09
   title: After an "unknown" outcome the same action can be approved and done again (B-08).
   source: docs/audit/2026-11-seams-audit.md §3.7
@@ -702,6 +741,8 @@
     guard against a repeat
   test: null
   note: A repeat across runs wasn't tested.
+    Rechecked 2026-11-28, still reproduces, gateway.py:312-316 an unknown outcome returns without adding the
+    digest to scope.sent (only the done path at 329 does).
 - id: X-11
   title: Google API clients are shared across threads, and their HTTP library isn't thread-safe.
   source: docs/audit/2026-11-seams-audit.md §3.7
@@ -714,6 +755,8 @@
   evidence: google.py:171 caches one service per name in self._services, with no lock
   test: null
   note: Never reproduced.
+    Rechecked 2026-11-28, still applies, google.py:155-178 one cached service per name with no lock; never
+    reproduced.
 - id: RA-03
   title: 'C3: the same words are re-parsed by many separate matchers with their own rules and filler lists, so they
     disagree.'
@@ -727,7 +770,9 @@
   evidence: intake.py:98-120 fragment/collapse_repeats, session.py:2400 _short_kept, system_tools.py:44 owner_intents
     each parse separately
   test: null
-  note: 'Review item 10: normalise once, but keep owner_intents as an independent safety reading. Not started.'
+  note: 'Review item 10: normalise once, but keep owner_intents as an independent safety reading. Not started.
+    Rechecked 2026-11-28, still applies, intake, rules, system_tools.owner_intents and dialogue still parse the
+    same words with their own lists; review item 10 not started.'
 - id: RA-16
   title: The stack is re-sent only where code remembers to call _send_stack, so anything derived from it can go
     stale.
@@ -741,6 +786,7 @@
   evidence: session.py:1396 _send_stack, 12 call sites
   test: null
   note: Review item 9 (snapshot) would replace it.
+    Rechecked 2026-11-28, still applies, 13 _send_stack call sites in session.py.
 - id: RA-20
   title: session.py keeps growing (5,057 lines) though the agreed rule is small modules and a split.
   source: docs/audit/2026-11-reliability-audit.md §2; review M5; handoff §2 Root causes; workflow audit §3
@@ -753,6 +799,7 @@
   evidence: wc -l src/swift/session.py = 5057 (4,401 when the split was agreed, 4,824 in handoff)
   test: null
   note: Split not started; workflow routing also lives here.
+    Rechecked 2026-11-28, still applies, session.py is 4,967 lines (was 5,057); split not started.
 - id: RV-14
   title: Frames leave through two doors (_send, _raw_send) and fire-and-forget tasks, so order isn't guaranteed
     (a question's close could arrive after the answer).
@@ -766,6 +813,8 @@
   evidence: 'session.py today: 21 _raw_send(, 30 self._send(, 25 create_task/_background('
   test: null
   note: No single ordered outbox. Countdowns on both sides is seams T-08.
+    Rechecked 2026-11-28, still applies, session.py has 23 _raw_send and 29 self._send calls plus background
+    tasks; no single ordered outbox.
 - id: RV-18
   title: 'Item 9: no versioned screen snapshot derived from the owners and acknowledged when drawn.'
   source: docs/audit/2026-11-reliability-audit-review.md item 9
@@ -773,11 +822,13 @@
   area: screen
   severity: medium
   product_rule: false
-  status: open
+  status: partial
   confidence: design-concern
   evidence: no snapshot message in ipc/protocol.py; presenter still decides who shows
   test: null
   note: The planned fix for RA-02, RA-16, RV-14. Ledger decision waits on it.
+    Rechecked 2026-11-28, half built by 6aadae9, the overlay's screen acknowledgement exists (protocol.py:86-88,
+    drawn.py); no versioned snapshot derived from the owners is sent.
 - id: II-02
   title: TV speech written as 'Hey Swift Box...' started a request; text matching can't tell a TV from the owner.
   source: docs/audit/2026-11-08-interaction-investigation.md check 191, §3.2
@@ -790,6 +841,8 @@
   evidence: 01:38:34 recording (doc); own-voice verifier only in spikes (110bae4)
   test: null
   note: A false start only opens a request whose actions still ask on cards.
+    Rechecked 2026-11-28, still applies, no owner-voice verifier in src/swift (the own_voice counter in
+    session.py:1902 is Swift's own voice); text matching only.
 - id: II-03
   title: 'Check 196: a bare ''Hey Swift'' while Swift''s question waits is taken as the (empty) answer, so it re-asks
     and shelves.'
@@ -804,6 +857,9 @@
     _take_answer'
   test: null
   note: Read from code, not replayed. No test that a bare wake during a question opens a new turn.
+    Rechecked 2026-11-28, changed, a bare wake during a question no longer re-asks, since _take_answer returns
+    before dialogue.answer when there are no words (session.py:3507-3508, D-06); it is swallowed and still never
+    opens a new turn; not replayed.
 - id: II-06
   title: 'Check 195: ''Delete the word test from a file'' matched the calendar workflow on ''delete'', ran on calendar
     tools only, and couldn''t hand the request back.'
@@ -818,6 +874,9 @@
     path in library.py or session.py'
   test: null
   note: Not replayed; titles match depends on the owner's event titles.
+    Rechecked 2026-11-28, can't tell without the real PC, "Delete the word test from a file" no longer matches
+    any workflow with no calendar titles loaded (library.match is None), but the titles intent
+    (calendar-event/swift.yaml:42-46) depends on the owner's event titles; still no hand-back path.
 - id: II-10
   title: The overlay doesn't log each card's arrival and why it left, so 'it disappeared' can't be proven.
   source: docs/audit/2026-11-08-interaction-investigation.md §3.1 rule 4
@@ -830,6 +889,8 @@
   evidence: no card-arrived/left message in ipc/protocol.py or overlay/src (grep)
   test: null
   note: The doc says this should come first.
+    Rechecked 2026-11-28, still applies, the screen acknowledgement says what is drawn but no log line records
+    each card's arrival and why it left.
 - id: WL-01
   title: 'No run record: nothing records a workflow run''s steps, inputs, worker and outcome, so ''why did it fail''
     and ''last used'' can''t be answered.'
@@ -838,11 +899,13 @@
   area: process
   severity: medium
   product_rule: false
-  status: open
+  status: partial
   confidence: design-concern
   evidence: runlog.py is per interaction, journal per side effect; no run log module
   test: null
   note: Groundwork phase 1, shared with ADR-020.
+    Rechecked 2026-11-28, partly addressed, runs.py (093014b, e01e124) keeps one content-free event log per run
+    (started, worker, step, asked, ended); inputs and a per-workflow last used are still not recorded.
 - id: WL-02
   title: No Swift-owned writable store for workflows, setting values or memory; Swift can't create, edit or disable
     a workflow.
@@ -856,6 +919,8 @@
   evidence: library.py:551 load_library reads only; nothing in src/swift writes a package
   test: null
   note: Includes the missing instance layer (enabled/paused, settings).
+    Rechecked 2026-11-28, still reproduces, library.py:539 load_library only reads packages and nothing in
+    src/swift writes one.
 - id: WL-06
   title: CAPABILITIES, gateway POLICY and tool-host TOOLS are three hand-kept tables with no test that they agree.
   source: docs/audit/2026-11-10-workflow-lifecycle-audit.md §3 Agent and tool discovery, §5
@@ -868,6 +933,7 @@
   evidence: library.py:56 CAPABILITIES; no test references CAPABILITIES (grep tests/unit)
   test: null
   note: A library risk and a gateway policy can disagree silently.
+    Rechecked 2026-11-28, still applies, no test references CAPABILITIES (grep tests).
 - id: WL-07
   title: The library's Risk type has no 'destructive', which ADR-019's always-ask deletion rule needs.
   source: docs/audit/2026-11-10-workflow-lifecycle-audit.md §3
@@ -880,7 +946,8 @@
   evidence: library.py:52 Risk = Literal['read','none','reversible','external']
   test: null
   note: 'Latent: no file-deleting tool exists yet (W2). Must land before W2''s file tools, or ADR-019''s always-ask
-    rule has no type to hang on.'
+    rule has no type to hang on.
+    Rechecked 2026-11-28, still reproduces, library.py:52 Risk has no destructive.'
 - id: WL-08
   title: An owner's package can replace a built-in with wider needs, only logged; no permission diff is shown when
     needs grow.
@@ -894,6 +961,8 @@
   evidence: library.py:569-571 logs 'your workflow replaces the built-in one' and replaces it
   test: null
   note: Side effects still go through the gateway's cards.
+    Rechecked 2026-11-28, still reproduces, library.py:558 only logs that the owner's workflow replaces the
+    built-in one.
 - id: WL-09
   title: Workflow matching is hand-tuned word lists; two intents that both match give no run, silently, and collisions
     grow with the library.
@@ -907,6 +976,8 @@
   evidence: library.py:321 if len(intended) == 1; calendar-event/swift.yaml:18-45 comments on colliding words
   test: null
   note: No per-workflow parity cases yet.
+    Rechecked 2026-11-28, still reproduces, library.py:322-324 runs only when exactly one package matches; two
+    give no run, silently.
 - id: HA-SYS-02
   title: An alarm or reminder at a clock time, set before a daylight-saving change, rings an hour late or early.
   source: health audit 2026-11-12
@@ -923,6 +994,7 @@
   note: Affects 'tomorrow', weekday and 'tonight'-across-the-change alarms twice a year. Timers ('in 10 minutes')
     are fine (epoch seconds). Fix needs the local zone (tzdata is not installed; Windows' own zone via time.localtime/mktime
     would do).
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-SYS-03
   title: A question naming a switch with on/off ('Bluetooth on?', 'Wi-Fi on?', 'dark mode on?') is parsed as turning
     it on and done with no card.
@@ -938,7 +1010,9 @@
     so lane.start runs it at once. 'is wifi on' correctly gives radio.get. 'wifi off?' asks first (disruptive),
     so only the 'on' side acts unasked.
   test: tests/unit/test_health_SYS.py::test_bluetooth_question_changes_nothing
-  note: "Bluetooth on makes the PC discoverable, which system_tools.from_answer treats as needing care. The question mark is lost before the grammar sees it; the lane would need the raw text or a flag from normalize. Safeguard, not root (IA-01 phase 1, intent-architecture branch): understand() drops a change asked as a question, so the router, the lane and the agent's provenance check no longer act on 'bluetooth on?'. The bare grammar still parses it (restated and same_request keep the bare grammar, review C1-1) and neither acts. Root unchanged: normalize drops the question mark. Owner check for the real PC still pending."
+  note: "Bluetooth on makes the PC discoverable, which system_tools.from_answer treats as needing care. The question mark is lost before the grammar sees it; the lane would need the raw text or a flag from normalize. Safeguard, not root (IA-01 phase 1, intent-architecture branch): understand() drops a change asked as a question, so the router, the lane and the agent's provenance check no longer act on 'bluetooth on?'. The bare grammar still parses it (restated and same_request keep the bare grammar, review C1-1) and neither acts. Root unchanged: normalize drops the question mark. Owner check for the real PC still pending.
+    Rechecked 2026-11-28, root unchanged, routing/fast.py:96 normalize still drops the question mark; the
+    understand gate keeps it from acting."
 - id: HA-SYS-05
   title: '''Undo that'' after an action with nothing to undo (next track, lock, a window, a reading) reverses an
     older change from up to 10 minutes before.'
@@ -955,6 +1029,7 @@
   test: tests/unit/test_health_SYS.py::test_undo_follows_the_last_action_not_an_older_one
   note: The same happens after a failed change and after 'X didn't switch' (no undo). Clearing _undo on every executed
     change fixes it.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-SYS-06
   title: One schedule.json row with a bad 'due' (null or text) loads, then kills Scheduler.run, and no timer, alarm
     or reminder fires again until restart, with no log or card.
@@ -971,7 +1046,8 @@
     so 'list my timers' fails as 'Something went wrong'.
   test: tests/unit/test_health_SYS.py::test_a_bad_due_row_does_not_kill_the_clock
   note: 'Needs a hand-edited or partly written file (atomic replace makes the latter unlikely). Same class: a row
-    whose id is text. The ''bad rows set aside'' path (B-03 era) misses wrong types.'
+    whose id is text. The ''bad rows set aside'' path (B-03 era) misses wrong types.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: HA-SYS-07
   title: A failed read of schedule.json (file briefly locked) moves the whole file to .bad and starts empty, so
     every pending alarm and reminder is lost; a second time overwrites the earlier .bad.
@@ -988,6 +1064,7 @@
   test: tests/unit/test_health_SYS.py::test_a_transient_read_error_keeps_the_schedule
   note: Antivirus/backup/indexer locks on Windows are the plausible trigger; unproven how often. Only set aside
     on a parse error, not on OSError.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-SYS-09
   title: '''Lock it'' about something else (''write a note and lock it'') counts as the owner asking to lock the
     PC, so the agent''s system_action may lock it with no card.'
@@ -1002,7 +1079,8 @@
     94-97) and finds lock; _same compares name and slots only (system_tools.py:114-115), and lock has none, so system_action('lock
     the computer') passes the scope check and runs as 'reversible' with no card (system_tools.py:153-162, 179).
   test: tests/unit/test_health_SYS.py::test_lock_it_in_another_request_is_not_lock_the_pc
-  note: "The gate is shown open; the agent actually choosing to call it is not reproduced. Spoken directly to the lane, 'Swift, lock it' locking is intended. Left open by IA-01 phase 1 on purpose: the gate can't tell whether 'lock it' means the PC, so it still counts."
+  note: "The gate is shown open; the agent actually choosing to call it is not reproduced. Spoken directly to the lane, 'Swift, lock it' locking is intended. Left open by IA-01 phase 1 on purpose: the gate can't tell whether 'lock it' means the PC, so it still counts.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite."
 - id: HA-HEAR-03
   title: After a bare "Hey Swift" that only the acoustic detector caught, the request sent to the agent keeps the
     misheard name and anything said before it.
@@ -1019,6 +1097,7 @@
   test: tests/unit/test_health_HEAR.py::test_after_a_bare_hey_swift_only_the_detector_heard_the_request_is_only_what_followed
   note: Off by default (wake.acoustic). The capture could start its lead at the hit (hit + REQUEST_FROM) instead
     of the utterance start.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-HEAR-05
   title: The second-way window check accepts any word before "swift" ("Taylor Swift", "The swift fox", "Swift, Swift"),
     so a detector hit on such speech starts a request.
@@ -1035,6 +1114,7 @@
   test: tests/unit/test_health_HEAR.py::test_the_window_check_turns_down_a_name_or_a_word_before_swift
   note: The regex is confirmed; a real false wake needs stage 1 to fire on such speech too, which wasn't measured
     (the trial's 2 h of office audio had 0). Off by default. Approves nothing.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-CFG-02
   title: '"Is it X or Y" questions about weather, temperature or the day ("is it raining or sunny today") go to
     the tool-free quick model, which has no clock or web.'
@@ -1050,6 +1130,7 @@
     it as action=quick. Also "is it on or off" (deictic) takes the quick lane.
   test: tests/unit/test_health_CFG.py::test_now_questions_do_not_take_the_quick_lane
   note: The owner gets a guessed or hedged answer instead of a real one. Parity score (413/423) has no such case.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-CFG-03
   title: An executor.models setting that names only some levels (e.g. just "standard") crashes the backend at start-up
     with a KeyError instead of a settings error.
@@ -1066,6 +1147,7 @@
   test: tests/unit/test_health_CFG.py::test_partial_models_setting_keeps_light
   note: Same key read two ways. Merge the defaults in the settings model, or read through the executor's merged
     map.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-CFG-04
   title: '"Open this" on a selected script whose type is not in PROGRAMS (.py, .pyw, .url, .msc, .jar, .pif) resolves
     to os.startfile, which can run it with no card.'
@@ -1100,6 +1182,7 @@
   test: tests/unit/test_health_FAKE.py::test_a_part_filled_gmail_window_is_said
   note: A provider that tries again opens a second compose window (suspected, not run). Why the focus fails is still
     unproven (reliability audit §4). A faithful fake can stop after a given field with the real error.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-UI-02
   title: After a display scale change or a monitor being unplugged, the hit-test geometry is stale, so clicks on
     a card can go through to the app underneath, or an empty area blocks clicks meant for that app.
@@ -1118,6 +1201,8 @@
   note: Not reproduced; real DPI changes are an owner check (compare O-09, which covers pane size only). It fixes
     itself after the next hotkey press or drag. A voice-only session keeps the stale mapping, so a click on Approve
     or Reject can miss the card and land in the app behind it.
+    Rechecked 2026-11-28, still applies, no WM_DPICHANGED, WM_DISPLAYCHANGE or ScaleFactorChanged handling for
+    the hit geometry in overlay/src-tauri/src (lib.rs:205 only handles DPI during placement).
 - id: HA-INT-01
   title: Three pairs of packages import each other (executors and routing, routing and system, security and workflows),
     so none of them can be changed or tested alone.
@@ -1132,6 +1217,8 @@
   test: null
   note: A check that fails on a new two-way edge would stop it getting worse; breaking the existing cycles is part
     of the session.py split.
+    Rechecked 2026-11-28, still reproduces, grep shows two-way imports between executors and routing, routing
+    and system, security and workflows.
 - id: QA15-01
   title: No check runs by itself on any commit. There is no CI and no pre-commit hook, the lint rules that 78 noqa
     comments cite can't be run, and nothing scans the dependencies for known vulnerabilities.
@@ -1149,7 +1236,9 @@
   test: tests/unit/test_lint_gate.py::test_ruff_passes_on_src_and_tests
   note: 'Left open: no dependency scan (pip-audit, npm audit, cargo audit), no TypeScript or Rust lint in the hook,
     and the hook is inactive until `git config core.hooksPath .githooks` is run once per PC (the owner''s step at
-    merge). A local hook, not hosted CI, fits decision 13 (never push).'
+    merge). A local hook, not hosted CI, fits decision 13 (never push).
+    Rechecked 2026-11-28, unchanged, .githooks/pre-commit runs ruff and the register tests (core.hooksPath is
+    set on this PC); still no dependency scan and no TypeScript or Rust lint in the hook.'
 - id: PLAN-02
   title: The plan card leaves out "Runs in", the folder its commands run in, which every other command card shows.
   source: Review of dcac4c8 (Modes §2 plan card), 2026-11-18
@@ -1157,12 +1246,13 @@
   area: screen
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: confirmFacts returns planRows(data.facts.plan) before the runsIn block is built, though the backend
     still sends facts.runs_in on the plan card (_decide).
   test: null
   note: ADR-019 §8.1 asks for Swift's own "Runs in" on a command card. Not checked on screen.
+    Rechecked 2026-11-28, fixed by 477ee02 (2026-11-18), main.ts:1774-1775 puts Runs in above the plan rows.
 - id: PLAN-03
   title: A long plan card has no "more below" marker; only the step count is capped (8), not the commands per step.
   source: Review of dcac4c8 (Modes §2 plan card), 2026-11-18
@@ -1170,12 +1260,14 @@
   area: screen
   severity: low
   product_rule: false
-  status: open
+  status: partial
   confidence: suspected
   evidence: planRows is a plain ol, not in a scroll box with moreBelow (X-17), unlike the other command lists;
     plan_card.build caps steps at MAX_STEPS but not commands in a step.
   test: null
   note: Whether the card actually overflows its window was not checked in the harness.
+    Rechecked 2026-11-28, partly fixed, plan_card.py:21 MAX_COMMANDS caps what one card covers (PLAN-05);
+    planRows (main.ts:1820) still has no more-below marker; overflow not checked in the harness.
 - id: PLAN-04
   title: A step or plan approved, then masked by "Ask me about everything", covers again once that is turned off.
   source: Review of dcac4c8 (Modes §2 plan card), 2026-11-18
@@ -1183,12 +1275,16 @@
   area: actions
   severity: low
   product_rule: true
-  status: open
+  status: fixed
   confidence: design-concern
   evidence: _ask checks ask_everything() at use, so nothing is covered while it is on (held), but run.grant and
     run.later are never cleared by it; the same holds for B2's step grant.
-  test: null
+  test: 'tests/unit/test_plan_card.py::test_turning_ask_me_about_everything_on_ends_every_earlier_plan_at_once'
   note: Owner's call whether turning "ask me about everything" on should end a run's grants for good.
+    Rechecked 2026-11-28, fixed by 74db3ad (2026-11-18), claude_code.py:843-844 drops a step-bound grant once
+    ask me about everything is on or was turned on since the approval;
+    tests/unit/test_plan_card.py::test_turning_ask_me_about_everything_on_ends_every_earlier_plan_at_once.
+    Product rule, fixed because the grant is cleared in the one place a grant is spent.
 - id: B-08
   title: An "unknown" outcome is not remembered, so it can't be undone and the same action can be approved and done
     again.
@@ -1203,6 +1299,8 @@
     path at gateway.py:273)
   test: null
   note: Seams rates the repeat risk (X-09) medium. No fix commit found.
+    Rechecked 2026-11-28, still reproduces, gateway.py:312-316 an unknown outcome is journalled UNKNOWN but not
+    kept in scope.sent or scope.done.
 - id: H-06
   title: No heartbeat between overlay and backend, so a hung backend with its socket open looks connected.
   source: docs/audit/2026-10-audit.md §2; 2026-11-seams-audit.md §3.8; handoff §2
@@ -1215,6 +1313,8 @@
   evidence: no ping/heartbeat in overlay/src/ipc.ts or src/swift/ipc/server.py (grep)
   test: null
   note: Tray Restart Swift covers it by hand.
+    Rechecked 2026-11-28, still reproduces, no ping or heartbeat in overlay/src/ipc.ts or
+    src/swift/ipc/server.py.
 - id: H-07
   title: backend-error and backend-ready events from Rust have no listener in the overlay.
   source: docs/audit/2026-10-audit.md §2
@@ -1227,6 +1327,7 @@
   evidence: emitted at backend.rs:180,207,211,219; no listener in overlay/src (grep)
   test: null
   note: Harmless; the overlay polls backend_info.
+    Rechecked 2026-11-28, still reproduces, no listener for backend-error or backend-ready in overlay/src.
 - id: OCT-02
   title: Some apps treat Shift+Enter as submit (Excel moves a cell), and the paste route still pastes CRLF.
   source: docs/audit/2026-10-audit.md A-01 remaining risk
@@ -1239,6 +1340,7 @@
   evidence: desktop/windows.py:160-166 Shift+Enter for every app
   test: null
   note: Not rechecked on real apps (owner check 50).
+    Rechecked 2026-11-28, can't tell without the real PC, Shift+Enter behaviour per app is owner check 50.
 - id: OCT-03
   title: A page listing many links lets a run leak a few bits per fetch by choosing one, and search queries go to
     the provider.
@@ -1252,6 +1354,8 @@
   evidence: web_scope allows addresses returned in earlier tool results (claude_code.py:231)
   test: null
   note: Accepted by design in October.
+    Rechecked 2026-11-28, still applies (accepted by design), web_scope.py still allows an address from an
+    earlier tool result (line 12, 44).
 - id: OCT-04
   title: A reworded repeat of a running request starts a second run.
   source: docs/audit/2026-10-audit.md A-11 remaining risk; day-scenarios.md
@@ -1264,6 +1368,8 @@
   evidence: session.py:1253 _same_request compares normalised words only
   test: null
   note: Cards still gate any action.
+    Rechecked 2026-11-28, still applies, same_request.py (4b9ecd9) joins small mishearings and cut-off copies,
+    not a reworded request.
 - id: OCT-06
   title: After a restart with a card open, nothing tells the owner the action wasn't done.
   source: docs/audit/day-scenarios.md Lifecycle; 2026-11-seams-audit.md T-12
@@ -1276,6 +1382,7 @@
   evidence: same gap as T-12, listed open in docs/handoff/README.md §2; no fix commit found for T-12
   test: null
   note: Nothing is done without the card, so low risk.
+    Rechecked 2026-11-28, still reproduces, same gap as T-12 (session.py:1675-1684).
 - id: OCT-08
   title: '"Could you tell Ada I''m running late" goes to the general agent, not the email-draft workflow.'
   source: docs/audit/day-scenarios.md Lane choice
@@ -1289,6 +1396,7 @@
     that…" matches email-draft
   test: null
   note: Works through the agent's tools, without the playbook.
+    Rechecked 2026-11-28, still reproduces, library.match("Could you tell Ada I am running late") is None.
 - id: OCT-09
   title: '"What did I just ask?" goes to the agent on the light model instead of a local answer.'
   source: docs/audit/day-scenarios.md Conversation; performance.md
@@ -1301,6 +1409,7 @@
   evidence: probe today - route_for_eval("What did I just ask?") is ('agent', 'light')
   test: null
   note: 2-3 s for something Swift knows.
+    Rechecked 2026-11-28, still reproduces, rules.route("What did I just ask?") is agent/light.
 - id: T-10
   title: Lock and unlock are handled as concurrent tasks with no lock.
   source: docs/audit/2026-11-seams-audit.md §3.2
@@ -1313,10 +1422,12 @@
   evidence: lifecycle.py:99 create_task(self.handle(change)); no asyncio.Lock in handle (103)
   test: null
   note: Never reproduced.
+    Rechecked 2026-11-28, still applies, lifecycle.py:130 create_task(self.handle(change)) with no asyncio.Lock;
+    never reproduced.
 - id: O-11
   title: Content is capped with no marker (timer lists, "and N more", present lists and tables, calendar text).
   source: docs/audit/2026-11-seams-audit.md §3.3
-  module: src/swift/system/lane.py, src/swift/workflows/tools.py, src/swift/connectors/calendar.py
+  module: 'src/swift/system/lane.py, src/swift/workflows/tools.py, src/swift/workflows/calendar.py'
   area: screen
   severity: low
   product_rule: false
@@ -1325,6 +1436,10 @@
   evidence: system/lane.py:273 timers[:4]; lane.py:305-306 found[:5] with "and N more"
   test: null
   note: Calendar and present caps not rechecked.
+    Rechecked 2026-11-28, still reproduces, lane.py:347 timers[:4] lists four timers with no marker; lane.py:380
+    found[:5] does say and N more; workflows/calendar.py:169-170 cut location and description at MAX_TITLE and
+    MAX_TEXT silently. Module path corrected, src/swift/connectors/calendar.py never existed under that name
+    (the calendar is workflows/calendar.py).
 - id: O-12
   title: Answers fade after at most 20 s, whatever their length.
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -1349,7 +1464,8 @@
   confidence: confirmed
   evidence: server.py:26 CLOSE_REPLACED = 4409; ipc.ts:77-80 onclose special-cases 4401 only
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, ipc.ts:77-80 onclose special-cases 4401 only and server.py:27 sends
+    4409.'
 - id: V-04
   title: A quiet "Yes." below the fixed -50 dBFS gate never reaches the speech model.
   source: docs/audit/2026-11-seams-audit.md §3.4
@@ -1361,7 +1477,7 @@
   confidence: confirmed
   evidence: transcriber.py:34 SILENCE_DB = -50.0, used at :334
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, transcriber.py:32 SILENCE_DB -50 checked at 328.'
 - id: W-02
   title: Two enabled word fixes rewrite rare real words ("tori", "distal").
   source: docs/audit/2026-11-seams-audit.md §3.5
@@ -1387,6 +1503,8 @@
   evidence: no cost handling on cancelled paths in session.py or claude_code.py (grep)
   test: null
   note: d6365aa mentions X-13 only as the same gap for exception text.
+    Rechecked 2026-11-28, still applies, no cost handling on cancelled paths in session.py or claude_code.py
+    (grep).
 - id: X-14
   title: Sign-in hints still say run `claude` in a terminal; the card times out while away; no card for "absent"
     Google; a loose "401" match.
@@ -1400,6 +1518,9 @@
   evidence: providers.py:29-30, claude_code.py:445; google.py:212 '"401" in text'
   test: null
   note: The away timeout and the absent-Google card weren't rechecked.
+    Rechecked 2026-11-28, still reproduces in part, providers.py:29-30 hints still say run claude in a terminal
+    (a setup error, which may name the provider); the loose "401" text match is gone (6038a61, google.py:219
+    uses the HTTP status); the away timeout and absent-Google card not rechecked.
 - id: Q-03
   title: Routing parity (97.5%) measures a synthetic set, not the owner's real requests.
   source: docs/audit/2026-11-seams-audit.md §3.8
@@ -1411,7 +1532,7 @@
   confidence: confirmed
   evidence: eval/parity holds only parity.jsonl and passing.txt; no real-request set
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still applies, eval/parity holds only parity.jsonl and passing.txt.'
 - id: RA-17
   title: Time limits (25 s to 24 h) live in many modules with no table showing them together.
   source: docs/audit/2026-11-reliability-audit.md §2 'What these do', §5 step 3; review item 11
@@ -1424,6 +1545,7 @@
   evidence: 74 module-level *_S constants across 26 files (grep '^[A-Z_]+_S = '), 18 in session.py
   test: null
   note: Lifetime table not built.
+    Rechecked 2026-11-28, still applies, 86 module-level *_S constants across 33 files; no lifetime table.
 - id: RV-16
   title: Lane capabilities (S4) are a 2-entry table with the older online() check beside it.
   source: docs/audit/2026-11-reliability-audit-review.md §5
@@ -1435,7 +1557,8 @@
   confidence: confirmed
   evidence: session.py:2892 lane_needs + online(); session.py:2925, 3906 online() alone
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, session.py:2842 lane_needs plus online(), and online() alone at
+    2872 and 3843.'
 - id: RV-17
   title: intake imports a private helper (_bare) from stt.transcriber.
   source: docs/audit/2026-11-reliability-audit-review.md §5 Step 0 table
@@ -1443,11 +1566,11 @@
   area: process
   severity: low
   product_rule: false
-  status: open
+  status: stale
   confidence: confirmed
   evidence: intake.py:27 from swift.stt.transcriber import FILLERS, _bare
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, superseded by HA-INT-02, which lists _bare (intake.py:27) among the private imports.'
 - id: VR-08
   title: Which requests count as new on a card is a word list; anything unclear stays a change to the card.
   source: docs/audit/2026-11-07-voice-and-requests.md 'What this doesn't solve'
@@ -1459,7 +1582,8 @@
   confidence: design-concern
   evidence: session.py:2484 self._new_request(text, strict=True)
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still applies, session.py:2441 and 4710 _new_request(..., strict=True) is still a
+    word list.'
 - id: VR-09
   title: The weather tool sends the PC's address (IP) to wttr.in, a third-party service with no uptime promise.
   source: docs/audit/2026-11-07-voice-and-requests.md 'What this doesn't solve'
@@ -1472,6 +1596,7 @@
   evidence: tools.py:517 WEATHER_URL = https://wttr.in/?format=j1
   test: null
   note: Same exposure as the curl it replaced; no audio or words sent.
+    Rechecked 2026-11-28, still reproduces, tools.py:545 WEATHER_URL is still wttr.in.
 - id: VR-11
   title: Wake matching waits for the end of the utterance, apart from an early look at the first 1.3 s.
   source: docs/audit/2026-11-07-voice-and-requests.md 'What this doesn't solve'
@@ -1484,6 +1609,8 @@
   evidence: doc; not re-measured
   test: null
   note: The acoustic detector (off) would address it.
+    Rechecked 2026-11-28, unchanged, wake.py:266 peek_s 1.3 is still the only early look; acoustic wake still
+    off by default.
 - id: II-07
   title: Duplicates are matched on exact words only, so a long and short version of the same request run separately.
   source: docs/audit/2026-11-08-interaction-investigation.md check 197, §3.3
@@ -1491,11 +1618,13 @@
   area: routing
   severity: low
   product_rule: false
-  status: open
+  status: partial
   confidence: confirmed
   evidence: session.py:392, 2795-2800 same-request check on normalised words
   test: null
   note: Partly by design; the proposed 'like the one you stopped' edge isn't built.
+    Rechecked 2026-11-28, partly fixed by 4b9ecd9 (same_request.py), a cut-off copy with at least half the words
+    now counts as the same request; a long and a short rewording still run separately.
 - id: II-08
   title: Weather answers give no source; tools that read the outside world don't return one for Swift to show.
   source: docs/audit/2026-11-08-interaction-investigation.md check 193, §3.4
@@ -1507,7 +1636,7 @@
   confidence: confirmed
   evidence: tools.py:526-540 _weather_facts returns place/now/today/hours, no source
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, tools.py:564 _weather_facts returns no source.'
 - id: II-11
   title: While TV speech is being transcribed, a real 'Hey Swift' waits behind it.
   source: docs/audit/2026-11-08-interaction-investigation.md §2
@@ -1520,6 +1649,8 @@
   evidence: doc; only the latest waiting utterance is kept
   test: null
   note: Not re-measured.
+    Rechecked 2026-11-28, can't tell without the real PC, timing behind TV speech needs a live measurement; the
+    code still keeps one waiting utterance.
 - id: II-12
   title: The agent answers by naming a tool's limits ('I only manage calendar events here') instead of finding another
     way.
@@ -1533,6 +1664,8 @@
   evidence: no such instruction found; claude_code.py:105 tells it not to try another way after a refusal
   test: null
   note: Only helps once II-06's hand-back exists.
+    Rechecked 2026-11-28, still applies, claude_code.py:108 still tells the agent not to try another way; no
+    hand-back (II-06).
 - id: WL-03
   title: 'No trigger besides speech: a manifest with schedule or watch is refused.'
   source: docs/audit/2026-11-10-workflow-lifecycle-audit.md §2 Execution, §4.3, G4
@@ -1545,6 +1678,7 @@
   evidence: library.py:426,459-460 _LATER refuses schedule (W5) and watch
   test: null
   note: Unattended runs also hit the interactive 90 s watchdog and $1.00 budget (G4).
+    Rechecked 2026-11-28, still reproduces, library.py:413 _LATER still refuses schedule (W5) and watch.
 - id: WL-04
   title: The library loads once at start-up; editing a workflow needs a restart.
   source: docs/audit/2026-11-10-workflow-lifecycle-audit.md §1, §2 Growth
@@ -1556,7 +1690,8 @@
   confidence: confirmed
   evidence: backend/__main__.py:301 load_library at start; no reload path
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, backend/__main__.py:316 loads the library once at start-up and
+    there is no reload path.'
 - id: WL-05
   title: Plain agent runs aren't told which workflows exist, so 'what can you automate?' gets an answer unaware
     of the library.
@@ -1565,11 +1700,13 @@
   area: routing
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: no catalogue in session.py, claude_code.py or library.py (grep 'catalog')
   test: null
   note: Phase 0 item.
+    Rechecked 2026-11-28, fixed by 6c474e4, session.py:2918-2919 adds library.catalogue() to every plain agent
+    run when the library and tools exist.
 - id: WL-10
   title: Manifest scopes (files.write within ...) are parsed and ignored, and version is validated but unused.
   source: docs/audit/2026-11-10-workflow-lifecycle-audit.md §3 Capability management, Versioning
@@ -1581,7 +1718,8 @@
   confidence: confirmed
   evidence: library.py:499 scope 'is W2's; the name is checked now'
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, library.py:486 scope still parsed and left for W2; version checked
+    (455) and only shown in the prompt (262).'
 - id: WL-11
   title: Workflows can't write or run things (Edit, Write, Bash refused) and integrations are few, which limits
     what can be a workflow.
@@ -1595,6 +1733,7 @@
   evidence: doc cites claude_code.py:465-507; not re-read
   test: null
   note: Capability gap, not a bug; phases 6 and 6b.
+    Rechecked 2026-11-28, still applies, workflows still refuse Edit, Write and Bash (capability gap).
 - id: WL-12
   title: 'No health check: a workflow whose tools changed runs half-broken; only load-time validation exists.'
   source: docs/audit/2026-11-10-workflow-lifecycle-audit.md §2 Modification, G5
@@ -1606,7 +1745,8 @@
   confidence: design-concern
   evidence: library.py:565-568 load-time skip only
   test: null
-  note: null
+  note: 'Rechecked 2026-11-28, still reproduces, only load-time validation in library.py load_library; no health
+    check.'
 - id: WL-13
   title: The recipe.yaml files in the example workflows are read by nothing.
   source: docs/audit/2026-11-10-workflow-lifecycle-audit.md §3 Orchestration
@@ -1619,6 +1759,7 @@
   evidence: _LATER refuses 'recipe' (library.py:426)
   test: null
   note: Designed for W3.
+    Rechecked 2026-11-28, still applies, library.py:413 _LATER still refuses recipe (W3).
 - id: HO-02
   title: 'X-17 leftover: an approved call to another file also clears the ''Blocked'' note, and it clears on approval
     rather than success.'
@@ -1632,6 +1773,7 @@
   evidence: claude_code.py:225 'only these stay out of the answer's Blocked note'; claude_mapping.py:290
   test: null
   note: Needs the agent to misreport; nothing unapproved is written.
+    Rechecked 2026-11-28, unchanged as read, claude_code.py:298 the Blocked note still clears on approval.
 - id: HO-03
   title: 'X-17 leftover: the file name in a confirm card''s title is still the agent''s text, unmarked.'
   source: docs/handoff/README.md §2 What X-17's review left
@@ -1644,6 +1786,7 @@
   evidence: not re-read; the marked path is shown below the title
   test: null
   note: Not rechecked.
+    Rechecked 2026-11-28, not traced today, needs the gateway card title followed to the screen.
 - id: HO-04
   title: 'X-17 leftover: lines of U+2800 aren''t collapsed as blank, and a card reopened after a hold may start
     at the top.'
@@ -1657,6 +1800,8 @@
   evidence: no U+2800 handling in src/swift or overlay/src (grep)
   test: null
   note: Scroll position on reopen not rechecked.
+    Rechecked 2026-11-28, still reproduces, no U+2800 handling in src/swift or overlay/src; scroll on reopen not
+    checked.
 - id: HA-SYS-04
   title: '''Turn on the light'' (a smart-home request) switches Windows to light mode.'
   source: health audit 2026-11-12
@@ -1670,6 +1815,7 @@
     with m=light. ''switch to dark'', ''go dark'' match the same way.'
   test: tests/unit/test_health_SYS.py::test_turn_on_the_light_is_not_the_theme
   note: Reversible (undo works). Requiring mode/theme after 'turn on/switch on' would keep 'switch to dark'.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-SYS-08
   title: A radio switch that Windows silently ignored is reported to the session and the agent as ok and done, and
     journaled DONE.
@@ -1686,6 +1832,7 @@
   test: tests/unit/test_health_SYS.py::test_a_radio_that_didnt_switch_is_not_ok
   note: The words are right; the status, the journal and the dialogue carry-over (_carry_system on outcome.done)
     are wrong.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-SYS-10
   title: A retraction in the next sentence ('Lock the computer. No wait, don't.') still leaves lock asked for, so
     the agent's system_action passes the scope check.
@@ -1700,7 +1847,9 @@
     negation; _NOT is applied only to answers (system_tools.py:52). Plain negations ('don't turn off wifi', 'never
     turn off the bluetooth', "don't lock the computer and turn the volume down") are correctly not actions (probed).
   test: tests/unit/test_health_SYS.py::test_a_retracted_lock_is_not_asked_for
-  note: "The lane itself is safe here (the whole utterance doesn't parse). Risk needs the agent to act on the first sentence. Safeguard (IA-01 phase 1, with review fixes): understand() drops the intents of clauses before a clause that is only a retraction ('no wait, don't', 'never mind', 'cancel that'); a request after the retraction is kept. Not caught: a retraction inside the same clause ('lock it never mind'; commas are gone after normalize), and a negated restatement in the next sentence ('Lock the computer. Actually don't lock it.' still gives lock). Owner check pending."
+  note: "The lane itself is safe here (the whole utterance doesn't parse). Risk needs the agent to act on the first sentence. Safeguard (IA-01 phase 1, with review fixes): understand() drops the intents of clauses before a clause that is only a retraction ('no wait, don't', 'never mind', 'cancel that'); a request after the retraction is kept. Not caught: a retraction inside the same clause ('lock it never mind'; commas are gone after normalize), and a negated restatement in the next sentence ('Lock the computer. Actually don't lock it.' still gives lock). Owner check pending.
+    Rechecked 2026-11-28, unchanged as noted, named test passes for a separate retraction clause; same-clause
+    retraction and negated restatement not changed."
 - id: HA-SYS-11
   title: Timers are kept as wall-clock epoch times, so a clock correction or manual change makes a running timer
     fire early (marked missed) or late.
@@ -1716,6 +1865,8 @@
   test: null
   note: Persisting across restart needs wall time; a monotonic deadline for in-run timers would fix the common case.
     Not reproduced in a test.
+    Rechecked 2026-11-28, still reproduces, lane.py:337 due = now().timestamp() + seconds and scheduler.py:64
+    uses time.time; no monotonic deadline.
 - id: HA-HEAR-04
   title: Every presence change (here to idle, idle to here) makes the acoustic detector forget its hits and restart,
     and turns down a second-way check in flight.
@@ -1732,6 +1883,7 @@
   test: tests/unit/test_health_HEAR.py::test_going_idle_doesnt_make_the_detector_forget_a_hey_swift
   note: Only at the 10-minute idle edge or the first input after it; the safe direction (a miss, not a false wake).
     Call resume only when it was paused.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-HEAR-06
   title: A broken or overloaded acoustic detector is invisible - scorer errors are swallowed without a count and
     its hits/dropped counters are never logged.
@@ -1747,6 +1899,9 @@
     swallows every exception (each block failing would go unseen).
   test: null
   note: Add the acoustic counters (and an error count) to the 5-minute wake listening line.
+    Rechecked 2026-11-28, still reproduces, session.py:2062-2079 counts the hits that reach the session, but the
+    detector's own dropped counter (wake_acoustic.py:138, 151) has no reader and wake_acoustic.py:203 swallows
+    every scorer error uncounted.
 - id: HA-CFG-05
   title: The backend crashes with an uncaught RuntimeError when APPDATA or LOCALAPPDATA is unset, while settings.py
     deliberately handles that case.
@@ -1763,6 +1918,7 @@
     so it is unlikely in normal use.
   test: tests/unit/test_health_CFG.py::test_app_paths_and_settings_agree_on_a_bare_environment
   note: Two rules for the same folders. Use settings._env_value in paths.py, or catch it in main.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-CFG-06
   title: The swift/config TOML system (models, loader, defaults) is dead code that still documents unsafe options,
     including a "voice_yes" mode where a plain spoken yes approves.
@@ -1798,6 +1954,8 @@
     classifier.py:139 embeds demand.strip_lead text while examples are embedded raw.
   test: null
   note: No wrong route reproduced from this; maintainability only.
+    Rechecked 2026-11-28, still applies, separate filler and wake lists at demand.py:43, fast.py:34-37,
+    rules.py:60-63 and 112, dialogue.py:157.
 - id: HA-FAKE-02
   title: When Google refuses (a 429 quota, a 403), the owner's card and the provider get Google's raw error text,
     with the API address and the search words in it, not a sentence.
@@ -1814,6 +1972,7 @@
   test: tests/unit/test_health_FAKE.py::test_a_google_refusal_reads_as_a_sentence
   note: Seams audit X-05 covers the same text in swift.log and the journal; this is the card. A 429 is also not
     retried (transient() is 5xx only), which may be intended.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: HA-UI-03
   title: A hotkey removed from config.yaml (or the debug key once debug is off) stays registered after Restart Swift,
     and keeps its key from other apps until Swift quits.
@@ -1830,6 +1989,8 @@
   test: null
   note: Changing a key works (register unregisters the old one by name). Only removing one leaks it. A removed "type"
     key still opens the text box.
+    Rechecked 2026-11-28, still reproduces, lib.rs:387-399 register_hotkeys registers and replaces by name and
+    never unregisters a name missing from the list.
 - id: HA-UI-04
   title: When the backend exits on its own, its job object (with any Claude Code CLI still running in it) is not
     ended until Restart Swift or Quit.
@@ -1847,7 +2008,9 @@
   test: null
   note: 'Whether a CLI outlives its parent''s closed pipes was not checked. Small fix: end the job in the reader
     thread when the current generation exits. A malformed ready line or SWIFT_BACKEND_PORT parses to port 0 (backend.rs:101,
-    205), and the overlay then shows "Reconnecting…" forever rather than an error.'
+    205), and the overlay then shows "Reconnecting…" forever rather than an error.
+    Rechecked 2026-11-28, still reproduces, backend.rs:146-152 exited() clears info only; TerminateJobObject
+    runs only in end() (260-275).'
 - id: HA-UI-05
   title: A card that has just joined the waiting stack stops glowing early when another card joins within FRESH_MS,
     so the owner may miss the first one.
@@ -1864,6 +2027,8 @@
     joins a moment later"'
   note: Reproduced (todo test fails with actual ['b']). Polish. The fix keeps the earlier fresh ids that are still
     inside freshUntil.
+    Rechecked 2026-11-28, still reproduces, its todo test in overlay/tests/health-UI.test.ts still fails (ran
+    here); stack.ts:42-46 keeps only the newest ids.
 - id: REV-TYPE-01
   title: 'A text box that had the keyboard and whose window went without a blur (Alt+F4, or a window destroyed some other way) is not reopened by the next press of the typing key: the press only closes a box that is gone.'
   source: review of claude/typing-fixes-ed9469, 2026-11-26
@@ -1887,7 +2052,9 @@
   confidence: suspected
   evidence: 'Not reproduced 2026-11-28 at 0b61970: the re-ask calls paneHost.open, which sets typeOpening for a type pane before open_pane and clears it when it answers, so a press meanwhile is ignored (the review''s test passes with a 150 ms build). Other closers checked while a re-ask builds: Esc does not close the box; type-close and type-send need a window, and a stale entry has none; the stray sweep skips pane-type, which PaneSync still shows. The re-ask is outside PaneSync, which is true, but no path found closes the box during it.'
   test: 'overlay/tests/typing-usability.test.ts::"REV-TYPE-02: a press while the keyboard is being asked for is the same press, not close"'
-  note: 'Kept as a passing guard test, not todo. Reopen with a path that closes the box while a re-ask builds.'
+  note: 'Kept as a passing guard test, not todo. Reopen with a path that closes the box while a re-ask builds.
+    Rechecked 2026-11-28, not run here (no node_modules in this worktree, typing-usability.test.ts needs
+    esbuild); kept as a guard.'
 - id: REV-TYPE-03
   title: 'Two registrations of one hotkey name can overlap since TYPE-10: each takes the old key out, calls the plugin with the table unlocked, then inserts, so both keys stay registered as the typing key, or the second is refused as "in use" though Swift itself holds it.'
   source: independent review of claude/jovial-einstein-7ec745 (TYPE-01..10, REV-TYPE-01), 2026-11-28
@@ -1899,7 +2066,9 @@
   confidence: confirmed
   evidence: 'Run: hotkey_tests::two_registrations_of_one_name_leave_one_key (#[ignore]; cargo test -- --ignored) fails: a registration of "type" that lands while another is in the plugin leaves two "type" entries, neither unregistered. Read: register_hotkeys is an async command, so two calls run on the runtime''s threads at once; since 0b61970 the overlay makes a second caller, the minute''s retry of a taken typing key (retryTypeKey), beside the hello''s registerHotkeys on every reconnect. Before 19a642a the whole step held the table''s lock, so it could not interleave (and could deadlock, TYPE-10). Same spec twice: the second plugin call fails "already registered", reported as in_use, so the tray says another app has the key for up to a minute until the next retry re-registers it. Different specs (config changed during a retry): the old key stays registered system-wide, and an in-flight retry of the old spec can replace the owner''s new key. Not seen on the PC; the window is one plugin call wide.'
   test: overlay/src-tauri/src/lib.rs
-  note: 'Root fix: serialise registrations with a lock of their own (a Registering Mutex<()> held across take, plugin call and insert, never taken by on_shortcut), so TYPE-10 stays fixed; and in main.ts drop a retry''s result when registerHotkeys ran after it started (a generation count), so a stale spec never wins.'
+  note: 'Root fix: serialise registrations with a lock of their own (a Registering Mutex<()> held across take, plugin call and insert, never taken by on_shortcut), so TYPE-10 stays fixed; and in main.ts drop a retry''s result when registerHotkeys ran after it started (a generation count), so a stale spec never wins.
+    Rechecked 2026-11-28, still reproduces, lib.rs:347-357 register_in takes, calls the plugin and inserts with
+    no lock of its own across them.'
 - id: REV-TYPE-04
   title: 'The text box says "Enter answers “Open example.com?”" over Swift''s own yes/no that a yes would approve, but a typed yes never approves (foundation decision 1): the box sends the owner to an answer that is refused.'
   source: independent review of claude/jovial-einstein-7ec745 (TYPE-01..10, REV-TYPE-01), 2026-11-28
@@ -1911,7 +2080,9 @@
   confidence: confirmed
   evidence: 'Run: overlay/tests/typehint.test.ts REV-TYPE-04 (todo) fails. Read: typeContext puts any visible ask''s question in the box (024ff4d, TYPE-08), and typeWords says "Enter answers" for it; Swift''s own approval questions come as the same ask (desktop_tools.py ask(..., "yes_no", approval=True)), and the ask message carries no approval flag, so the overlay cannot tell them apart. The backend holds the rule: _take_answer refuses a typed yes to an approval question with TYPED_YES_HINT. So nothing approves; the box''s words contradict the rule the confirm-card row states.'
   test: 'overlay/tests/typehint.test.ts::"REV-TYPE-04: over Swift''s own yes/no that a yes would approve, the box says typing can''t approve, not that Enter answers it"'
-  note: 'Root fix: Question.as_message sends approval: true for an approval question; main.ts passes it into the TypeView; typeWords shows the warn note ("Typing can''t approve. Click Yes, or say yes.") instead of "Enter answers". A product-rule fix: review by another author.'
+  note: 'Root fix: Question.as_message sends approval: true for an approval question; main.ts passes it into the TypeView; typeWords shows the warn note ("Typing can''t approve. Click Yes, or say yes.") instead of "Enter answers". A product-rule fix: review by another author.
+    Rechecked 2026-11-28, still reproduces, its todo test in overlay/tests/typehint.test.ts still fails (ran
+    here).'
 - id: HA-UI-06
   title: A pane window closed outside PaneSync (Alt+F4 on the focused text box, or a WebView crash) stays in Rust's
     Panes map, so open_pane for that label returns Ok without opening anything.
@@ -1944,6 +2115,9 @@
   evidence: ast import graph of src/swift at bb5cb89
   test: null
   note: Make each one public where it is shared (rename, no behaviour change). Supersedes the single _bare entry.
+    Rechecked 2026-11-28, still reproduces, 10 imports of private names (parked._clip four times,
+    workflows.tools._obj three times, claude_code._kill_tree and _claude_children, wake._TRIM,
+    transcriber._bare).
 - id: QA15-02
   title: A confirm card answered while it waits behind another leaves a task waiting forever on its "shown" event.
   source: docs/audit/2026-11-15-quality-audit.md §4
@@ -1959,6 +2133,8 @@
   test: null
   note: Found by reading, not reproduced. One pending task per such card, so a slow leak, not a fault. The fix is
     to cancel the loser after the wait. Related to T-09 (fire-and-forget tasks), not a duplicate of it.
+    Rechecked 2026-11-28, still reproduces, session.py:4234 the shown.wait() task is never cancelled when the
+    answer wins.
 - id: QA15-03
   title: The overlay's Rust code takes its locks with lock().unwrap() 49 times, so one panic while a lock is held
     makes every later command that needs that lock panic too.
@@ -1974,6 +2150,8 @@
   test: null
   note: No panic inside a guard has been seen. Worth checking only if the overlay ever stops answering after an
     error; the fix, if needed, is lock().unwrap_or_else(PoisonError::into_inner) at the few shared states.
+    Rechecked 2026-11-28, still applies, 56 lock().unwrap() in lib.rs, 20 in backend.rs, 1 each in hit.rs,
+    follow.rs and watchdog.rs; no poison recovery.
 - id: D-01
   title: Each entry point (voice, typed, click, lane) had its own copy of the dialogue and approval steps.
   source: docs/audit/2026-11-seams-audit.md §3.1
@@ -1986,7 +2164,9 @@
   evidence: commit d44cac0 added src/swift/intake.py; session.py still 5057 lines with lane branches
   test: tests/unit/test_intake.py::test_who_may_approve_what
   note: 'One approval table exists; an aside during a lane question still ends it (rest of D-02). Review M2/M3 found
-    system questions still differ from run questions. Raised from high: breaks a product rule.'
+    system questions still differ from run questions. Raised from high: breaks a product rule.
+    Rechecked 2026-11-28, named test passes; the remainder (an aside during a lane question, system and run
+    questions differing) not re-proven today.'
 - id: X-01
   title: A single contact match wasn't checked against the full name said, so the wrong Francis could be emailed
     (#15).
@@ -2000,7 +2180,9 @@
   evidence: commit 394f2ae and follow-ups a4e3914, 05ccc47; tools.py:190-191 said_otherwise makes it a guess
   test: tests/unit/test_seams_audit_privacy.py::test_the_whole_name_said_but_only_another_francis_is_a_contact
   note: 'Only the word after the name is compared ("Chianu Francis" missed); without ask_fn a guess is still resolved
-    (handoff §2). Raised from high: breaks a product rule.'
+    (handoff §2). Raised from high: breaks a product rule.
+    Rechecked 2026-11-28, remainder still reproduces, names.said_otherwise (names.py:95-117) reads only the word
+    after the name; run here, Chianu Francis gives False and Francis Chianu True for a Francis Mwangi contact.'
 - id: X-02
   title: Every find_contact candidate counts as resolved, so an unmeant one can be drafted to.
   source: docs/audit/2026-11-seams-audit.md §3.7
@@ -2028,7 +2210,9 @@
   evidence: commits 6462b09, be89790, 094b1ce, d6365aa, 7c3f839
   test: tests/unit/test_seams_audit_privacy.py::test_a_failed_open_keeps_the_file_out_of_swift_log
   note: 'Left - "workflow skipped" can quote a workflow file; redact misses a bare sk-ant- key; backend stderr unchecked.
-    The audit says Low may be too low. Raised from low: breaks a product rule.'
+    The audit says Low may be too low. Raised from low: breaks a product rule.
+    Rechecked 2026-11-28, remainder still reproduces, logging_setup.redact (logging_setup.py:70) leaves a bare
+    sk-ant-api03 key unchanged (run here); workflow-skipped text and backend stderr not rechecked.'
 - id: X-07
   title: Swift's own data folder (recordings, transcripts) wasn't on the never-read list, so one card could send
     it out.
@@ -2042,7 +2226,9 @@
   evidence: commits 0e28491, 941c813, a9747c9
   test: tests/unit/test_seams_audit_privacy.py::test_swift_s_data_folder_is_never_read
   note: 'An approved search of a parent folder can still reach it; \\127.0.0.2\c$ spellings unproven (handoff §2).
-    Raised from medium: breaks a product rule.'
+    Raised from medium: breaks a product rule.
+    Rechecked 2026-11-28, named test passes; an approved search of a parent folder and \127.0.0.2\c$ spellings
+    not re-proven today.'
 - id: X-20
   title: A shell command could read Swift's own data and the other never-read places on an approval card (owner
     check 213, 2026-11-13).
@@ -2074,6 +2260,8 @@
     Left open - cd to a folder that isn't a plain parent, then a relative path; short (8.3) names. Unverified -
     whether the CLI runs read-only commands inside the working folder without asking, which would skip this
     check for a secret file there; and a backend started from inside a packaged app sees AppData redirected.
+    Rechecked 2026-11-28, named test passes; the cd-then-relative-path and 8.3-name gaps not re-proven today;
+    whether the CLI runs read-only commands without asking needs the real CLI.
 - id: RA-07
   title: The contact-guess rule treated titles as names ('Dr Lovelace') and compared the agent's search words, not
     the owner's.
@@ -2088,7 +2276,8 @@
     7ffa9f5
   test: tests/unit/test_owner_checks_1104b.py::test_a_title_is_not_part_of_the_name
   note: 'Closes the X-01 path; X-01''s own limits (word order, common-word surnames) are in the seams register.
-    Raised from medium: breaks a product rule.'
+    Raised from medium: breaks a product rule.
+    Rechecked 2026-11-28, named test passes; X-01''s word-order limit is the open remainder (rechecked there).'
 - id: B-01
   title: Claude Code could read any file without asking, including secrets, and send it to the model provider.
   source: docs/audit/2026-10-audit.md §2; 2026-11-seams-audit.md §3.8 (X-07)
@@ -2103,6 +2292,8 @@
   test: tests/unit/test_audit_2026_10.py::test_claude_code_asks_before_reading_elsewhere_and_never_reads_secrets
   note: A Grep over a read folder, or an approved search of a parent folder, can still reach a secret-looking file
     inside it.
+    Rechecked 2026-11-28, named test passes; a Grep over a read folder reaching a secret-looking file not
+    re-proven today.
 - id: D-02
   title: A wordy yes, "hold on" or an aside dropped the open question and went to the agent.
   source: docs/audit/2026-11-seams-audit.md §3.1
@@ -2116,6 +2307,8 @@
     since 79c3318)
   test: tests/unit/test_seams_audit_speech.py::test_s12b_hold_on_doesnt_drop_the_question
   note: Wordy yes and "hold on" fixed; an aside question during a lane question still closes it into the stack.
+    Rechecked 2026-11-28, named test passes; an aside question during a lane question closing it into the stack
+    not re-proven today.
 - id: T-01
   title: One timer slot served every question, so a question behind cancelled the on-screen one's timer and the
     run hung.
@@ -2130,6 +2323,8 @@
   test: tests/unit/test_seams_audit_state.py::test_s01_a_lane_question_behind_a_run_question_kills_the_run_questions_timer
   note: Clock fixed; _front_for_question ignores _bring returning False, so the question may not reach the screen
     under a confirm card (review M1, case F).
+    Rechecked 2026-11-28, named test passes; _front_for_question no longer exists in session.py, so the
+    remainder (a question under a confirm card never reaching the screen) needs a fresh trace.
 - id: O-08
   title: A due card the overlay dropped while a run was in front was still marked shown.
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -2137,12 +2332,15 @@
   area: screen
   severity: high
   product_rule: false
-  status: partial
+  status: fixed
   confidence: confirmed
   evidence: session.py:354, 793 due.shown acknowledgement (e602d8d, later fdfdb23)
   test: null
   note: The review calls it a workaround; only due cards are acknowledged, so any other frame can still be refused
     silently (presenter.ts, handoff §2).
+    Rechecked 2026-11-28, fixed by 6aadae9, a due card leaves the schedule only once the overlay's screen
+    acknowledgement shows it drawn and goes back in line otherwise (protocol.py:24-27, drawn.py); other frames
+    refused silently are RA-02.
 - id: X-17
   title: Edit and Write approval cards showed only 60-70 characters of what would be written.
   source: docs/audit/2026-11-seams-audit.md §3.7
@@ -2156,6 +2354,8 @@
   test: null
   note: Tests are in tests/unit/test_x17_whole_change_on_card.py and test_seam_replay.py (names not resolved). Left
     - the generic card for other tools (60-300 chars), the file name in the title unmarked, U+2800 lines not collapsed.
+    Rechecked 2026-11-28, unchanged, the generic card still cuts at claude_mapping.py:136 (50 chars) and 217
+    (300 chars); U+2800 lines not collapsed (no handling in src/swift or overlay/src).
 - id: RA-01
   title: 'C1: a request isn''t one record; its state is spread over many holders in session.py and copies in the
     overlay, so cards lose their owner.'
@@ -2171,6 +2371,8 @@
   test: tests/unit/test_seam_replay.py::test_one_request_is_one_record_however_many_turns
   note: System questions now have an owner (review M2/item 7). Local answers still use ownerless local-N ids; no
     single request record exists. Related seams ids O-, T-.
+    Rechecked 2026-11-28, remainder still reproduces, session.py:2945, 3122 and 3128 still send local answers as
+    local-N ids; no single request record.
 - id: RA-05
   title: owner_intents didn't split on full stops, so a spoken two-sentence request with a system action was refused
     (Bluetooth).
@@ -2185,6 +2387,8 @@
     a haiku.'' -> [] and ''Mute.'' -> []'
   test: tests/unit/test_intake.py::test_the_safety_check_reads_each_spoken_sentence
   note: Sentence split fixed. A bare one-word 'Mute.' still finds no intent (review §3 leftover).
+    Rechecked 2026-11-28, still reproduces in part, owner_intents("Mute.") is [] today; the sentence split works
+    (volume.step for the two-sentence case).
 - id: RA-09
   title: fragment refused one-word answers ('Tuesday', 'Both') by a confidence bar, giving 'Say that again?'.
   source: docs/audit/2026-11-reliability-audit.md §3; review §3, item 5
@@ -2198,6 +2402,7 @@
   test: tests/unit/test_intake.py::test_what_counts_as_a_fragment
   note: Regression gone. A misheard single word ('Kern') reaches the agent again until a bar is scored on saved
     clips.
+    Rechecked 2026-11-28, unchanged, no bar scored on saved clips for a misheard single word.
 - id: VR-03
   title: 'There was no wake-word detector: ''Hey Swift'' is found by transcribing and matching text, so misheard
     forms (''He swift'', ''Hate Swift'', ''Take rift'') miss.'
@@ -2212,6 +2417,8 @@
     says 'Not wired in yet', merged off by default (c31bbd4)
   test: tests/unit/test_seam_replay.py::test_a_wake_phrase_only_the_detector_heard_starts_the_request_on_screen
   note: Detector exists but is off; owner checks 228-232 decide it. Text matching scored 64->74 of 305 clips.
+    Rechecked 2026-11-28, unchanged, settings.py:144 acoustic wake still defaults off; owner checks 228-232
+    decide it.
 - id: B-04
   title: A backend that died was never restarted and the tray had no Restart Swift.
   source: docs/audit/2026-10-audit.md §2; 2026-11-seams-audit.md §3.8 (O-02)
@@ -2226,6 +2433,8 @@
   test: null
   note: No automatic relaunch (owner question 4 open). Rust test a_restart_starts_clean_and_the_old_readers_news_is_ignored
     exists but was not run here.
+    Rechecked 2026-11-28, unchanged, Restart Swift exists (backend.rs); still no automatic relaunch (owner
+    question 4).
 - id: B-05
   title: The first request after starting or coming back can be 8-25 s slower because the spare CLI connects beside
     the speech model.
@@ -2241,6 +2450,8 @@
   test: null
   note: Start-up ordering unchanged; keeping the spare through a short lock not built. Seams found the first request
     warm in 13 starts; latency not re-measured.
+    Rechecked 2026-11-28, unchanged, backend/__main__.py:545 and 571 still start transcriber loading and
+    executor.prepare() together at start-up; latency not re-measured.
 - id: Q-01
   title: The owner-check report couldn't print FAIL; on-screen checks always printed PASS.
   source: docs/audit/2026-11-seams-audit.md §3.8
@@ -2254,6 +2465,8 @@
   test: null
   note: The review found check 149 still passed 8 sent / 1 drawn at report.py:471; commit 6ae9672 targets it, not
     rechecked.
+    Rechecked 2026-11-28, changed, spikes/owner_checks/report.py:558-561 check 270 now counts due cards sent
+    against drawn and refused; the whole report was not rerun.
 - id: Q-02
   title: The fakes hide every seam; nothing drove the backend and overlay together.
   source: docs/audit/2026-11-seams-audit.md §3.8
@@ -2266,6 +2479,8 @@
   evidence: commit 2610e71 added test_seam_replay.py (real frames through the real presenter)
   test: null
   note: The replay is one-way, in a browser not Tauri, with no DOM or pane windows (handoff §1).
+    Rechecked 2026-11-28, unchanged, the seam replay is still one-way through the presenter with no DOM or pane
+    windows.
 - id: RA-04
   title: 'C4: tests confirm their own assumptions: they reach into session internals, guess timings with sleeps,
     and stopped at the overlay seam.'
@@ -2280,6 +2495,8 @@
   test: tests/unit/test_seam_replay.py::test_d_a_quick_answer_during_a_question_is_seen
   note: Seam replay exists but stops before the DOM and Tauri and runs one way (handoff §1). Private-attribute tests
     and sleeps not recounted.
+    Rechecked 2026-11-28, unchanged, the seam replay still stops before the DOM and Tauri; private-attribute
+    tests and sleeps not recounted.
 - id: RV-11
   title: 'M5: fixes bundle many findings in one big commit with no seam replay or labels, and ''one owner'' claims
     were made before.'
@@ -2293,6 +2510,7 @@
   evidence: CLAUDE.md 'Fixing things' rules (one finding per commit, labels, seam scenario, reviewer)
   test: null
   note: Rules written; adherence not audited commit by commit.
+    Rechecked 2026-11-28, a process rule, not code; adherence per commit not audited here.
 - id: B-09
   title: Docs drift; architecture.md still describes a Tk overlay, Piper and Ollama.
   source: docs/audit/2026-10-audit.md §2; architecture-as-built.md
@@ -2300,12 +2518,14 @@
   area: process
   severity: low
   product_rule: false
-  status: partial
+  status: fixed
   confidence: confirmed
   evidence: threat_model.md:35 (T11) and :38 (T14) corrected; docs/architecture.md:10,16,22 still name Ollama, Tk,
     Piper
   test: null
   note: architecture.md thread table not rewritten.
+    Rechecked 2026-11-28, fixed by 71e82be and 40f59b2 (2026-11-18), docs/architecture.md was rewritten and
+    names Tk, Ollama and Piper only as never built.
 - id: RA-11
   title: Stack and set-aside lifetimes are more scattered constants; a set-aside card waits 30 min.
   source: docs/audit/2026-11-reliability-audit.md §3, §4.5
@@ -2318,7 +2538,9 @@
   evidence: attention.py:41-45 HOLD_S/ASIDE_S/RETURN_S; agent slot released in session.py:3018 when the run ends
   test: null
   note: 'Slot hold for 30 min not rechecked: slots are released in the run''s finally, and system questions no longer
-    take one. See RA-17 for the lifetime table.'
+    take one. See RA-17 for the lifetime table.
+    Rechecked 2026-11-28, unchanged, attention.py:44-48 HOLD_S, ASIDE_S (30 min) and RETURN_S still separate
+    constants; no lifetime table (RA-17).'
 - id: RA-18
   title: Wake reliability after idle has had three rounds of fixes with no proven cause.
   source: docs/audit/2026-11-reliability-audit.md §4; handoff §2 Not understood yet
@@ -2332,6 +2554,8 @@
     by default per c31bbd4)
   test: null
   note: Cause still unproven. The acoustic detector may change it once on.
+    Rechecked 2026-11-28, can't tell without the real PC, cause still unproven; acoustic wake still off by
+    default.
 - id: OCT-07
   title: Wake transcription timed out after about 30 minutes of quiet while unlocked.
   source: docs/audit/day-scenarios.md Lifecycle; performance.md
@@ -2344,6 +2568,7 @@
   evidence: handoff §2 "Wake reliability after idle - three rounds of fixes, no proven cause"
   test: null
   note: Not rechecked; cause never reproduced.
+    Rechecked 2026-11-28, can't tell without the real PC, needs a long idle on the owner's PC.
 - id: O-09
   title: The live view may ratchet narrower with mixed-DPI monitors (#10).
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -2356,6 +2581,7 @@
   evidence: commit b9ca8c3 fixed a 90% pane size from the opening animation and says it "may also explain"
   test: null
   note: Mixed DPI never tested; needs an owner check.
+    Rechecked 2026-11-28, can't tell without the real PC, mixed DPI needs an owner check.
 - id: RA-13
   title: The short 'Hey Swift' rule may raise false wakes by an unmeasured amount; false-wake rate is not measured.
   source: docs/audit/2026-11-reliability-audit.md §3, §4.7; handoff §2 Not understood yet
@@ -2368,6 +2594,8 @@
   evidence: session.py:2405-2410 short_wake counter; session.py:960 wake_stats
   test: null
   note: Counter exists so it can be judged; no measurement found. Also voice 11-07 'false starts not well measured'.
+    Rechecked 2026-11-28, can't tell without the real PC, session.py:2364 short_wake counter exists; the
+    false-wake rate needs the owner's logs.
 - id: RA-19
   title: Gmail 'couldn't put the cursor in the body' comes from a focus check; why focus failed is unknown.
   source: docs/audit/2026-11-reliability-audit.md §4; handoff §2 Not understood yet; review §9
@@ -2380,6 +2608,7 @@
   evidence: not investigated; desktop/windows.py focus check not re-read
   test: null
   note: Not rechecked.
+    Rechecked 2026-11-28, can't tell without the real PC, why Gmail's focus fails is still unproven.
 - id: II-05
   title: 'Check 194: ''Hey Swift'' during a request takes the front, and the first request''s answer arrives behind,
     unseen.'
@@ -2394,6 +2623,8 @@
     behind it
   test: tests/unit/test_seam_replay.py::test_deck_a_quick_answer_sends_the_card_behind_and_the_card_comes_back
   note: Never proven on screen because the overlay doesn't log what it draws (II-10).
+    Rechecked 2026-11-28, can't tell without the real PC; the overlay's screen acknowledgement (6aadae9) could
+    now show it, not yet read from the owner's logs.
 - id: HO-01
   title: 'B-05: the first request after start is 8-25 s slower.'
   source: docs/handoff/README.md §2 Not understood yet
@@ -2401,11 +2632,12 @@
   area: perf
   severity: medium
   product_rule: false
-  status: unproven
+  status: stale
   confidence: suspected
   evidence: not rechecked
   test: null
   note: Not rechecked.
+    Rechecked 2026-11-28, superseded, duplicate of B-05 (same 8-25 s first request); tracked there.
 - id: HA-FAKE-05
   title: '"Undo that" after Swift typed into an app by keystrokes presses Ctrl+Z once per paragraph, but apps undo
     typed text by word or by pause, so part of Swift''s text can stay (or the owner''s earlier text go). The fake
@@ -2424,6 +2656,8 @@
   test: null
   note: Not tried in a real app (no real-world actions). The paste route is probably right (one paste is one undo
     step in most apps). A faithful fake would undo per app-defined step, e.g. per word for "keys".
+    Rechecked 2026-11-28, can't tell without the real PC, per-app undo steps; desktop/fake.py still restores
+    exactly.
 - id: HA-INT-03
   title: test_parked.py::test_finish_the_named_task fails about one run in three, so a red suite doesn't reliably
     mean a regression.
@@ -2438,6 +2672,7 @@
   test: tests/unit/test_parked.py::test_finish_the_named_task
   note: Reported in the handoff; not reproduced in this audit. Tests now hold 304 sleeps (140 on 2026-11-05), the
     likely family of cause.
+    Rechecked 2026-11-28, the named test passed in today's full run; one run can't prove it isn't flaky.
 - id: OCT-05
   title: When the microphone is unplugged, no card tells the owner; only the tray shows it.
   source: docs/audit/day-scenarios.md Lifecycle
@@ -2451,6 +2686,8 @@
     found by grep
   test: null
   note: Tray path not traced.
+    Rechecked 2026-11-28, still reproduces as read, backend/__main__.py:392-399 the microphone watchdog only
+    reopens and logs; no overlay notice in src/swift; tray path not traced.
 - id: OCT-11
   title: Several fixes from October were never seen live (mid-run "show me"/"stop", second request queued, email
     subject, drag at 150%).
@@ -2464,6 +2701,7 @@
   evidence: owner checks 10, 41/43, 47, 58 named as not run in the October docs
   test: null
   note: Not rechecked; owner-check results not read here.
+    Rechecked 2026-11-28, can't tell without the owner's check results.
 - id: O-14
   title: The fallback inline live view loses its header in a short window (720x480).
   source: docs/audit/2026-11-seams-audit.md §3.3
@@ -2476,6 +2714,7 @@
   evidence: no fix commit found
   test: null
   note: Not rechecked (needs the harness).
+    Rechecked 2026-11-28, can't tell without the harness, not run today.
 - id: W-05
   title: A low-confidence trigger would see only about 25% of recognition errors.
   source: docs/audit/2026-11-seams-audit.md §3.5
@@ -2488,6 +2727,7 @@
   evidence: a measurement on owner data (29 of 39 wrong clips were "clear"); no code to check
   test: null
   note: Not rechecked; a design input for §7, not a bug in code.
+    Rechecked 2026-11-28, a measurement on owner data, no code to check.
 - id: W-07
   title: Boosting expected answers by a score bonus inserts them ("Yes." six times).
   source: docs/audit/2026-11-seams-audit.md §3.5
@@ -2495,11 +2735,13 @@
   area: speech
   severity: low
   product_rule: false
-  status: unproven
+  status: stale
   confidence: confirmed
   evidence: an experiment result; no such bonus found in today's code
   test: null
   note: A warning for future design, not live code. Not rechecked.
+    Rechecked 2026-11-28, no longer applies to live code, no score bonus for expected answers in
+    stt/transcriber.py; kept as a design warning.
 - id: R-10
   title: Calendar workflows on Haiku took 3-6 turns, about 15 s to the first card.
   source: docs/audit/2026-11-seams-audit.md §3.6
@@ -2512,6 +2754,8 @@
   evidence: no first_output_ms metric exists to re-measure it (see R-08)
   test: null
   note: Not rechecked.
+    Rechecked 2026-11-28, can't tell without the real PC, needs live Haiku runs; no first_output_ms metric to
+    read.
 - id: VR-10
   title: Swift's 'Hello' can overlap the owner's first words; the audio is still mixed.
   source: docs/audit/2026-11-07-voice-and-requests.md 'What this doesn't solve'
@@ -2524,6 +2768,7 @@
   evidence: doc only; 2026-11-08 investigation found 'Hello' in no recording
   test: null
   note: Not rechecked on the real PC.
+    Rechecked 2026-11-28, can't tell without the real PC.
 - id: VR-12
   title: '''Um what do I do?'' and ''Then you create new workflows.'' started requests, likely room speech under
     the hotkey.'
@@ -2537,6 +2782,7 @@
   evidence: doc only
   test: null
   note: Cause unproven; not rechecked.
+    Rechecked 2026-11-28, can't tell without the real PC.
 - id: II-04
   title: The speech model writes 'tea' as the letter 'T' ('Research the history of T').
   source: docs/audit/2026-11-08-interaction-investigation.md checks 196-197, §3.3
@@ -2549,6 +2795,8 @@
   evidence: 4 recordings (doc)
   test: null
   note: Was proposed as a learned word fix; word fixes were removed 2026-11-17, so this needs another remedy.
+    Rechecked 2026-11-28, still applies, the speech model still writes T; same_request.py SOUNDS maps it only
+    for comparing two requests, not for the words sent on.
 - id: II-09
   title: 'Check 193: an ellipsis appeared in an answer.'
   source: docs/audit/2026-11-08-interaction-investigation.md check 193
@@ -2561,6 +2809,7 @@
   evidence: claude_mapping.py:290 _short cuts step lines; answer not logged
   test: null
   note: Needs a screenshot.
+    Rechecked 2026-11-28, can't tell without a screenshot.
 - id: HO-05
   title: 'X-17 leftover: the generic card for other tools still shows only 60-300 characters.'
   source: docs/handoff/README.md §2 What X-17's review left
@@ -2573,6 +2822,7 @@
   evidence: not rechecked; default confirm_tools don't reach it
   test: null
   note: Not rechecked.
+    Rechecked 2026-11-28, not reached by the default confirm_tools; needs a live card.
 - id: HO-06
   title: 'X-17 leftover: the card''s mouse wheel and the ''More below'' sign were never seen on the real PC.'
   source: docs/handoff/README.md §2 What X-17's review left
@@ -2585,6 +2835,7 @@
   evidence: harness pane was hidden and drew no frames; owner check 183
   test: null
   note: Waits on owner check 183.
+    Rechecked 2026-11-28, waits on owner check 183.
 - id: A-01
   title: A line break typed by keystrokes was a bare Enter, so multi-paragraph text sent each paragraph as a chat
     message.
@@ -3607,6 +3858,8 @@
   evidence: claude_mapping.py:64, 76; claude_code.py:706, 864, 870
   test: null
   note: Duplicate of B-10; tracked there.
+    Rechecked 2026-11-28, confirmed superseded, duplicate of B-10 (fixed); no "Claude is busy" or "Claude Code
+    stopped" text left in src/swift.
 - id: HA-REV-01
   title: 'In the 2 s after a lock, a question card can still show "listening": _listen_for checks only listening_paused.'
   source: independent review of the health audit fixes, 2026-11-13
@@ -3619,6 +3872,8 @@
   evidence: session.py _listen_for; nothing heard acts (_hear_transcribed checks _deaf first)
   test: null
   note: Display only. The same _deaf() check as peek_wake would close it.
+    Rechecked 2026-11-28, still reproduces, session.py:3329 _listen_for checks _away and listening_paused but
+    not the lock (_deaf, 1979-1982).
 - id: HA-REV-02
   title: An agent that keeps calling find_contact while the owner is away may stack repeated "Which Francis?" questions.
   source: independent review of the health audit fixes, 2026-11-13
@@ -3631,6 +3886,8 @@
   evidence: tools.py _which returns None on no answer; the run's turn limit caps it
   test: null
   note: Not seen in a run. Nothing is sent, since with several matches none is a recipient (X-02).
+    Rechecked 2026-11-28, unchanged as read, tools.py:262-266 _which returns None with no answer, so a repeat
+    call asks again; not seen in a run.
 - id: HA-REV-03
   title: A pattern entry in executor.allowed_tools such as "Bash(rm:*)" is now moved into the tools list, and whether
     the CLI accepts a pattern there is unknown.
@@ -3643,7 +3900,9 @@
   confidence: suspected
   evidence: ClaudeCodeExecutor.__init__ moves non-read entries to confirm_tools, which options() puts in tools=
   test: null
-  note: 'No such entry is set on the owner''s PC. Safe either way: the tool asks on a card or isn''t offered.'
+  note: 'No such entry is set on the owner''s PC. Safe either way: the tool asks on a card or isn''t offered.
+    Rechecked 2026-11-28, can''t tell without the real PC, whether the CLI accepts a pattern in tools= needs a
+    live run.'
 - id: QA-01
   title: A long answer whose first sentence is over 300 characters showed that sentence cut with "…" on its card,
     then whole again below it.
@@ -3675,7 +3934,10 @@
   test: tests/unit/test_recent_address.py::test_whatever_the_request_says_a_recent_address_opens_only_after_the_question
   note: 'Superseded by FD-02 (foundation decision 4, 2026-11-15): points_back is deleted, and Swift asks "Open
     usiu.ac.ke?" instead. Was: the web-address rule (a recent address only when the owner points at it); only the
-    owner''s own earlier addresses could open, never the agent''s.'
+    owner''s own earlier addresses could open, never the agent''s.
+    Rechecked 2026-11-28, confirmed superseded by FD-02 (foundation decision 4), points_back is gone
+    (owner_address.py:8 and desktop_tools.py:39 say so) and the named test checks that a recent address opens
+    only after Swift''s question; it passes.'
   # 2026-11-15 (qa1-pstack): partial, not root. interrogate proved it still opened for "again" anywhere and for a
   # pointing word followed by "one", "page" or "back", and refused "open it in Edge": see QA-04.
 - id: QA-04
@@ -3695,6 +3957,8 @@
   test: tests/unit/test_recent_address.py::test_whatever_the_request_says_a_recent_address_opens_only_after_the_question
   note: Superseded by FD-02 (foundation decision 4, 2026-11-15); points_back and its tests are deleted. 23 of the 39 tests fail with d28e4bd's rule, 19 on
     main. The web-address rule; built on the orchestrator's go-ahead, second review by the orchestrator pending.
+    Rechecked 2026-11-28, confirmed superseded by FD-02 (foundation decision 4), as QA-02; the named test
+    passes.
 - id: QA-05
   title: A long first sentence over 300 characters was cut inside **bold**, `code` or a [link](…), so the card's
     summary ended "**bold phrase…" and Read more began "straddles**".
@@ -3744,7 +4008,9 @@
   test: null
   note: 'Not fixed here: out of scope for 1/3/10, since there is no hotkey door into _take_answer for Swift''s
     question to route through approves. Needs a decision on whether the hotkey answers a question on screen or
-    starts a request. Clicking Yes and saying yes hands-free both work.'
+    starts a request. Clicking Yes and saying yes hands-free both work.
+    Rechecked 2026-11-28, not replayed today; whether _hold_voice (session.py:3456) now routes a held yes to
+    Swift''s own lane question needs a seam replay; left open.'
 - id: FD-08
   title: '"Undo that" after the owner quit Word ends in "Something went wrong in Swift": undo and show get Word
     with _word(create=False), which re-raises the raw COM error, not a DesktopError, so session.py''s
@@ -3761,6 +4027,8 @@
     error reaches Session''s generic except: an "internal" card, now with error_class in swift.log.'
   test: null
   note: Not fixed here (out of scope for decision 8). The fix is _undo wrapping it as _show does (reason word_closed).
+    Rechecked 2026-11-28, still reproduces, windows.py:835 _undo calls _word(create=False), which re-raises the
+    raw COM error (windows.py:282-283).
 - id: FD-02
   title: 'An address the owner gave earlier (10 minutes) opened when a pattern guessed the request pointed back at it
     (owner_address.points_back), and a remembered one opened with no question; QA kept finding misreadings (QA-02,
@@ -3857,6 +4125,9 @@
     a worktree''s .hypothesis folder, so it then fails on every run there; other checkouts pass.'
   test: tests/unit/test_redaction.py::test_embedded_secret_never_survives
   note: The generator should never draw a secret that is a substring of the key name. Not a redaction defect.
+    Rechecked 2026-11-28, still reproduces rarely, the named test is the flawed test itself;
+    test_redaction.py:65 and 79-80 can still draw a body that is part of the key name (client_secre,
+    refresh_toke); it passes without an xfail because Hypothesis seldom draws it.
 - id: FD-10
   title: The overlay's main window takes the text box's "type-tab" and "type-press" messages from any of Swift's pane
     windows, not only the text box, so script in a pane could press a ringed card button.
@@ -3873,6 +4144,8 @@
   test: null
   note: Fix by accepting those two actions only from the text box's window (its label), or emitting them to the main
     window from the type pane alone.
+    Rechecked 2026-11-28, still reproduces, main.ts:571 and 586 handle type-tab and type-press without checking
+    the sending window.
 - id: FD-11
   title: A write into an ordinary app types control characters (a bare carriage return, a tab, Esc, Ctrl+C) that its
     question's preview or its card can't show.
@@ -3890,6 +4163,8 @@
   test: null
   note: Fix by refusing or dropping base.hidden_controls in every desktop_write and fill_in_email, or showing them on
     the preview; prove first what Slack, Teams and a browser field do with a typed "\r".
+    Rechecked 2026-11-28, still reproduces, windows.py:525 refuses hidden controls only when card_shows_all
+    (terminals) and desktop_tools.py:224 only for a terminal.
 - id: FD-12
   title: With smart placement on, a raise while cards are out from under a covering window judges from the owner's
     anchor, not the smart placement's choice, so once the window closes the cards can stay over the text caret.
@@ -3907,6 +4182,8 @@
   test: null
   note: The WIP and the refactor it builds on are in .claude/stale-wip/2026-11-15/ (festive-colden-b068a2.patch on
     top of festive-colden-b068a2-base-8fe61d5.patch). Main's own A10 work kept only a safeguard test (6c53326).
+    Rechecked 2026-11-28, still present as read, lib.rs:169 Place::Raise if p.uncovered starts from the owner's
+    anchor; not reproduced on the real PC.
 - id: FD-13
   title: A result card's footer named the provider ("Swift · via Claude Code"), and the handoff step between providers
     named both, though Swift speaks as itself.
@@ -3941,6 +4218,8 @@
   test: null
   note: Ask the owner whether "Swift speaks as itself" covers answers to his own question about who Swift is. If it
     does, both answers become Swift's alone ("No, I'm Swift.") and ADR-008's identity examples change with them.
+    Rechecked 2026-11-28, still reproduces, identity.py:26-32 introduction names the providers; waits on the
+    owner's decision.
 - id: BUI-04
   title: show_result ran through _show_checked_shape, but test_shapes.py tested _show_result, which nothing else
     called.
@@ -3995,7 +4274,9 @@
     No WebView2 crash report.'
   test: overlay/src-tauri/src/watchdog.rs
   note: 'Safeguard, not root: Rust reloads the page after 4 silent 15 s checks with the backend up. The root cause
-    needs the overlay console captured across a sleep and wake.'
+    needs the overlay console captured across a sleep and wake.
+    Rechecked 2026-11-28, safeguard unchanged (watchdog.rs); the root cause needs the overlay console across a
+    real sleep.'
 - id: BUI-01
   title: The watch (live view) counted from when it first heard of a request, the card from the request's start, so
     one request showed two times.
@@ -4026,6 +4307,8 @@
     looked at. Neither lifetime looks at the other; A5''s rules say nothing about an open watch.'
   test: null
   note: Design first, B10 with A5, on whether an open watch keeps the card, or the card folds into the watch.
+    Rechecked 2026-11-28, still applies, a design question for B10 with A5; no change to the watch or card
+    lifetimes found.
 - id: BUI-03
   title: In the dev harness (no pane windows) "Open the answer" on an ended watch shows nothing.
   source: B UI review, 2026-11-17
@@ -4041,6 +4324,7 @@
   test: null
   note: B12 ("Open answer leads back to the answer") can't be judged in the harness until this works there. Whether
     it should open the reader or bring the answer card back is the owner's design call.
+    Rechecked 2026-11-28, can't tell without the harness; also waits on the owner's design call.
 - id: NV-01
   title: In a room with people or a TV talking, a hands-free request stayed open until the room paused (18 s at
     14:23 on 2026-11-17) and was answered from the room's words.
@@ -4059,7 +4343,8 @@
   note: 'Partial. Not fixed here: (1) the wake listener in long talk, where an utterance runs past 10 s and is
     dropped, deaf until a pause or 30 s (the same bar lost 2–4 of the owner''s wake takes over babble, so it
     wasn''t applied); (2) "hey Swift" misheard in noise ("It''s Wift", "They swift"), a speech model limit; (3)
-    the bar waits for one sure request after each start to learn the owner''s voice.'
+    the bar waits for one sure request after each start to learn the owner''s voice.
+    Rechecked 2026-11-28, named test passes; the wake listener in long talk and noise needs the real PC.'
 - id: LL-01
   title: 'Live loop 2026-11-18 (Halo B8, real window) - "stop" said while a scripted run is still in "listening" leaves
     no Stopped card and no trace; the seq.mjs step "real click: Close" then has nothing to click.'
@@ -4078,6 +4363,7 @@
   note: Reproduce with a real push-to-talk (owner check) or a debug.ask followed by say "stop" while transcribing.
     Not fixed here (not blocking; src/swift is out of this session's scope).
     Re-checked 2026-11-25 on the real window and it reproduces. The backend started by hand was killed by the step and the overlay stayed on Reconnecting to Swift at 8 s until the backend was started again by hand.
+    Rechecked 2026-11-28, can't tell without the real window and a real push-to-talk.
 - id: LL-02
   title: 'Live loop driver assumptions that no longer hold - the engine step kills a backend by its config path, and the
     test copy has no backend supervisor.'
@@ -4096,6 +4382,8 @@
   test: null
   note: Update live-ui-loop.md section 4 row 11, or restart the backend inside the step.
     Re-checked 2026-11-25 on the real window and it reproduces. The backend started by hand was killed by the step and the overlay stayed on Reconnecting to Swift at 8 s until the backend was started again by hand.
+    Rechecked 2026-11-28, still applies as read, the live-loop docs and driver were not changed since
+    2026-11-25.
 - id: IA-02
   title: Two owners of 'is it a question' and 'is it a retraction' for a system request - understand.py beside library.is_question,
     the router's cancel words and dialogue's never mind.
@@ -4111,6 +4399,8 @@
   test: null
   note: For IA-01 phase 2, which needs the gate as the one owner (P2-3). Move is_question into understand.py and have
     library and session import it; build _RETRACT from the router's cancel words.
+    Rechecked 2026-11-28, still reproduces, understand.py:97 _ASKS and 102 _RETRACT beside library.py:84
+    _QUESTION.
 - id: IA-03
   title: restated_as counts a spoken question ('wifi off?') as saying the request again, and 'Cancel that. Set an alarm for 7 am.'
     parsed as cancel in the lane before phase 1.
@@ -4126,6 +4416,8 @@
   test: null
   note: Apply only the question part of the gate in restated_as; that narrows approval but is a product-rule change and
     needs its own review. Phase 1 now drops the cancel case in owner_intents and the lane (a retraction first, then a request).
+    Rechecked 2026-11-28, still applies as read, restated.py:29 restated_as compares bare grammar matches, so a
+    spoken question still counts as the request said again.
 - id: IA-04
   title: Swift's guess reads direction, on/off, media and level with its own word lists beside the grammar's.
   source: independent review of IA-01 phase 2 (F6), 2026-11-25
@@ -4144,6 +4436,8 @@
     review (F7, no change needed for merge). A guess question left in the stack resumes to the agent, because the
     resume uses system.claims, which is grammar-only (phase 5 or later). Seven eval texts are word for word in
     families.jsonl (radio-q02, vol-v03, vol-v07, vol-q01, theme-v01, lock-v01, lock-v02), and none is a guessed row.
+    Rechecked 2026-11-28, still reproduces, understand.py:241-246 _UP, _DOWN, _ON, _OFF and _MEDIA beside the
+    grammar's lists.
 - id: LW-01
   title: 'Live window pass 2026-11-25 - in forced colours the Working steps lose their state dots, so "done" and "now" differ
     only by font weight.'
@@ -4159,6 +4453,8 @@
     in forced colours. The amber band becoming Highlight (cyan here) is as specified.'
   test: null
   note: Give the dot a border in CanvasText/ButtonText (or forced-color-adjust none on the dot). Not fixed here (no product code).
+    Rechecked 2026-11-28, still applies as read, the step dots are background marks with no forced-colours
+    border in styles.css; not seen on screen today.
 - id: LW-02
   title: 'Live window pass 2026-11-25 - the Halo verify docs still call B5 "Show all / Show less"; the real card says Expand /
     Minimize and opens a separate workspace window.'
@@ -4167,12 +4463,14 @@
   area: process
   severity: low
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: 'The owner renamed it on 2026-11-24 (main.ts:1899). A sequence that clicks "Show all" finds nothing ("no Show all
     on screen"). The expanded card is a second WebView2 target (560x696), so it can be read over CDP while open.'
   test: null
   note: Update 03-verify.md section 4 and any seq step to Expand / Minimize.
+    Rechecked 2026-11-28, fixed by 43af99a, docs/handoff/halo-b8/03-verify.md section B5 now says Expand and
+    Minimize; no Show all left in spikes/live_ui.
 - id: LW-03
   title: 'Live window pass 2026-11-25 - paused pill at a right anchor: the Resume button touches the "Not listening" word
     (no gap).'
@@ -4188,6 +4486,7 @@
     compared.'
   test: null
   note: Check the gap in the mirrored layout; compare a left anchor.
+    Rechecked 2026-11-28, can't tell without the real window.
 - id: LW-04
   title: 'Live window pass 2026-11-25 - the live-loop driver is fragile: back-to-back launches fail with "no CDP" (3 of ~12), and the
     socket lookup gives up after 15 s, before vite''s first compile or a slow backend.'
@@ -4203,6 +4502,7 @@
     walk.mjs adds an 8 s gap as a workaround.'
   test: null
   note: Retry launch for 20 s, wait longer in adopt, take the ports from the environment.
+    Rechecked 2026-11-28, still applies as read, spikes/live_ui/live.mjs not changed since 2026-11-25.
 - id: A7-01
   title: A held hotkey (Ctrl+Alt+Enter) can press the card's Approve by key repeat, with no Enter pressed on purpose.
   source: independent review of A7 (943d42e, 373e932), 2026-11-25
@@ -4244,6 +4544,7 @@
   test: null
   note: Add a DOM-level test of enterCard and type-press for a held card, a replaced card and a double type-press; the
     second press finds keyOn null, so it is safe by reading. Real focus behaviour stays an owner check.
+    Rechecked 2026-11-28, still applies, overlay/tests/focus.test.ts still matches source lines.
 - id: RCS-01
   title: A named voice approval heard while a card is held (hidden by the away or call hold) approves it; the voice door never checks "on screen and in front".
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4275,7 +4576,8 @@
     so a stream open for 5 h counts as left behind by a crash; after the 5 s hysteresis the hold ends and cards show
     mid-call. Holding is the safe direction, showing is not.
   test: tests/unit/test_review_calls_sender.py
-  note: 'Drop the age test when the owning process is alive (the alive/exe check already drops stale keys), or keep it only for keys whose app is not running. Label, partial. OWNER DECISION, not fixed: the strict xfail demands no age limit at all, but test_calls.py (review 7ab2b70 finding 3) keeps the 4 h limit so a key left behind by a crash for an app that is still running (a browser) can''t hold cards hidden for good. Dropping it fixes long calls and risks that; the escape today is opening the held card from the stack (open_held lifts the call hold). Options: no limit; a longer limit; no limit only while the mic app shows window or audio activity.'
+  note: 'Drop the age test when the owning process is alive (the alive/exe check already drops stale keys), or keep it only for keys whose app is not running. Label, partial. OWNER DECISION, not fixed: the strict xfail demands no age limit at all, but test_calls.py (review 7ab2b70 finding 3) keeps the 4 h limit so a key left behind by a crash for an app that is still running (a browser) can''t hold cards hidden for good. Dropping it fixes long calls and risks that; the escape today is opening the held card from the stack (open_held lifts the call hold). Options: no limit; a longer limit; no limit only while the mic app shows window or audio activity.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: RCS-03
   title: A due timer's chime sounds during a call hold (and while away); only its speech and card are held.
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4288,7 +4590,8 @@
   evidence: test_a_due_chime_is_held_during_a_call (xfail), control.chime(3) is called before any _away check. The A3 row
     says speech and due notices are held.
   test: tests/unit/test_review_calls_sender.py
-  note: 'Gate the chime on not self._away, or say in the A3 row that the sound is meant. Label, symptom. OWNER DECISION, not fixed: gating the chime on _away also silences it while the owner is away from the PC, where a timer''s chime is arguably the point (notify_due says ''a sound and its words now''). Options: keep the chime and say so in the A3 row; or silence it during a call only (needs the call reason kept on the session).'
+  note: 'Gate the chime on not self._away, or say in the A3 row that the sound is meant. Label, symptom. OWNER DECISION, not fixed: gating the chime on _away also silences it while the owner is away from the PC, where a timer''s chime is arguably the point (notify_due says ''a sound and its words now''). Options: keep the chime and say so in the A3 row; or silence it during a call only (needs the call reason kept on the session).
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
 - id: RCS-04
   title: The call probe has no timeout; a hung registry or process read stalls detection with the last state kept.
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4302,7 +4605,9 @@
     test_the_probe_runs_off_the_event_loop), but a probe that hangs while not in a call means a call is never detected
     (fails open) and ties up one default-executor thread. Read from the code; not reproduced.
   test: null
-  note: 'asyncio.wait_for around the thread call, log once, keep the last state. PARTIAL, label safeguard (not root as b54de9d says): CallWatch.poll waits at most probe_s (10 s) on the probe, keeps the last state, logs once, and starts no second probe while one still runs; test_a_hung_call_probe_keeps_the_state_and_is_not_started_again (fails without the fix). Left: a probe that hangs during a call keeps the hold on for as long as it hangs (probed), so the hold has no bound of its own; opening the held card from the stack lifts it. Not tried against a real hung registry.'
+  note: 'asyncio.wait_for around the thread call, log once, keep the last state. PARTIAL, label safeguard (not root as b54de9d says): CallWatch.poll waits at most probe_s (10 s) on the probe, keeps the last state, logs once, and starts no second probe while one still runs; test_a_hung_call_probe_keeps_the_state_and_is_not_started_again (fails without the fix). Left: a probe that hangs during a call keeps the hold on for as long as it hangs (probed), so the hold has no bound of its own; opening the held card from the stack lifts it. Not tried against a real hung registry.
+    Rechecked 2026-11-28, unchanged, calls.py:166-167 a hung probe keeps the last state with no bound of its own
+    on the hold.'
 - id: RCS-05
   title: Result and notice cards are still drawn during a call hold, so a shared screen shows them.
   source: independent review of A3 hold during calls, 2026-11-25
@@ -4317,7 +4622,9 @@
     during a call (hands-free rules untouched), so call audio can start requests; the Wi-Fi question went to the stack and
     "Swift, yes" did not approve it (pass).
   test: null
-  note: 'A hold for result cards, or a decision that screen-share exposure is accepted. OWNER DECISION, not fixed: whether result and notice cards are held during a call is a product choice (screen-share exposure against an answer the owner asked for and is waiting on). Nothing approves them either way.'
+  note: 'A hold for result cards, or a decision that screen-share exposure is accepted. OWNER DECISION, not fixed: whether result and notice cards are held during a call is a product choice (screen-share exposure against an answer the owner asked for and is waiting on). Nothing approves them either way.
+    Rechecked 2026-11-28, still reproduces as read, Session.notice and results still go out during a call hold;
+    waits on the owner''s decision.'
 - id: RCS-06
   title: A failed batch of due items is one card naming only the first item; the improvement pass's failed card carries the failure's detail text.
   source: independent review of §8.4 the sender, 2026-11-25
@@ -4435,6 +4742,7 @@
     typed go where they would with no card; refusing only the approve is the symptom. Stop by name should still
     reach the run. Owner's call whether an unnamed no should count on a hidden card; the review recommends not.
     OWNER'S DECISION, left unchanged on claude/fix-rcr-onscreen-53714a (2026-11-26): should an unnamed no (and stop, and a change said with the name) answer a card the hold hides? The reviewer recommends: treat a hidden card as not there (onscreen.card now says when that is), so words go where they would with no card, keeping stop by name for the run. Nothing is approved either way. The xfail stays.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: RCR-05
   title: >-
     The correction offer (level 1) takes a plain spoken yes while the owner is away or on a held call.
@@ -4639,6 +4947,8 @@
     way was not checked.
   test: null
   note: Owner's decision, since the approval itself was given while present. To end it, clear the grant on lock or away.
+    Rechecked 2026-11-28, still reproduces, nothing in lifecycle.py or presence.py touches run.grant; waits on
+    the owner's decision.
 - id: ASK-02
   title: Saying "undo that", or a redo like "no, make it four", undoes with no question while "ask me about everything" is on.
   source: independent review of 64dd679, 2026-11-25
@@ -4652,6 +4962,8 @@
     to redo's question the earlier change is already undone.
   test: null
   note: Owner's decision. Make undo ask, or write the exception in action-authority.md. Reviewer recommends leaving undo as it is and writing the exception in action-authority.md. Left for the owner.
+    Rechecked 2026-11-28, still reproduces, lane.py:287 undo() and the undo in redo() (179-187) never check
+    ask_everything; waits on the owner's decision.
 
 - id: OVL-01
   title: The typed-text fix (373e932) is tested only as a pure function; the listener that makes it work has no test.
@@ -4681,6 +4993,7 @@
     shown that the real probe (registry, psutil, shell32) raises it.
   test: tests/unit/test_review_calls_sender.py
   note: In the timeout branch, keep the future only while it is not done.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: TREE-01
   title: A worker's file tree with a verified root never reached the card; the run ended with an error instead.
   source: the tree and tool mapping session, 2026-11-25 (found while measuring the worker with list_folder)
@@ -4710,6 +5023,8 @@
     folders.named_request now lets through; other "show me ..." requests still dead-end.
   test: null
   note: Likely fix, not built. A "show" that names no live request is a new request, not a hint. Needs its own seam scenario.
+    Rechecked 2026-11-28, still reproduces, rules.route_target("show me how the water cycle works") is ("show",
+    "how the water cycle works"); no fix built.
 - id: SHAPE-01
   title: show_result's input schema refuses calls Swift's own check accepts, so they never reach Swift and nothing is logged.
   source: the tree and tool mapping session, 2026-11-25 (eval/toolmap)
@@ -4823,7 +5138,9 @@
   confidence: suspected
   evidence: 'Read: the window is created focused, the input only when the view arrives after the pane''s "ready". The page alone took about 100 ms in the harness (five loads); the window''s own time is not measured. Half fixed 2026-11-26 (partial): the orb says Type… from the press (capsule presence ''typing''), tested in typing-usability.test.ts and capsule.test.ts. The wait for the window and the first letters lost are not changed (steps 7 and 10); not measured.'
   test: null
-  note: 'Not reproduced: needs the real window. Owner check C in the exploration doc.'
+  note: 'Not reproduced: needs the real window. Owner check C in the exploration doc.
+    Rechecked 2026-11-28, can''t tell without the real window, the wait for the window and the first letters
+    lost need owner check C.'
 - id: TYPE-07
   title: 'If Windows refuses the text box the keyboard, the next press of the hotkey closes the box instead of focusing it, and the window library has sent a fake Alt tap to the app in front.'
   source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
@@ -4835,7 +5152,9 @@
   confidence: suspected
   evidence: 'Read: tao 0.37.1 force_window_active sends VK_LMENU down and up when SetForegroundWindow fails; set_focus''s result is dropped; open_pane returns Ok without focusing a box that is already open; no blur comes to a box that never had the keyboard, so `typing` stays set. Partly fixed 2026-11-26 (partial: the cause is only read, so the fix is unproven on the real PC; owner check B). The box tells the overlay when it has the keyboard (type-focus). A press on an open box that hasn''t said so now asks open_pane for it (set_focus on the live window) instead of closing; with the keyboard, a press closes. Not changed: the library''s fake Alt tap when Windows refuses the keyboard. This touches the focus rule: needs an INDEPENDENT REVIEW (focus.test.ts now expects two set_focus sites, both the text box''s). The time from key to the box''s page is logged (''typing box up N ms after the key'').'
   test: 'overlay/tests/typing-usability.test.ts::"TYPE-07: a press on a box that lacks the keyboard asks for it; with the keyboard, a press closes"'
-  note: 'Not reproduced; owner check 414 has no result yet. The fix touches the focus rule: independent review.'
+  note: 'Not reproduced; owner check 414 has no result yet. The fix touches the focus rule: independent review.
+    Rechecked 2026-11-28, can''t tell without the real PC, owner check 414; typing-usability.test.ts not run
+    here (no esbuild in this worktree).'
 - id: TYPE-08
   title: 'The text box doesn''t say what Enter will do over a question (it says Follows, but answers) or a working request, nor that Esc closes it or Tab reaches the card''s buttons.'
   source: docs/explorations/typing-usability.md, 2026-11-26 (the owner's words, 2026-11-25)
@@ -4891,6 +5210,8 @@
   note: Implemented on claude/answer-retention-cca1ef, not merged, not verified on the PC. Open until the owner's
     review and checks answer-retention-cca1ef-1 and -2. For the owner - encrypt or not, the limits, the Clear card,
     a spoken forget, the native tray item.
+    Rechecked 2026-11-28, waits on the owner's review and checks answer-retention-cca1ef-1 and -2; the named
+    test file passes.
 - id: ANS-02
   title: parked.json holds the owner's words and progress, and a worker may read it when the log is moved.
   source: review of kept answers (finding 11), 2026-11-25
@@ -4905,6 +5226,8 @@
     folder is on the never-read list.
   test: null
   note: Add it to _swift_s_own, as answers.json is. Found, not fixed here (out of scope).
+    Rechecked 2026-11-28, still reproduces, backend/__main__.py:328-334 _swift_s_own names answers.json but not
+    parked.json (437).
 - id: ANS-03
   title: Clear saved recordings deletes permanently on one click in the tray, without its own card.
   source: kept answers, the Clear card (finding 18), 2026-11-25
@@ -4942,6 +5265,8 @@
   note: Session.notice should have a run of its own. Found, not fixed here (out of scope). The same draws a notice
     (Clear saved recordings) over the Clear kept answers card, which then can't be approved; and a notice landing
     between a worker's answer and its request's end means that answer is never kept.
+    Rechecked 2026-11-28, still reproduces, session.py:1561-1563 notice sends its result as the request in
+    front.
 - id: PLAN-08
   title: A step or plan card still covers a command that reaches another machine, by quoting one slash.
   source: independent re-review of the PLAN-07 fix (ccea489, f43773c), 2026-11-28
@@ -4974,7 +5299,8 @@
     no note for it) the worker called ask_owner ("Did you want a spelling check on a file?") instead of spelling the
     word. The context names the Documents folder, which may pull it towards files. Unproven which cause.'
   test: null
-  note: 'Not caused by P2 (no note either way). Small sample, made-up folders.'
+  note: 'Not caused by P2 (no note either way). Small sample, made-up folders.
+    Rechecked 2026-11-28, a model-behaviour sample (eval/toolmap h-words-4), not code; needs a fresh eval run.'
 - id: PLAN-09
   title: A step or plan card covers "ls env:", which in PowerShell prints every environment variable, tokens included.
   source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28
@@ -5021,6 +5347,8 @@
     separately approved 'cd sub' carries to later Bash calls, and git finds the repository in any parent folder, so a
     covered git status can still run an untrusted folder's .git/config. The same root fix (check the config, or
     GIT_CONFIG_COUNT overrides) closes both.
+    Rechecked 2026-11-28, remainder unchanged as read, step_grant still trusts a folder's .git/config for a
+    covered git command once the shell is in another folder.
 - id: PLAN-11
   title: A step or plan card covers "gh repo view HOST/OWNER/REPO", which contacts whatever host the worker names.
   source: independent review of the PLAN-05, PLAN-07 and PLAN-08 fixes (ccea489, f43773c, 85ca075), 2026-11-28
@@ -5058,6 +5386,7 @@
     later (Gone.append calls keep), so the same holds for the answer that was in front during the Clear. Dropping the
     cleared runs from the Gone deque in recent.clear (or skipping gone.forgotten in _find and _exchanges) would close
     it. A product-rule fix (what Clear forgets) needs a reviewer other than its author.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
 - id: REV-KEPT-2
   title: The Clear kept answers card deletes the set-aside answers.json.bad without showing it or binding the approval to it.
   source: independent review of kept answers (ADR-022, ANS-01 to ANS-03), 2026-11-28
@@ -5076,3 +5405,4 @@
   note: Deleting it is what ADR-022 specifies and what an owner who clears would expect, so the likely fix is the card's
     words (a line that a file Swift couldn't read goes too) and its presence in the digest, not keeping the file. Owner
     may instead accept the current wording. A product-rule fix needs a reviewer other than its author.
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.

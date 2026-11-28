@@ -1149,13 +1149,15 @@ pub fn run() {
             // Audit 2026-10, B-06: saved recordings, used and wiped on this PC only.
             let improve_item = MenuItem::with_id(app, "improve", "Improve speech recognition", true, None::<&str>)?;
             let clear_item = MenuItem::with_id(app, "clear-recordings", "Clear saved recordings", true, None::<&str>)?;
+            // ADR-022: the same as the tray menu pane's; each asks on its own card first.
+            let answers_item = MenuItem::with_id(app, "clear-answers", "Clear kept answers", true, None::<&str>)?;
             // Audit 2026-10, B-04: when the engine died or hangs, without quitting.
             let restart_item = MenuItem::with_id(app, "restart", "Restart Swift", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Swift", true, None::<&str>)?;
             let separator2 = PredefinedMenuItem::separator(app)?;
             let menu = Menu::with_items(
                 app,
-                &[&pause_item, &type_item, &position, &settings_item, &improve_item, &clear_item, &separator2,
+                &[&pause_item, &type_item, &position, &settings_item, &improve_item, &clear_item, &answers_item, &separator2,
                   &restart_item, &quit_item],
             )?;
             app.manage(TrayItems { anchors, smart, menu: menu.clone(), logs: logs_item, logs_shown: Mutex::new(false) });
@@ -1177,7 +1179,7 @@ pub fn run() {
                     "pause" => {
                         let _ = app.emit_to("overlay", "tray-action", "pause");
                     }
-                    "improve" | "clear-recordings" => {
+                    "improve" | "clear-recordings" | "clear-answers" => {
                         let _ = app.emit_to("overlay", "tray-action", event.id.as_ref());
                     }
                     "type" => {

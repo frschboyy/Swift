@@ -72,6 +72,7 @@ POLICY: dict[str, Literal["confirm", "reversible"]] = {
     "system_action": "reversible",
     "system_action_disruptive": "confirm",
     "clear_answers": "confirm",  # the tray's Clear kept answers: a permanent delete, its own card (ADR-022)
+    "clear_recordings": "confirm",  # and Clear saved recordings (ANS-03)
 }
 
 

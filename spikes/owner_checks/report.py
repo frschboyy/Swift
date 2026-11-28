@@ -488,6 +488,7 @@ def _checks(rows: list[dict[str, Any]], log: list[str], runs_dir: Path | None = 
         ("437 what did you find about …", LOOK, "check on screen: the earlier answer, nothing runs"),
         ("answer-retention-cca1ef-1 a worker's answers and pins after a restart", LOOK, "check on screen: the note line, no local answers, the file"),
         ("answer-retention-cca1ef-2 Clear kept answers asks first; keep_days 0", LOOK, "check on screen: the card, what deletes nothing, History after"),
+        ("answer-retention-cca1ef-3 Clear saved recordings asks on its own card", LOOK, "check on screen: the tray menu, the card, what deletes nothing"),
         ("438 captions on by themselves when muted or Live captions runs", LOOK, "check on screen: the pill's words"),
         ("445 the plan card: covered steps run, the rest ask", LOOK, "check on screen: the plan card"),
         ("449 a loose 'no' to Swift's question", LOOK, "check: taken as a no, not asked twice; turns in the log: 'answered'"),

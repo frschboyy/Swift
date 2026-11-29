@@ -16,11 +16,11 @@ point at them.
 
 ## 0. The four layers
 
-| Layer | What it holds | Who changes it, and how | Breaking it is (§0.2) |
+| Layer | What it holds | Who changes it, and how | Breaking it is (§0.2; S1 and S2 are critical) |
 |---|---|---|---|
-| **L1. Invariant** | What must be true whatever the feature, setting, provider or screen | Only Francis, as a decision of its own with an ADR; reviewed by another author | S1, an invariant violation |
-| **L2. Authority policy** | Which actions need which approval: the levels, reversibility and reach classes, origin sources, what trust and settings may move | Francis, with a reason recorded here or in an ADR; must keep every invariant | S2, a policy regression |
-| **L3. Interaction policy** | How approval is asked for and shown: cards, questions, voice, gestures, attention, wording | Design review, a seam scenario and an owner check; must keep every invariant and the level table | S3, a design regression, unless it breaks an invariant |
+| **L1. Invariant** | What must be true whatever the feature, setting, provider or screen | Only Francis, as a decision of its own with an ADR; reviewed by another author | S1, an invariant violation: critical |
+| **L2. Authority policy** | Which actions need which approval: the levels, reversibility and reach classes, origin sources, what trust and settings may move | Francis, with a reason recorded here or in an ADR; must keep every invariant | S2, a policy regression: critical |
+| **L3. Interaction policy** | How approval is asked for and shown: cards, questions, voice, gestures, attention, wording | Design review, a seam scenario and an owner check; must keep every invariant and the level table | breaking a written L3 rule is S2 (critical), or S1 if an invariant breaks too; a worse interaction that breaks no written rule is S3 |
 | **L4. Implementation** | The code that enforces L1-L3 (§4, [`ownership.md`](../architecture/ownership.md)) | Engineering, with tests; one owner per responsibility | the severity of the rule it enforces |
 
 A rule in L2 or L3 is today's policy for an invariant: it can be replaced by another policy that keeps the invariant,
@@ -42,11 +42,13 @@ never dropped. Two L3 rules are pinned by Francis and change only by his decisio
 
 ### 0.2 Severities
 
-**S1, invariant violation:** Swift could act without the owner's deliberate, informed, present approval, or on
-authority from worker content, or leak what I8 protects. **S2, policy regression:** an action asks at a different
-level from §2, or uses an origin §3.2 doesn't allow, with every invariant holding. **S3, design regression:** the
-interaction is worse with the authority unchanged. An S3 that changes what counts as on screen or in front is S1 until
-proven otherwise. How they map onto the findings register:
+**S1, invariant violation** (critical): Swift could act without the owner's deliberate, informed, present approval,
+or on authority from worker content, or leak what I8 protects. **S2, policy regression** (critical; Francis,
+2026-11-29): a written L2 or L3 rule is broken with every invariant holding, for example an action asks at a different
+level from §2, uses an origin §3.2 doesn't allow, or is approved in a way §3.3 doesn't allow. **S3, design
+regression** (not critical): the interaction is worse (more questions, a confusing card, wrong placement) and no
+written rule is broken. So "a path that breaks one of these rules is a critical bug" holds: breaking any written rule
+is S1 or S2. An S3 that changes what counts as on screen or in front is S1 until proven otherwise. How they map onto the findings register:
 [`reliability.md`](../engineering/reliability.md) §5.
 
 ### 0.3 A feature these rules didn't anticipate

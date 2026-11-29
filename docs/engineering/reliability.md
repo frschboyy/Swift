@@ -63,9 +63,11 @@ finding has a test or says `untested:` with why.
 | Review severity | `severity` | When |
 |---|---|---|
 | S1, invariant violation | `critical` | Swift could act without the owner's deliberate, informed, present approval, or on authority from worker content, or leak what I8 protects |
-| S2, policy regression | `high` | an action asks at a different level from the table, or uses an origin it doesn't allow, with every invariant holding |
-| S3, design regression | `medium`, or `low` for wording and looks | the interaction is worse with the authority unchanged |
+| S2, policy regression | `critical` (Francis, 2026-11-29) | a written L2 or L3 rule is broken with every invariant holding: an action asks at a different level from the table, uses an origin it doesn't allow, or is approved in a way the rules don't allow |
+| S3, design regression | `medium`, or `low` for wording and looks | the interaction is worse and no written rule is broken |
 
-An S3 that changes what counts as on screen or in front is S1 (`critical`) until proven otherwise. Findings without
+S1 and S2 are both `critical`, so an open one needs a test or `untested:` with why (the register's rule above), and
+"a path that breaks one of these rules is a critical bug" holds. An S3 that changes what counts as on screen or in
+front is S1 (`critical`) until proven otherwise. Findings without
 `product_rule` keep the field's plain meaning. Existing entries aren't reclassified; a recheck applies the mapping
 when it touches one, and its note says "S1", "S2" or "S3".

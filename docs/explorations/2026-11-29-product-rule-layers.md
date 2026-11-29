@@ -278,7 +278,7 @@ authority table, and only then the interaction design.
 | Severity | Test | Examples | What it needs |
 |---|---|---|---|
 | **S1. Invariant violation** | Could Swift act without the owner's deliberate, informed, present approval, or on authority from worker content, or leak what I8 protects? | a typed "Swift, yes" approving (D1, now fixed); an OK set aside approving; a worker's address becoming a recipient | critical; fixed before anything else; a test that fails with the guard removed; reviewed by another author; owner check |
-| **S2. Policy regression** | Does an action ask at a different level from the table, or use an origin the table doesn't allow, with every invariant still holding? | a Recycle move with no card; an address the owner gave earlier opened with no question | fixed, or Francis changes the policy with a reason recorded; product-rule review |
+| **S2. Policy regression** | Does an action ask at a different level from the table, or use an origin the table doesn't allow, with every invariant still holding? | a Recycle move with no card; an address the owner gave earlier opened with no question | critical (Francis, 2026-11-29: §7a, answer 8); fixed, or Francis changes the policy with a reason recorded; product-rule review |
 | **S3. Design regression** | Is the interaction worse (more questions, a confusing card, wrong placement, attention) with the authority unchanged? | a card that hides its Approve; a question asked twice | normal priority; a seam scenario; owner check |
 
 An S3 that changes what counts as on screen or in front is S1 until proven otherwise. That's why the workspace-aware
@@ -342,7 +342,12 @@ Francis answered all eight on 2026-11-29, each with the recommendation:
 5. **Recycle Bin moves:** decision 7 stays; a scope never covers a delete.
 6. **Web fetches during a scope:** an address not from the owner's words asks while a scope is active.
 7. **While away:** covered actions continue; whatever asks waits.
-8. **Severities:** S1-S3 are used in reviews and mapped onto `findings.yaml`'s existing severity field.
+8. **Severities:** S1-S3 are used in reviews and mapped onto `findings.yaml`'s existing severity field. A review
+   found that S2 at `high` contradicted "a path that breaks one of these rules is a critical bug"
+   (`action-authority.md`, `CLAUDE.md`) and left S2 outside the register's test rule for critical findings. Francis
+   decided (2026-11-29, via the design session): **S2 counts as critical**, so S1 and S2 map to `critical`, and
+   `CLAUDE.md` stays as it is. S3 stays `medium` or `low`, defined as a worse interaction that breaks no written rule;
+   breaking a written L3 rule is S2. §5.1 above shows the first proposal.
 
 None of this is built. Each item that changes behaviour (3, 6, 7) still needs its own change, reviewed by another
 author as a product-rule change; 1 and 8 are documentation work.

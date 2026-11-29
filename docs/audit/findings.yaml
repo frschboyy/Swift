@@ -1,7 +1,7 @@
 # Swift findings register. One entry per finding from every audit, rechecked against the code on 2026-11-12;
 # every unfixed one rechecked on 2026-11-28 (docs/audit/2026-11-28-backlog-recheck.md).
 # Format and rules: tests/unit/test_findings_register.py. Sorted: open first, then by severity.
-# product_rule: true findings take severity from the review severities: S1 critical, S2 high, S3 medium or low
+# product_rule: true findings take severity from the review severities: S1 and S2 critical, S3 medium or low
 # (docs/engineering/reliability.md §5).
 - id: IA-01
   title: A system action the owner plainly asked for, in words the grammar doesn't know or with one word misheard,

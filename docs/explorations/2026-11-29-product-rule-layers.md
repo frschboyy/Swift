@@ -26,8 +26,8 @@ and severities that say how bad a break is.
 - **Seven invariants** sit under all the rules (§1). Most rules in `CLAUDE.md` are not invariants themselves: they
   are today's policy for one. "On screen and in front" is how Swift makes approval *informed and present*; "typed
   words never approve" is how it makes approval *a deliberate act aimed at the thing*.
-- **Of the 45 rules and rule parts sorted in §2** (by each row's main part): 12 state an invariant, 18 are authority
-  policy, 13 interaction policy and 2 implementation.
+- **Of the 46 rules and rule parts sorted in §2** (by each row's main part): 12 state an invariant, 18 are authority
+  policy, 14 interaction policy and 2 implementation.
   The interaction rules are where the friction has come from (foundation review §1). They can change by design
   review, as long as the invariant each serves still holds. The workspace-aware cards design already works this way.
 - **Authorised scope** (§3) generalises the step grant: Swift derives a task's bounds from the owner's words and the
@@ -83,6 +83,7 @@ is quoted. "Serves" names the invariant the rule is a policy for. Layer 4 is in 
 | 6 | Level 0, when: "a read; or reversible, on the owner's PC only, and the owner's words asked" | 2 | I7 | gateway `reversible`, `ReadScope` |
 | 7 | Level 0, does: "acts; 'undo that' works" | **1** (is I7) | I7 | gateway journal, carry-over |
 | 8 | Level 1, when: "disruptive on the owner's PC only (Wi-Fi off); or the owner's words don't clearly ask …; or Swift's own question about the owner's request" | 2 | I1, I4 | `owner_asked_to_write`, `WebScope`, system lane |
+| 8a | Level 1, does: "one short question on screen" | 3 | I4 | Swift's question (`session._on_screen`, `drawn.Drawn.ask`) |
 | 9 | Level 1, approves: "a gesture, Swift's name, or a plain spoken 'yes' while it's on screen; saying the same request again, spoken" | 3 | I3, I4 | `intake.APPROVES[1]`, `restated` |
 | 10 | Level 2, when: "what a worker chose to do on the owner's PC (commands, file edits, reads outside the read folders); moving a file to the Recycle Bin" | 2 | I1, I2 | `ClaudeCodeExecutor._ask` (`confirm_tools`) |
 | 11 | Level 2, does: "a card saying what and why; one step or plan card may cover several" | 2 (grouping) and 3 (the card) | I4, I5 | `_propose_step`, `plan_card.build`, `Grant.covers` |

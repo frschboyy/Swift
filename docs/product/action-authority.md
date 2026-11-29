@@ -57,7 +57,7 @@ proven otherwise. How they map onto the findings register:
 3. Place each action in §2. If no row fits, use the stricter level and propose a row to Francis with a reason.
 4. Design the interaction freely within that (L3).
 5. Name the code owner before adding logic (§4); code that enforces an invariant gets a test that fails with the
-   guard removed.
+   guard removed, and new behaviour gets an owner check id from `plan.py --next-id`.
 
 ## 1. The inputs
 
@@ -118,8 +118,9 @@ with the same words. The tag after each says what it serves.
 - **Nothing approves unless the owner is present** (unlocked, not away, listening not paused). *I4.* (Its second
   half, on screen and in front, is L3: §3.3.)
 - **What a worker read never acts by itself.** The agent's text, a page, a tool's output or an option the agent wrote
-  never chooses a recipient, a web address, a path to delete, a memory or a trust. *I1.* (How it may still be used:
-  §3.2 and §3.3.)
+  never chooses a recipient, a web address, a path to delete, a memory or a trust. *I1.*
+- Shown on a card, marked as the worker's, and approved by the owner, it may be used. *On I1 and I4; the marking
+  ("marked as the worker's") is L3.*
 - Memory is written only from the owner's words or an approved card. *I1.*
 - A yes to Swift's guess approves that action only. *I5.*
 - **An approval covers exactly what its card showed.** … a changed recipient, path, command or payload voids it, and
@@ -130,8 +131,7 @@ with the same words. The tag after each says what it serves.
 
 ### 3.2 L2: authority policy
 
-- What a worker read: … approved by the owner, it may be used. *On I1.* (Shown on a card, marked as the worker's:
-  §3.3.)
+- Where what a worker read may be used (the rule itself, shown on a card and approved, is §3.1):
   - Recipients come from contacts, `find_contact`, or an address in the owner's own words, marked on the send card
     *(foundation decision 5)*. *On I1.*
   - A web address comes from the owner's words in this request, or Swift asks "Open (their earlier address)?"
@@ -143,7 +143,7 @@ with the same words. The tag after each says what it serves.
   A guess is made only from a request the owner started (the hotkey, the wake phrase, or typing), never from what's
   heard while a question is open or in the follow-up window, never for a web address or locking the PC, and never
   for anything above level 1. A guess never acts until it's approved, and nothing lowers it. *On I1: a guess is
-  Swift's inference, not the owner's words.* (How a restated guess is answered: §3.3.)
+  Swift's inference, not the owner's words; its limits (where a guess may come from) also serve I3.* (How a restated guess is answered: §3.3.)
 - **Deleting a file always asks.** A move to the Recycle Bin is level 2; a permanent delete, emptying the bin, or a
   recycle Swift can't confirm is level 3 (ADR-019) *(foundation decision 7)*. *On I6, I7.*
 - **Learned trust** lowers one kind from level 1 to 0 (only kinds on its table, never level 3, never Swift's guess).
@@ -168,7 +168,7 @@ marking is L3 (I4); `clear_answers` through the gateway is L4.*
   by Francis.*
 - Nothing approves unless … **the thing is on screen and in front**, and nothing heard over Swift's own voice is a
   yes. A click needs no check: it was on the thing. *I4 (shown), I3 (aimed).* (The owner being present: §3.1.)
-- What a worker read: Shown on a card, marked as the worker's, … *I4.* (Approved by the owner, it may be used: §3.2.)
+- What a worker read: marked as the worker's on the card (the whole rule: §3.1). *I4.*
 - Swift's guess: Saying again the words Swift guessed from doesn't approve it; saying the action itself, in words Swift
   understands exactly, does. *I3.*
 
@@ -182,12 +182,13 @@ marking is L3 (I4); `clear_answers` through the gateway is L4.*
 ## 4. Where the code enforces it (L4)
 
 The implementation layer: each row's rule keeps the layer §3 gives it.
+
 From [`docs/architecture/ownership.md`](../architecture/ownership.md) §1, §5 to §8 and §12.
 
 | Rule | Owner in code | Second owners (findings) |
 |---|---|---|
 | Who approves, from where | `intake.approves` (`APPROVES` is the table in §2; `test_intake.py` and `test_one_decider.py`) | none (OWN-01 to OWN-03 fixed); the hotkey can't answer Swift's question (FD-01) |
-| On screen and in front | `drawn.Drawn` (what the overlay drew): `seen` for confirm cards (`attention.set_seen`), `ask` for Swift's question (`session._on_screen`) | none (OWN-04 fixed) |
+| On screen and in front | `drawn.Drawn` (what the overlay drew): `seen` for confirm cards (`Drawn.is_seen`, read by `attention._seen`), `ask` for Swift's question (`session._on_screen`) | none (OWN-04 fixed) |
 | An approval covers what its card showed | `security/gateway.ActionGateway.execute` (digest recomputed, `changed_after_approval`); the agent's tool cards and step cards through `ActionGateway.bind` / `allow` (`changed_after_approval`, `approval_reused`, journalled) | none (OWN-05 fixed, review pending) |
 | Reversibility of commands | `executors/step_grant.reversible`, `base.Grant.covers` | — |
 | Recipients | `workflows/tools.find_contact`, and `draft_email` for an address in the owner's words → `RunScope.resolved`; the gateway checks it | — |
@@ -200,7 +201,7 @@ From [`docs/architecture/ownership.md`](../architecture/ownership.md) §1, §5 t
 
 ## 5. Not built yet (2026-11-15)
 
-Where L4 doesn't yet match L1-L3 (a gap here is tracked, not a violation, until its code is merged).
+Where L4 doesn't yet match L1-L3.
 
 The rules above are the target; until each decision's code is merged, the code may differ. A change must move the
 code toward these rules, never away.

@@ -55,3 +55,17 @@ follow-up under review; X-17's first two rounds each blocked it (README §2).
 `docs/audit/findings.yaml`, one entry per finding from every audit. `tests/unit/test_findings_register.py` keeps it
 checkable: known keys and values, unique ids, every named test exists, a fix says where it is, and an open critical
 finding has a test or says `untested:` with why.
+
+**Severity of a product-rule finding** (`product_rule: true`; Francis, 2026-11-29, answer 8 of
+[`2026-11-29-product-rule-layers.md`](../explorations/2026-11-29-product-rule-layers.md)). The review severities in
+[`action-authority.md`](../product/action-authority.md) §0.2 map onto the existing `severity` field:
+
+| Review severity | `severity` | When |
+|---|---|---|
+| S1, invariant violation | `critical` | Swift could act without the owner's deliberate, informed, present approval, or on authority from worker content, or leak what I8 protects |
+| S2, policy regression | `high` | an action asks at a different level from the table, or uses an origin it doesn't allow, with every invariant holding |
+| S3, design regression | `medium`, or `low` for wording and looks | the interaction is worse with the authority unchanged |
+
+An S3 that changes what counts as on screen or in front is S1 (`critical`) until proven otherwise. Findings without
+`product_rule` keep the field's plain meaning. Existing entries aren't reclassified; a recheck applies the mapping
+when it touches one, and its note says "S1", "S2" or "S3".

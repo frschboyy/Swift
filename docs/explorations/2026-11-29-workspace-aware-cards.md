@@ -1,6 +1,6 @@
 # Cards that make room: visibility states and workspace awareness
 
-- **Status:** exploration, 2026-11-29. Nothing here is built. Francis decides the open questions in §11 before any code is written.
+- **Status:** exploration, 2026-11-29. Nothing here is built. Francis answered §11's eight questions on 2026-11-29 (§11a); no code until he agrees to start stage 0.
 - **Brief:** Francis, 2026-11-29: cards block a movie, his work and normal use of the PC. His direction is in §1.
 - **ADR draft:** [`ADR-023-cards-that-make-room.md`](../decisions/ADR-023-cards-that-make-room.md) (Proposed). It amends ADR-015 §3.3 and §9, ADR-018 §2 and §5, and ADR-014 §3 (the Busy state).
 - **Read with:** ADR-014 (presence), ADR-015 (windows, countdowns, the stack), ADR-017 (the capsule), ADR-018 (the Deck), ADR-019 §11 (pins, History, Expand), [`action-authority.md`](../product/action-authority.md).
@@ -147,8 +147,8 @@ Rows are the kinds of thing Swift shows; columns are the contexts. "Asked" means
 | Answer finished behind, or not asked | Comes forward when the screen is free (replaces the 20 s "Ready" edge; ADR-018 Step 2's "Ready answers") | Minimized pill "Ready" | Indicator only | Indicator only |
 | Working card | 3 s, then pill | Pill at once after "Got it" | Indicator (spinner dot) | Indicator |
 | OK card for the request he's speaking to now | Active | Active | Active (he asked) | Active (he asked) |
-| OK card or question from a request behind | Active when the front is free | Pill with amber, "Needs your OK" | **Held:** amber dot on the orb, a row in the launcher; no chime | Held, as `hold_during_calls` does today |
-| Timer or alarm due (his own) | Card with Done and +5 min | Notice (one line, Done and +5 min) | Chime, and a notice on another monitor, or else the amber-free indicator plus chime (§11, Q3) | Chime off, notice held until the call ends |
+| OK card or question from a request behind | Active when the front is free | Pill with amber, "Needs your OK" | **Held:** amber dot on the orb and a row in the launcher, plus a soft chime and a short notice pill in the top-right corner that goes after 7 s (Francis, Q4). The pill has no Approve; a click on it opens the card | Held, as `hold_during_calls` does today |
+| Timer or alarm due (his own) | Card with Done and +5 min | Notice (one line, Done and +5 min) | Chime, and a one-line notice in the window's top corner on the orb's side, clear of its middle third and its bottom 20 % (Francis, Q3) | Chime off, notice held until the call ends |
 | Reminder, sign-in expired, error behind | Notice | Notice | Indicator | Indicator |
 | Edges behind the card | Shown | Count on the orb | Hidden | Hidden |
 | Launcher | Collapsed pill | Collapsed pill | Hidden (the orb's indicator stays) | Hidden |
@@ -164,10 +164,10 @@ Rows are the kinds of thing Swift shows; columns are the contexts. "Asked" means
 | Tier | What it is | Has buttons? | Takes a yes? | Sound |
 |---|---|---|---|---|
 | **Indicator** | A dot or count on the orb (amber only when an OK or question waits: ADR-018 rule 6), and the badge on the launcher | No | No | No |
-| **Notice** | One line near the orb: icon, a few words, and an expand chevron. After 6 s it folds into a pill. Expanding it opens the full card | Only reversible clicks on Swift's own buttons: Open, Dismiss, and Done or +5 min on a timer | **Never.** An OK card is never shown as a notice | Only a due timer or alarm |
+| **Notice** | One line near the orb (in Immersive, in the top corner): icon, a few words, and an expand chevron. After 6 s it folds into a pill (in Immersive it goes after 7 s). Expanding it opens the full card | Only reversible clicks on Swift's own buttons: Open, Dismiss, and Done or +5 min on a timer | **Never.** A notice that an OK waits ("Needs your OK: …") only points to the card: its click opens the card Active, and the approval is a second click on the card's own Approve | A due timer or alarm; a soft chime for an OK waiting while Immersive |
 | **Card** | The full card (Active) | All of its own | On the usual rules | As now |
 
-- **A notice never stands in for an OK card.** An OK card that can't be Active is held: an indicator, a launcher row, and nothing else. This keeps "level 3 gets its own card" literal: the only place an Approve button ever appears is the card itself.
+- **A notice never stands in for an OK card.** An OK card that can't be Active is held: an indicator, a launcher row, and (while Immersive) a 7 s notice that points to it. This keeps "level 3 gets its own card" literal: the only place an Approve button ever appears is the card itself.
 - **The tier is the backend's choice**, by kind and context (§6). The overlay only draws it.
 
 ## 8. The launcher and placement
@@ -175,7 +175,7 @@ Rows are the kinds of thing Swift shows; columns are the contexts. "Asked" means
 ### 8.1 The launcher (today's stack, pins shelf and Ready edges, merged)
 
 - **Collapsed** (the default, and after every use): one pill in the bottom-right corner, about 120 × 36 px, with the orb's icon and a count. The count is neutral, or amber when an OK or question waits. It replaces the compressed stack (about 300 × 72) **and** the pins shelf.
-- **Opened only on purpose:** a click on it (or a double-click, if Francis keeps the current gesture: §11, Q5), "what's waiting?", or the tray. It never opens by itself, and a new task never opens it.
+- **Opened only on purpose:** a single click on it (Francis, Q5; it was a double-click under ADR-015 §9), "what's waiting?", or the tray. It never opens by itself, and a new task never opens it.
 - **Open:** one panel growing upwards, in this order:
   1. **Needs you:** OK cards and questions, oldest first, amber;
   2. **Running:** working requests, with their elapsed time;
@@ -254,6 +254,19 @@ So this design **replaces most of Step 2** with backend-decided holds, and leave
 7. **Does the working card need its 3 s "Got it"** before it becomes a pill, or is the orb's spinner enough? *Recommended: keep 3 s, so you know Swift heard you (ADR-015 §11 bug 4: without it you repeated requests).*
 8. **Separating the call hold from "away"** (§9). On a call, Swift would keep what you said before the call and say nothing. Today the call clears it. *Recommended: yes, it's part of stage 2.*
 
+## 11a. Francis's answers (2026-11-29)
+
+| Q | Answer |
+|---|---|
+| 1. Default home | **Bottom right**, the orb above the launcher. His own anchor still wins |
+| 2. Visible and full screen | **Visible still steps aside for a full-screen window**, and only for that |
+| 3. A timer while watching | **Chime plus a one-line notice in the film's top corner**, clear of the middle and the subtitles |
+| 4. An OK from a request behind while watching | **Held, with a soft chime and a short notice pill in the top-right corner that disappears within 7 s.** Safety as built: the pill only says an OK waits and has no Approve or Yes; a click opens the card Active, and approving is a second click on it (§9). Not counted as on screen: it isn't the card |
+| 5. Opening the launcher | **A single click** |
+| 6. ADR-018 Step 2's amber edge | **Replaced** by the launcher's amber row and the orb's amber dot. Only "nothing swaps under the pointer" still waits for g |
+| 7. "Got it" for 3 s | **Kept** |
+| 8. The call hold and away | **Separate them:** a call keeps the conversation and holds only cards and speech |
+
 ## 12. Staged build plan
 
 Each stage is one branch, merged only on Francis's word, with owner checks numbered by `plan.py --next-id` on the branch (`<branch>-<n>`) and renumbered at merge ([`strategy.md`](../testing/strategy.md) §4). Stages 2 and 3 change a product rule's code path and need a review by someone other than the author.
@@ -262,7 +275,7 @@ Each stage is one branch, merged only on Francis's word, with owner checks numbe
 |---|---|---|---|---|
 | **0. Spike: detection only** | `spikes/workspace/probe.py`: logs the context every 2 s and nothing else. Measures the audio-session match for a browser film, cost per poll, and false Working or Immersive readings | Nothing | None (spike) | Watch a film maximised in a browser, then full screen, then on the second monitor. Play a game. Type in Word. Leave the desktop idle. Each reading is right within 10 s |
 | **1. Placement** | The default home (Q1). Never over an Immersive window's middle third or bottom 20 %; the other monitor first. Rust `placement.rs` only | Q1 | `cargo test` for each rule, including two monitors | A card shown while a film plays maximised doesn't cover its subtitles. With two monitors it goes to the other one |
-| **2. The context and the workspace hold** | `workspace.py` beside `calls.py`, polled by `PresenceMonitor`. The context goes in the `presence` message. A hold of approvable cards that's **separate from away** (Q8), with `onscreen.card` reading the hold. `hold_during_calls` becomes the Sharing context | Stage 0's readings; Q4, Q8 | Unit tests for the context rules from recorded readings. A rule test that a held OK card refuses a click, a named yes and the hotkey, and fails with the guard removed. The seam scenario: a card coming due during Immersive is held and comes back after it | An OK card from a request behind doesn't appear over a film, shows amber on the orb, and opens from the launcher. "Swift, yes" while it's held approves nothing |
+| **2. The context and the workspace hold** | `workspace.py` beside `calls.py`, polled by `PresenceMonitor`. The context goes in the `presence` message. A hold of approvable cards that's **separate from away** (Q8), with `onscreen.card` reading the hold. `hold_during_calls` becomes the Sharing context | Stage 0's readings; Q4, Q8 | Unit tests for the context rules from recorded readings. A rule test that a held OK card refuses a click, a named yes and the hotkey, and fails with the guard removed. The seam scenario: a card coming due during Immersive is held and comes back after it | An OK card from a request behind doesn't appear over a film: a soft chime, a top-right pill that goes within 7 s, amber on the orb, and it opens from the pill or the launcher. "Swift, yes" and a click on the pill approve nothing |
 | **3. Tiers and minimizing** | The indicator, notice and card tiers. Answers finished behind go to Ready (a change to `TAKES_FRONT` for requests behind). The working card becomes a pill after 3 s. Pills next to the orb (at most 3) | Q3, Q7 | Presenter tests for pills and tiers. A seam scenario for an answer finishing behind | A research answer finishing while you type in Word shows as a "Ready" pill and doesn't cover the document. A timer while you watch chimes and shows as Q3 says |
 | **4. The launcher** | The stack, the pins shelf and Ready merged into one collapsed pill and panel. `stack` gains Running and Ready rows. Hidden in Immersive and Sharing | Q5 | `stack.test.ts`, and `panes.rs` for its size and place. Line count: it should remove more than it adds (the shelf, the Ready edges) | The launcher never opens by itself. Every unfinished and finished request from the day can be reopened from it |
 | **5. The setting** | Adaptive, Minimal, Visible: `overlay.visibility` in `config.yaml`, and a Visibility item in the tray. Visible skips detection apart from full screen (Q2) | Q2 | A test per setting that it never changes `intake.approves` | Each setting behaves as §11 Q2 says, switched from the tray without a restart |

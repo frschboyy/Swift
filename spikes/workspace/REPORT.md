@@ -2,7 +2,7 @@
 
 Design: [`docs/explorations/2026-11-29-workspace-aware-cards.md`](../../docs/explorations/2026-11-29-workspace-aware-cards.md) §5 and §12.
 Probe: [`probe.py`](probe.py). It only reads and logs; nothing in Swift changes. Rules test:
-[`tests/unit/test_workspace_probe.py`](../../tests/unit/test_workspace_probe.py) (13 tests, from the readings below and Francis's run).
+[`tests/unit/test_workspace_probe.py`](../../tests/unit/test_workspace_probe.py) (16 tests, from the readings below and Francis's two runs).
 
 ## How to run it
 
@@ -26,8 +26,12 @@ prints one line per monitor and appends it to `spikes/workspace/results/readings
 - `audio_match`: how the monitor's front window relates to an active audio session: `pid` (its own process), `tree`
   (a child of it), `name` (another process with the same exe name, not counted) or `-`.
 - `quns`: `SHQueryUserNotificationState` (2 BUSY, 3 D3D full screen, 4 presentation mode, 5 normal).
-- `zoomed`, `caption`, `gap`: the front window's geometry, to explain a wrong reading. `gap` is its distance inside
+- `zoomed`, `caption`, `gap`: the measured window's geometry, to explain a wrong reading. `gap` is its distance inside
   the monitor's left, top, right and bottom edges in pixels (0 or negative on every side = covers the monitor).
+- `pick`: the kind of the monitor's front window: `frame` (a Store app's frame), `core` (a Store app's own window) or
+  `app`. The class name is compared in memory; only this word is logged. `fg`: where the foreground window went
+  (`front`, `skip:<why>` if it was passed over on this monitor, `elsewhere`, `none`). `run`: how many windows of the
+  front app sit on top of this monitor before another app's; `best`: which of them was measured (the largest).
 - The first poll takes 10-15 s (psutil's first process list); it's done before the log starts.
 
 Content-free: no titles, names, paths or content are read into the log. Process names are compared in memory only.
@@ -85,6 +89,35 @@ keeps `WS_CAPTION`; Chromium's full screen drops it). BUSY with a near-full fron
 (`busy,near_full`). Sharing comes only from presentation mode (quns 4) or a call. D3D stays Immersive. Tested on the
 recorded readings in `test_workspace_probe.py`.
 
+## Francis's re-run (2026-11-29, 15:30-15:43, two monitors)
+
+| Step | Read | Right? |
+|---|---|---|
+| Film in the browser, full screen | `immersive`, `fullscreen` at 15:32:16 (`zoomed=0 caption=0 gap=0,0,0,0`, `audio_match=tree`) | Yes |
+| Anything reading Sharing | Nothing did (no `raw=sharing` after 15:30:13) | Yes |
+| 2 min idle | `free`, `no_input_2m` at 15:37:04 | Yes |
+| Monitor 2 | Read separately: `free`, `desktop` (258 polls) | Yes, but **no film was shown there**: step 4 is still open |
+| Sudoku (Store game) full screen, 15:30:34-15:31:28 | `working`, `typing` throughout: `flags=busy` / `audio,busy`, `audio_match=pid`, `quns=2` (once `quns=7`, QUNS_APP), `zoomed=0 caption=0 gap=0,976,0,0`, idle 0-1 s | **No** |
+
+**Why Sudoku missed: the probe measured the wrong window.** `gap=0,976,0,0` is a 1920×104 strip along the bottom of
+the monitor, not the screen, while Windows itself said a full-screen app was in front (BUSY, then APP). The rule
+order wasn't the problem: `fullscreen` comes before `typing` in `classify`, so a measured full-screen window reads
+Immersive even with constant input (now tested). What the strip is is **unproven**. The evidence points to the game's
+ad banner: the package (`ReflectionIT.SudokuPhoneGame`, a UWP app) ships an ad SDK (Pubfinity) and WebView2, the
+strip is full width at the bottom, and it belongs to the process with the game's audio (`audio_match=pid`). The
+other candidates are a Store app's frame and CoreWindow being separate windows, or the foreground window being passed
+over. The game wasn't running afterwards, and I didn't launch it over Francis's screen.
+
+**Fix (in the probe), which holds for each of those causes:**
+- A monitor's front app is its front window plus the windows below it on that monitor from the same app, up to the
+  first window of another app (`leading_run`, tested). The largest of them is measured. A Store app's frame counts as
+  its CoreWindow's process (`app_pid`), which also lets a windowed Store player's audio match.
+- The foreground window joins that run even if it's a tool or topmost window.
+- APP (quns 7) counts like BUSY: with a near-full or full-screen window on the foreground's monitor, it's Immersive
+  (`busy()`, tested).
+- New log fields `pick`, `fg`, `run` and `best` record which window was measured, so one minute of Sudoku settles the
+  cause.
+
 ## Findings for stage 2 (not fixed in Swift)
 
 1. **BUSY and D3D are not "presenting".** Windows reports BUSY for any full-screen app in front (every full-screen
@@ -108,15 +141,13 @@ recorded readings in `test_workspace_probe.py`.
    at 5 ms it needn't be. The tree match only needs the parents of the few active-session pids, so Swift needn't
    list every process for it.
 
-## Re-run for Francis (only what's left)
+## Second re-run for Francis (only what's left)
 
 Start the command at the top, do each step for about a minute, and note when each starts. Each should be right
 **within 10 s**. Then send `spikes/workspace/results/readings.log` (content-free).
 
 | # | Do | Expect on that monitor |
 |---|---|---|
-| 1 | A film in the browser made full screen with **F11**, then with the **player's own full-screen button** | `immersive`, `fullscreen` (the line shows `zoomed=1 caption=0` if it was maximised first), never `sharing` |
-| 2 | Netflix, full screen | `immersive`, `fullscreen` |
-| 3 | A game (a native one if you have it, not in the browser) | `immersive`, `fullscreen` or `d3d`, never `sharing` |
-| 4 | If you have a second monitor: the film full screen there, then click into a window on the first and type | monitor 2 stays `immersive`; monitor 1 `working` |
-| 5 | Leave a normal window untouched for 2½ min | `working`, then `free`, `no_input_2m` after 2 min (+5 s) |
+| 1 | Sudoku, full screen, and play it | `immersive`, `fullscreen` (or `busy,near_full`), not `working`. The line's `pick`, `fg`, `run` and `best` show which window was measured; `run=2 best=1` would confirm the strip-above-the-game cause |
+| 2 | A film full screen on **monitor 2**, then click into a window on monitor 1 and type | monitor 2 stays `immersive`; monitor 1 `working` |
+| 3 | Optional: a native (non-browser, non-Store) game | `immersive`, `fullscreen` or `d3d` |

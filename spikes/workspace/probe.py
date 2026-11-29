@@ -32,7 +32,7 @@ NEAR_IDLE_S = 20.0  # a near-full window with sound needs this long without inpu
 NEAR_FRACTION = 0.8  # of the monitor's work area
 ENTER_S = 5.0  # a context must hold this long to take effect
 LEAVE_IMMERSIVE_S = 10.0  # Immersive must be gone this long to end
-QUNS_BUSY, QUNS_D3D, QUNS_PRESENTATION = 2, 3, 4  # SHQueryUserNotificationState
+QUNS_BUSY, QUNS_D3D, QUNS_PRESENTATION, QUNS_APP = 2, 3, 4, 7  # SHQueryUserNotificationState
 
 
 # --- Pure part: classification and hysteresis (tested in tests/unit/test_workspace_probe.py) -----------------------
@@ -47,7 +47,7 @@ class Reading:
     audio: bool = False  # the window's process (or a child of it) has an active audio session
     desktop: bool = False  # the front window is Progman/WorkerW
     d3d: bool = False  # SHQueryUserNotificationState says D3D full screen, and this is the foreground's monitor
-    busy: bool = False  # it says BUSY (a full-screen app, or presentation settings), and this is the foreground's monitor
+    busy: bool = False  # it says BUSY or APP (a full-screen app, or presentation settings), on the foreground's monitor
     call: bool = False
     presenting: bool = False
 
@@ -79,10 +79,21 @@ def presenting(quns: int) -> bool:
     return quns == QUNS_PRESENTATION
 
 
+def busy(quns: int) -> bool:
+    """Windows says a full-screen app is in front: BUSY, or APP (a full-screen Store app; owner re-run 15:30:50)."""
+    return quns in (QUNS_BUSY, QUNS_APP)
+
+
 def fullscreen(covers_monitor: bool, maximised: bool, caption: bool) -> bool:
     """win.rs's rectangle test, less a maximised window with a title bar: with an auto-hidden taskbar a maximised
     Word covers the monitor too. Chromium's full screen keeps WS_MAXIMIZE and drops WS_CAPTION, so it still counts."""
     return covers_monitor and not (maximised and caption)
+
+
+def leading_run(zorder: list[tuple[int, int]]) -> list[int]:
+    """The front app's windows: from the monitor's front window down the z-order, ``(hwnd, app pid)`` pairs, the
+    windows until the first one from another app. A Store game's ad strip sits above its full-screen window."""
+    return [h for h, pid in zorder[: next((i for i, (_, p) in enumerate(zorder) if p != zorder[0][1]), len(zorder))]]
 
 
 @dataclass
@@ -163,21 +174,58 @@ class Windows:
         self.u.GetMonitorInfoW(wt.HANDLE(mon), ctypes.byref(mi))
         return mi
 
-    def desktop(self, hwnd: int) -> bool:
+    def kind(self, hwnd: int) -> str:
+        """``desktop``, ``frame`` (a Store app's ApplicationFrameWindow), ``core`` (its CoreWindow) or ``app``. The
+        class name is compared here and dropped; only this word is kept."""
         buf = ctypes.create_unicode_buffer(32)
         self.u.GetClassNameW(wt.HWND(hwnd), buf, 32)
-        return buf.value in ("Progman", "WorkerW")
+        return {"Progman": "desktop", "WorkerW": "desktop", "ApplicationFrameWindow": "frame",
+                "Windows.UI.Core.CoreWindow": "core"}.get(buf.value, "app")
 
-    def _candidate(self, hwnd: int, fg: int) -> bool:
+    def desktop(self, hwnd: int) -> bool:
+        return self.kind(hwnd) == "desktop"
+
+    def skip(self, hwnd: int, fg: int) -> str:
+        """Why this window can't be a monitor's front window, or ``""``."""
         h = wt.HWND(hwnd)
-        if not self.u.IsWindowVisible(h) or self.u.IsIconic(h):
-            return False
+        if not self.u.IsWindowVisible(h):
+            return "hidden"
+        if self.u.IsIconic(h):
+            return "minimised"
         ex = self.u.GetWindowLongPtrW(h, self.GWL_EXSTYLE)
-        if ex & self.WS_EX_TOOLWINDOW or (ex & self.WS_EX_TOPMOST and hwnd != fg):
-            return False  # taskbars, Swift's own overlay, picture-in-picture
+        if ex & self.WS_EX_TOOLWINDOW:
+            return "tool"  # taskbars, Swift's own overlay
+        if ex & self.WS_EX_TOPMOST and hwnd != fg:
+            return "topmost"  # picture-in-picture
         cloaked = ctypes.c_int()
         self.dwm.DwmGetWindowAttribute(h, self.DWMWA_CLOAKED, ctypes.byref(cloaked), 4)
-        return not cloaked.value
+        return "cloaked" if cloaked.value else ""
+
+    def _candidate(self, hwnd: int, fg: int) -> bool:
+        return not self.skip(hwnd, fg)
+
+    def app_pid(self, hwnd: int) -> int:
+        """The process behind a window: for a Store app's frame (owned by ApplicationFrameHost), its CoreWindow's."""
+        if self.kind(hwnd) == "frame":
+            core = self.u.FindWindowExW(wt.HWND(hwnd), None, "Windows.UI.Core.CoreWindow", None)
+            if core:
+                return self.pid(core)
+        return self.pid(hwnd)
+
+    def app_windows(self, front: int, mon: int, fg: int) -> list[int]:
+        """``front`` and the windows below it on ``mon`` that belong to the same app (``leading_run``). The
+        foreground counts even when it's a tool or topmost window, as long as it's visible and not cloaked."""
+        zorder, h = [], front
+        while h:
+            if self.u.MonitorFromWindow(h, 2) == mon and (
+                    self._candidate(h, fg) or (h == fg and self.skip(h, fg) in ("tool", "topmost"))):
+                if self.kind(h) == "desktop":
+                    break
+                zorder.append((h, self.app_pid(h)))
+                if zorder[-1][1] != zorder[0][1]:
+                    break
+            h = self.u.GetWindow(h, self.GW_HWNDNEXT)
+        return leading_run(zorder)
 
     def front_windows(self, mons: list[int]) -> tuple[int | None, dict[int, int]]:
         """The foreground window, and each monitor's front window: the foreground on its own monitor, otherwise the
@@ -348,16 +396,24 @@ def main() -> None:
         fg_mon = win.u.MonitorFromWindow(fg, 2) if fg else None
         for n, mon in enumerate(mons, 1):
             mi, h = win.info(mon), front.get(mon)
-            r = win.rect(h) if h else RECT()
+            m = mi.rcMonitor
             desk = bool(h) and win.desktop(h)
             window = bool(h) and not desk
-            match = audio_match(win.pid(h), active, procs) if window else "-"
-            m = mi.rcMonitor
-            zoomed = window and bool(win.u.IsZoomed(wt.HWND(h)))
-            caption = window and win.u.GetWindowLongPtrW(wt.HWND(h), -16) & 0xC00000 == 0xC00000  # WS_CAPTION
-            # Geometry only, to explain a wrong reading: the window's distance inside each monitor edge, in pixels.
+            # The front app's largest window on this monitor stands for it (an ad strip may sit above a game).
+            run = win.app_windows(h, mon, fg or 0) if window else []
+            best = max(run, key=lambda w: overlap(win.rect(w), m)) if run else h
+            r = win.rect(best) if best else RECT()
+            match = audio_match(win.app_pid(h), active, procs) if window else "-"
+            zoomed = window and bool(win.u.IsZoomed(wt.HWND(best)))
+            caption = window and win.u.GetWindowLongPtrW(wt.HWND(best), -16) & 0xC00000 == 0xC00000  # WS_CAPTION
+            # Geometry and window roles only, to explain a wrong reading. gap: the measured window's distance inside
+            # each monitor edge, in pixels. pick: the front window's kind. fg: where the foreground window went.
+            fg_note = ("none" if not fg else "front" if fg == h else f"skip:{win.skip(fg, fg) or 'other'}"
+                       if win.u.MonitorFromWindow(fg, 2) == mon else "elsewhere")
             geo = (f"zoomed={zoomed:d} caption={caption:d} "
-                   f"gap={r.left - m.left},{r.top - m.top},{m.right - r.right},{m.bottom - r.bottom}") if window else ""
+                   f"gap={r.left - m.left},{r.top - m.top},{m.right - r.right},{m.bottom - r.bottom} "
+                   f"pick={win.kind(h)} fg={fg_note} run={len(run)} best={run.index(best) if run else 0}"
+                   ) if window else f"fg={fg_note}"
             out.append((n, Reading(
                 idle_s=idle,
                 fullscreen=window and fullscreen(covers(r, m), zoomed, caption),
@@ -365,7 +421,7 @@ def main() -> None:
                 audio=match in ("pid", "tree"),
                 desktop=desk,
                 d3d=quns.value == QUNS_D3D and mon == fg_mon,
-                busy=quns.value == QUNS_BUSY and mon == fg_mon,
+                busy=busy(quns.value) and mon == fg_mon,
                 call=call,
                 presenting=presenting(quns.value),
             ), match, geo))

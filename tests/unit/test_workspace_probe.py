@@ -56,6 +56,30 @@ def test_a_maximised_window_with_a_title_bar_is_not_full_screen() -> None:
     assert not probe.fullscreen(covers_monitor=False, maximised=False, caption=False)
 
 
+def test_owner_rerun_full_screen_store_game_reads_immersive_while_played() -> None:
+    # Re-run 15:31:06: Sudoku (Store app) full screen, constant input. Logged flags=audio,busy, audio_match=pid,
+    # quns=2, gap=0,976,0,0: the probe measured a 1920x104 strip, so as logged it read Working.
+    as_logged = R(idle_s=0, audio=True, busy=probe.busy(2))
+    assert classify(as_logged) == (probe.WORKING, ["typing"])
+    # Measured on the app's largest window, it covers the monitor: full screen beats typing.
+    assert classify(R(idle_s=0, fullscreen=True, audio=True, busy=True)) == (probe.IMMERSIVE, ["fullscreen"])
+    # Near-full with Windows' full-screen state beats typing too.
+    assert classify(R(idle_s=0, near_full=True, busy=probe.busy(7))) == (probe.IMMERSIVE, ["busy", "near_full"])
+
+
+def test_busy_and_app_mean_a_full_screen_app() -> None:
+    assert probe.busy(2) and probe.busy(7)  # 15:30:50 read quns=7 (QUNS_APP) for the Store game
+    assert not probe.busy(3) and not probe.busy(4) and not probe.busy(5)
+
+
+def test_the_front_app_is_the_run_of_its_windows_from_the_top() -> None:
+    strip, game, browser, other = 1, 2, 3, 4
+    assert probe.leading_run([(strip, 50), (game, 50), (browser, 60), (other, 50)]) == [strip, game]
+    assert probe.leading_run([(browser, 60), (strip, 50)]) == [browser]
+    assert probe.leading_run([(strip, 50)]) == [strip]
+    assert probe.leading_run([]) == []
+
+
 def test_a_film_in_a_maximised_window_needs_sound_and_20_s_without_input() -> None:
     assert classify(R(idle_s=25, near_full=True, audio=True)) == (probe.IMMERSIVE,
                                                                   ["near_full", "audio", "no_input_20s"])

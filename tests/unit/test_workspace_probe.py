@@ -17,16 +17,43 @@ R, classify = probe.Reading, probe.classify
 
 def test_recorded_on_this_pc_a_full_screen_chromium_app_is_immersive_not_sharing() -> None:
     # 2026-11-29 14:24:47: flags=fullscreen,near_full,audio idle=74s quns=2 (BUSY, explained by the full screen).
-    r = R(idle_s=74, fullscreen=True, near_full=True, audio=True, presenting=probe.presenting(2, fg_fullscreen=True))
+    r = R(idle_s=74, fullscreen=True, near_full=True, audio=True, busy=True, presenting=probe.presenting(2))
     assert classify(r) == (probe.IMMERSIVE, ["fullscreen"])
 
 
-def test_busy_is_presenting_only_without_a_full_screen_window() -> None:
-    assert probe.presenting(4, fg_fullscreen=True)
-    assert probe.presenting(2, fg_fullscreen=False)
-    assert not probe.presenting(2, fg_fullscreen=True)
-    assert not probe.presenting(3, fg_fullscreen=False)  # D3D is Immersive, not Sharing
-    assert not probe.presenting(5, fg_fullscreen=False)  # ACCEPTS_NOTIFICATIONS
+def test_owner_run_full_screen_films_read_immersive_not_sharing() -> None:
+    # Owner run 14:41:34, 14:46:31, 14:54:48: flags=near_full,audio quns=2, idle 1-43 s. They read Sharing.
+    for idle in (1, 7, 43):
+        r = R(idle_s=idle, near_full=True, audio=True, busy=True, presenting=probe.presenting(2))
+        assert classify(r) == (probe.IMMERSIVE, ["busy", "near_full"])
+
+
+def test_owner_run_a_busy_blink_while_typing_stays_working() -> None:
+    # Owner run 14:38:42: flags=audio quns=2 idle=0s, one poll between quns=5 polls.
+    r = R(idle_s=0, audio=True, busy=True, presenting=probe.presenting(2))
+    assert classify(r) == (probe.WORKING, ["typing"])
+
+
+def test_owner_run_maximised_film_word_and_desktop() -> None:
+    # 14:39:26 maximised film (audio_match=tree), 14:41:00 typing in a maximised window, 14:53:26 Win+D; all quns=5.
+    assert classify(R(idle_s=20, near_full=True, audio=True)) == (probe.IMMERSIVE,
+                                                                  ["near_full", "audio", "no_input_20s"])
+    assert classify(R(idle_s=0, near_full=True)) == (probe.WORKING, ["typing"])
+    assert classify(R(idle_s=0, desktop=True)) == (probe.FREE, ["desktop"])
+
+
+def test_only_presentation_mode_is_presenting() -> None:
+    assert probe.presenting(4)
+    assert not probe.presenting(2)  # BUSY: any full-screen app
+    assert not probe.presenting(3)  # D3D: a game
+    assert not probe.presenting(5)  # ACCEPTS_NOTIFICATIONS
+
+
+def test_a_maximised_window_with_a_title_bar_is_not_full_screen() -> None:
+    assert probe.fullscreen(covers_monitor=True, maximised=False, caption=False)  # a player's own full screen
+    assert probe.fullscreen(covers_monitor=True, maximised=True, caption=False)  # Chromium F11 from maximised
+    assert not probe.fullscreen(covers_monitor=True, maximised=True, caption=True)  # Word, auto-hidden taskbar
+    assert not probe.fullscreen(covers_monitor=False, maximised=False, caption=False)
 
 
 def test_a_film_in_a_maximised_window_needs_sound_and_20_s_without_input() -> None:

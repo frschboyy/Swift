@@ -21,7 +21,7 @@ import ctypes
 import sys
 import time
 from ctypes import wintypes as wt
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 
 FREE, WORKING, IMMERSIVE, SHARING = "free", "working", "immersive", "sharing"
@@ -32,7 +32,7 @@ NEAR_IDLE_S = 20.0  # a near-full window with sound needs this long without inpu
 NEAR_FRACTION = 0.8  # of the monitor's work area
 ENTER_S = 5.0  # a context must hold this long to take effect
 LEAVE_IMMERSIVE_S = 10.0  # Immersive must be gone this long to end
-QUNS_D3D = 3  # RUNNING_D3D_FULL_SCREEN; BUSY (2) and PRESENTATION_MODE (4): see presenting()
+QUNS_BUSY, QUNS_D3D, QUNS_PRESENTATION = 2, 3, 4  # SHQueryUserNotificationState
 
 
 # --- Pure part: classification and hysteresis (tested in tests/unit/test_workspace_probe.py) -----------------------
@@ -47,6 +47,7 @@ class Reading:
     audio: bool = False  # the window's process (or a child of it) has an active audio session
     desktop: bool = False  # the front window is Progman/WorkerW
     d3d: bool = False  # SHQueryUserNotificationState says D3D full screen, and this is the foreground's monitor
+    busy: bool = False  # it says BUSY (a full-screen app, or presentation settings), and this is the foreground's monitor
     call: bool = False
     presenting: bool = False
 
@@ -58,6 +59,8 @@ def classify(r: Reading) -> tuple[str | None, list[str]]:
         return SHARING, [c for c, on in (("call", r.call), ("presenting", r.presenting)) if on]
     if r.fullscreen or r.d3d:
         return IMMERSIVE, ["fullscreen"] if r.fullscreen else ["d3d"]
+    if r.busy and r.near_full:  # Windows calls it full screen; BUSY alone also blinks while typing (owner run 14:38:42)
+        return IMMERSIVE, ["busy", "near_full"]
     if r.near_full and r.audio and r.idle_s >= NEAR_IDLE_S:
         return IMMERSIVE, ["near_full", "audio", "no_input_20s"]
     if r.desktop:
@@ -69,11 +72,17 @@ def classify(r: Reading) -> tuple[str | None, list[str]]:
     return None, ["between"]
 
 
-def presenting(quns: int, fg_fullscreen: bool) -> bool:
-    """Sharing from SHQueryUserNotificationState: presentation mode, or BUSY when no full-screen window explains it.
-    BUSY means "a full-screen app is running or presentation settings are on", so a full-screen film reads BUSY;
-    calls.py counts BUSY and D3D as presenting, which would make every full-screen film Sharing."""
-    return quns == 4 or (quns == 2 and not fg_fullscreen)
+def presenting(quns: int) -> bool:
+    """Sharing from SHQueryUserNotificationState: presentation mode only. BUSY is what Windows reports for any
+    full-screen app (every full-screen film in the owner run, 2026-11-29), and D3D is a game: both are Immersive.
+    calls.py's ``_PRESENTING = {2, 3, 4}`` would make them Sharing."""
+    return quns == QUNS_PRESENTATION
+
+
+def fullscreen(covers_monitor: bool, maximised: bool, caption: bool) -> bool:
+    """win.rs's rectangle test, less a maximised window with a title bar: with an auto-hidden taskbar a maximised
+    Word covers the monitor too. Chromium's full screen keeps WS_MAXIMIZE and drops WS_CAPTION, so it still counts."""
+    return covers_monitor and not (maximised and caption)
 
 
 @dataclass
@@ -320,7 +329,7 @@ def main() -> None:
     print(f"# audio setup {1000 * (time.perf_counter() - t):.1f} ms, {len(audio._managers)} output device(s)")
     holds: dict[int, Hysteresis] = {}
 
-    def poll() -> tuple[list[tuple[int, Reading, str]], dict[str, float]]:
+    def poll() -> tuple[list[tuple[int, Reading, str, str]], dict[str, float]]:
         t0 = time.perf_counter()
         mons = win.monitors()
         fg, front = win.front_windows(mons)
@@ -337,27 +346,29 @@ def main() -> None:
         active = audio.active_pids()  # read every poll here to answer §5.3; Swift would gate it (§5.2 Cost)
         out = []
         fg_mon = win.u.MonitorFromWindow(fg, 2) if fg else None
-        fg_full = False
         for n, mon in enumerate(mons, 1):
             mi, h = win.info(mon), front.get(mon)
             r = win.rect(h) if h else RECT()
             desk = bool(h) and win.desktop(h)
             window = bool(h) and not desk
             match = audio_match(win.pid(h), active, procs) if window else "-"
-            # A maximised window isn't full screen, though with an auto-hidden taskbar it covers the monitor.
-            full = window and covers(r, mi.rcMonitor) and not win.u.IsZoomed(wt.HWND(h))
-            fg_full |= full and mon == fg_mon
+            m = mi.rcMonitor
+            zoomed = window and bool(win.u.IsZoomed(wt.HWND(h)))
+            caption = window and win.u.GetWindowLongPtrW(wt.HWND(h), -16) & 0xC00000 == 0xC00000  # WS_CAPTION
+            # Geometry only, to explain a wrong reading: the window's distance inside each monitor edge, in pixels.
+            geo = (f"zoomed={zoomed:d} caption={caption:d} "
+                   f"gap={r.left - m.left},{r.top - m.top},{m.right - r.right},{m.bottom - r.bottom}") if window else ""
             out.append((n, Reading(
                 idle_s=idle,
-                fullscreen=full,
+                fullscreen=window and fullscreen(covers(r, m), zoomed, caption),
                 near_full=window and overlap(r, mi.rcWork) >= NEAR_FRACTION,
                 audio=match in ("pid", "tree"),
                 desktop=desk,
                 d3d=quns.value == QUNS_D3D and mon == fg_mon,
+                busy=quns.value == QUNS_BUSY and mon == fg_mon,
                 call=call,
-            ), match))
-        sharing = presenting(quns.value, fg_full)
-        out = [(n, replace(r, presenting=sharing), m) for n, r, m in out]
+                presenting=presenting(quns.value),
+            ), match, geo))
         t3 = time.perf_counter()
         return out, {"win_ms": 1000 * (t1 - t0), "call_ms": 1000 * (t2 - t1), "audio_ms": 1000 * (t3 - t2),
                      "quns": quns.value}
@@ -387,15 +398,16 @@ def main() -> None:
             started = time.monotonic()
             readings, cost = poll()
             now = time.monotonic()
-            for n, r, match in readings:
+            for n, r, match, geo in readings:
                 raw, reasons = classify(r)
                 hold = holds.setdefault(n, Hysteresis())
                 changed = hold.step(raw, now)
-                flags = ",".join(f for f in ("fullscreen", "near_full", "audio", "desktop", "d3d", "call", "presenting")
+                flags = ",".join(f for f in ("fullscreen", "near_full", "audio", "desktop", "d3d", "busy", "call",
+                                                  "presenting")
                                  if getattr(r, f)) or "-"
                 emit(f"mon={n} ctx={hold.current or '-'} raw={raw or '-'} reasons={','.join(reasons)} "
                      f"idle={r.idle_s:.0f}s flags={flags} audio_match={match} quns={cost['quns']} "
-                     f"win_ms={cost['win_ms']:.1f} call_ms={cost['call_ms']:.1f} audio_ms={cost['audio_ms']:.1f}")
+                     f"{geo} win_ms={cost['win_ms']:.1f} call_ms={cost['call_ms']:.1f} audio_ms={cost['audio_ms']:.1f}")
                 if changed:
                     emit(f"CHANGE mon={n} context={hold.current} reasons={','.join(reasons)}")
             time.sleep(max(0.0, POLL_S - (time.monotonic() - started)))

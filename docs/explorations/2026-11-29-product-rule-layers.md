@@ -330,4 +330,18 @@ severity field is question 8.
 
 ### 7a. Francis's answers
 
-Not answered yet.
+Francis answered all eight on 2026-11-29, each with the recommendation:
+
+1. **Layers:** yes, restructure `action-authority.md` into the four layers, with no change in behaviour.
+2. **Invariants:** I1-I8 accepted; "typed words never approve" and "paying: a gesture only" stay pinned interaction
+   rules.
+3. **Authorised scope:** yes, a card showing bounds meets "covers exactly what its card showed" when every covered
+   action can be undone. An ADR follows the W2 file tools.
+4. **Tests in a task:** one level-3 card per run, with a short "again?" card for the same exact command.
+5. **Recycle Bin moves:** decision 7 stays; a scope never covers a delete.
+6. **Web fetches during a scope:** an address not from the owner's words asks while a scope is active.
+7. **While away:** covered actions continue; whatever asks waits.
+8. **Severities:** S1-S3 are used in reviews and mapped onto `findings.yaml`'s existing severity field.
+
+None of this is built. Each item that changes behaviour (3, 6, 7) still needs its own change, reviewed by another
+author as a product-rule change; 1 and 8 are documentation work.

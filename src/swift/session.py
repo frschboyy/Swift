@@ -798,7 +798,7 @@ class Session:
         # before it was that request, or over it.
         self._mic_free_at = 0.0
         # The hotkey is held: a capture after "hey Swift" then ends when it is released, not at a pause.
-        self._ptt_held = False
+        self._ptt_held = 0.0  # when the hotkey went down (``clock.now()``); 0: not held
         # Swift's workflow tools (ADR-010); None: providers get none.
         self.tools = tools
         # How long Swift's own confirm cards (the gateway's) wait for an answer.
@@ -1635,10 +1635,10 @@ class Session:
             case "ptt" if msg.data["state"] == "down":
                 self.speaker.stop()  # the owner wants to talk: Swift stops at once
                 self._talking(math.inf)  # the hotkey isn't the owner typing in the document
-                self._ptt_held = True
+                self._ptt_held = clock.now()  # before anything it starts (a summon lifting a hold: review 695cdfbb #3)
                 await self._start_voice()
             case "ptt":
-                self._ptt_held = False
+                self._ptt_held = 0.0
                 self._talking(clock.now() + 1.0)
                 if self._released is not None:
                     self._released.set()
@@ -3698,7 +3698,7 @@ class Session:
             return
         if self.speech_replies != "never" and not self._away:
             self._speak(spoken(self.system.due_text(item, missed)))  # nobody asked by voice, but it should be heard
-        self._due.append((item, missed, self._away))
+        self._due.append((item, missed, self._hold_why == "away"))  # a call or a film isn't "while you were away"
         await self._kick_due()
 
     def _due_blocked(self) -> str | None:
@@ -4643,7 +4643,7 @@ class Session:
 
     async def _answer_by_voice(self, request_id: str) -> None:
         """Push-to-talk on an open confirm card: approve, reject, or stop the run."""
-        entry, pressed = self._approval(request_id), clock.now()
+        entry, pressed = self._approval(request_id), self._ptt_held or clock.now()
         assert entry is not None and self._record is not None
         capture: dict[str, Any] = {"id": f"{self._record['id']}-c{len(entry.get('heard', [])) + 1}"}
 

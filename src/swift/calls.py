@@ -150,9 +150,11 @@ class CallWatch:
 
     def __init__(self, probe: Probe, on_change: Callable[[bool, float], Awaitable[None]], *,
                  clock: Callable[[], float] = time.time, out_s: float = OUT_S, probe_s: float = PROBE_S,
-                 what: str = "call") -> None:
+                 what: str = "call", in_s: float = 0.0) -> None:
         self.probe = probe
         self.what = what  # the log's name for it: "call", or "workspace" (workspace.WatchProbe)
+        self.in_s = in_s  # on only after this long on (a call: at once; watching: 5 s, so one poll doesn't hold)
+        self._on: float | None = None  # when the probe first said on, in this run of ons
         self.on_change = on_change
         self.clock = clock
         self.out_s = out_s
@@ -183,14 +185,17 @@ class CallWatch:
         now = self.clock()
         if now_on:
             self._quiet = None
-            if not self.in_call:
+            self._on = now if self._on is None else self._on
+            if not self.in_call and now - self._on >= self.in_s:
                 self.in_call, self._since = True, now
                 await self.on_change(True, 0.0)
-        elif self.in_call:
-            self._quiet = now if self._quiet is None else self._quiet
-            if now - self._quiet >= self.out_s:
-                self.in_call = False
-                await self.on_change(False, self._quiet - self._since)
+        else:
+            self._on = None
+            if self.in_call:
+                self._quiet = now if self._quiet is None else self._quiet
+                if now - self._quiet >= self.out_s:
+                    self.in_call = False
+                    await self.on_change(False, self._quiet - self._since)
 
     async def run(self, every_s: float = POLL_S) -> None:
         while True:

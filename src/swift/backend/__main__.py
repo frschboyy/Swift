@@ -38,7 +38,7 @@ from swift.executors.quick import QuickModel
 from swift.ipc.server import OverlayServer
 from swift.attention import Attention
 from swift.calls import CallWatch, WindowsProbe as WindowsCallProbe
-from swift.workspace import LEAVE_IMMERSIVE_S, WatchProbe
+from swift.workspace import ENTER_S, LEAVE_IMMERSIVE_S, WatchProbe
 from swift.lifecycle import Lifecycle
 from swift.memory import Store
 from swift.clear_answers import ClearAnswers, ClearRecordings
@@ -567,7 +567,7 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
     # ADR-023 stage 2: a film or game on the foreground's monitor holds like a call (workspace.py). Holding is the
     # safe side (nothing held can be approved), so it is on; the visibility setting that can turn it off is stage 5.
     lifecycle.workspace_watch = asyncio.create_task(
-        CallWatch(WatchProbe(), lifecycle.set_watching, out_s=LEAVE_IMMERSIVE_S, what="workspace").run())
+        CallWatch(WatchProbe(), lifecycle.set_watching, out_s=LEAVE_IMMERSIVE_S, in_s=ENTER_S, what="workspace").run())
     session.on_open_held = lifecycle.lift_call  # the owner opened the held card: shown for this call or this film
     if classifier is not None:
         classifier.start_loading()

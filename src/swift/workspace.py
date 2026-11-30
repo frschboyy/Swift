@@ -407,6 +407,8 @@ class WatchProbe:
         import comtypes
         import psutil
 
+        # shortcut: COM stays initialised on asyncio's shared worker threads (review 695cdfbb #8); nothing in src
+        # conflicts today. A one-thread executor for the probe if anything else needs those threads in another mode.
         comtypes.CoInitialize()  # this pool thread's apartment; a second call only adds a reference
         audio = getattr(_local, "audio", None) or Audio()
         _local.audio = audio

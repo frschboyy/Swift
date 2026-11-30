@@ -157,7 +157,7 @@ Rows are the kinds of thing Swift shows; columns are the contexts. "Asked" means
 
 - **Leaving Immersive or Sharing** releases what was held, **one at a time**, oldest OK card first. Swift shows the first as a card if the context is now Free, or a pill if Working, and the rest wait in the launcher. A "While you were watching: 1 needs your OK, 2 ready" notice sums them up, as ADR-014 §4 plans for coming back from away.
 - **Idle** (Free with no input for 10 min, presence `idle`): Swift may bring forward Ready answers and show the summary notice. It still never shows two cards at once.
-- **Summoning** (the hotkey, the wake phrase, a click on the orb or launcher) lifts the context for that request until it ends, as `lift_call` does for a call.
+- **Summoning** (the hotkey, the wake phrase, typing, an answer) lifts the hold until the next film or game (stage 2, `Lifecycle.owner_here`). It was "for that request until it ends"; until the next film is simpler and errs on showing to an owner who just talked to Swift.
 
 ## 7. Notifications: three tiers
 
@@ -298,11 +298,17 @@ checks `workspace-stage2-1`, `-2`):
   foreground window's monitor only, and reads the audio sessions only for a near-full window with 20 s without input.
 - Watching uses the call hold (`calls.CallWatch`, `Lifecycle.set_watching`, `Session.hold_cards(…, "watching")`):
   OK cards and due cards are held and their countdowns stop, questions go to the stack, the overlay shows the moon
-  pill ("Holding N while you watch") and hides the stack, and "While you were watching" sums up after. It turns on at
-  once and ends 10 s after the film or game (§5.1 asked 5 s to begin: the call watch's on-at-once is kept, since
-  holding is the safe side).
+  pill ("Holding N while you watch") and hides the stack, and "While you were watching" sums up after. It begins
+  after 5 s of watching and ends 10 s after (§5.1), so one reading doesn't move Swift's open question to the stack
+  (review 695cdfbb #2).
+- Review 695cdfbb (another author): pass with nits on the product rule. Fixed: the hotkey's press time is taken as the
+  key goes down, before a summon can lift the hold (#3); 5 s to begin (#2); a due item held by a call or a film no
+  longer says "While you were away" (#6); locked during a film, the tray says locked (#9). Open: a full-screen
+  slideshow may read BUSY, so it would be watching (lifted by talking) rather than a presentation (#1, Francis); RCR-04
+  (what is heard can reject, stop or change a hidden card) now also hears a film's sound (#4, an open finding); COM
+  stays initialised on the shared worker threads (#8).
 - Asking Swift something (the hotkey, the wake phrase, typing) lifts the watching hold until the next film
-  (`Session._summoned`, `Lifecycle.summoned`). A yes said in the same hotkey press doesn't approve the card it brings
+  (`Lifecycle.owner_here` and `summoned`, through `Session.on_owner`). A yes said in the same hotkey press doesn't approve the card it brings
   back (`onscreen.card`'s said-before-drawn check). A call's hold isn't lifted by asking, as before.
 - Only "away" forgets what was said; a call and watching keep it (Q8). A lock during a call still forgets.
 - `calls._PRESENTING` is presentation mode only: Windows' BUSY and D3D are any full-screen app (spike finding 1).

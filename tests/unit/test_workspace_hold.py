@@ -14,6 +14,7 @@ from test_corrections import make
 from test_review_rcs01_doors import _card, _door, _end, _hotkey, _say
 
 from swift import calls
+from swift.calls import CallWatch
 from swift.attention import Attention
 from swift.ipc.protocol import Message
 from swift.lifecycle import Lifecycle
@@ -194,3 +195,39 @@ async def test_an_ok_arriving_while_watching_is_a_pill_not_a_card_and_comes_back
     await session.handle(Message("confirm.reply", {"request_id": out.last("confirm.request")["request_id"], "decision": "reject"}))
     await finish(session)
     assert calendar.created == []
+
+
+# ---- review 695cdfbb ------------------------------------------------------------------------------------------
+
+
+async def test_one_watching_poll_does_not_hold_it_takes_five_seconds() -> None:
+    """#2: a single Immersive reading (alt-tab through a game) mustn't hold, or Swift's open question goes to the stack."""
+    from test_calls import Clock, FakeProbe
+
+    probe, clock, changes = FakeProbe(), Clock(), []
+
+    async def on_change(on: bool, seconds: float) -> None:
+        changes.append(on)
+
+    watch = CallWatch(probe, on_change, clock=clock, in_s=5.0, out_s=10.0, what="workspace")
+    probe.on = True
+    await watch.poll()
+    clock.t += 2
+    probe.on = False
+    await watch.poll()  # one poll: nothing
+    probe.on = True
+    for _ in range(3):
+        await watch.poll()
+        clock.t += 2
+    assert changes == []  # 4 s on so far
+    await watch.poll()
+    assert changes == [True]
+
+
+async def test_watching_is_not_said_while_the_screen_is_locked() -> None:
+    """#9: locked during a film, the tray says locked, not watching."""
+    life, _holds, sent = _life()
+    await life.set_watching(True, 0)
+    life.monitor.state = "away"  # type: ignore[union-attr]
+    await life.announce()
+    assert "watching" not in sent[-1].data

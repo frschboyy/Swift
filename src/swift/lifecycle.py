@@ -322,7 +322,8 @@ class Lifecycle:
                 # Modes §3: the tray says so (sent only while on).
                 **({"asking": True} if asking.is_on(getattr(self.session, "memories", None)) else {}),
                 **({"call": True} if self.holding_call else {}),  # A3: holding while on a call (sent only while on)
-                **({"watching": True} if self.holding_watch and not self.holding_call else {}),  # ADR-023 stage 2
+                # ADR-023 stage 2; locked or away says that instead (review 695cdfbb #9)
+                **({"watching": True} if self._why() == (True, "watching") else {}),
             )
         )
         if self.glance:

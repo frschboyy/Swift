@@ -80,6 +80,18 @@ def test_the_front_app_is_the_run_of_its_windows_from_the_top() -> None:
     assert probe.leading_run([]) == []
 
 
+def test_input_counts_only_on_the_foreground_monitor() -> None:
+    assert probe.monitor_idle(0, foreground_here=True) == 0
+    away = probe.monitor_idle(0, foreground_here=False)
+    # Final run 04:19:45: typing on monitor 1; monitor 2's near-full window read Working with the global idle.
+    assert classify(R(idle_s=0, near_full=True)) == (probe.WORKING, ["typing"])
+    assert classify(R(idle_s=away, near_full=True)) == (probe.FREE, ["no_input_2m"])
+    # A maximised film there, with sound, stays Immersive; a full-screen one does whatever the idle.
+    assert classify(R(idle_s=away, near_full=True, audio=True)) == (probe.IMMERSIVE,
+                                                                    ["near_full", "audio", "no_input_20s"])
+    assert classify(R(idle_s=away, fullscreen=True)) == (probe.IMMERSIVE, ["fullscreen"])
+
+
 def test_a_film_in_a_maximised_window_needs_sound_and_20_s_without_input() -> None:
     assert classify(R(idle_s=25, near_full=True, audio=True)) == (probe.IMMERSIVE,
                                                                   ["near_full", "audio", "no_input_20s"])

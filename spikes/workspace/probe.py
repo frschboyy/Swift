@@ -79,6 +79,12 @@ def presenting(quns: int) -> bool:
     return quns == QUNS_PRESENTATION
 
 
+def monitor_idle(idle_s: float, foreground_here: bool) -> float:
+    """Input belongs to the foreground window's monitor; the others count as idle (final run 2026-11-30 04:19:43:
+    typing on monitor 1 turned monitor 2's maximised game Working). Unknown foreground: input counts everywhere."""
+    return idle_s if foreground_here else float("inf")
+
+
 def busy(quns: int) -> bool:
     """Windows says a full-screen app is in front: BUSY, or APP (a full-screen Store app; owner re-run 15:30:50)."""
     return quns in (QUNS_BUSY, QUNS_APP)
@@ -415,7 +421,7 @@ def main() -> None:
                    f"pick={win.kind(h)} fg={fg_note} run={len(run)} best={run.index(best) if run else 0}"
                    ) if window else f"fg={fg_note}"
             out.append((n, Reading(
-                idle_s=idle,
+                idle_s=monitor_idle(idle, fg_mon is None or mon == fg_mon),
                 fullscreen=window and fullscreen(covers(r, m), zoomed, caption),
                 near_full=window and overlap(r, mi.rcWork) >= NEAR_FRACTION,
                 audio=match in ("pid", "tree"),
@@ -462,7 +468,7 @@ def main() -> None:
                                                   "presenting")
                                  if getattr(r, f)) or "-"
                 emit(f"mon={n} ctx={hold.current or '-'} raw={raw or '-'} reasons={','.join(reasons)} "
-                     f"idle={r.idle_s:.0f}s flags={flags} audio_match={match} quns={cost['quns']} "
+                     f"idle={'other' if r.idle_s == float('inf') else f'{r.idle_s:.0f}s'} flags={flags} audio_match={match} quns={cost['quns']} "
                      f"{geo} win_ms={cost['win_ms']:.1f} call_ms={cost['call_ms']:.1f} audio_ms={cost['audio_ms']:.1f}")
                 if changed:
                     emit(f"CHANGE mon={n} context={hold.current} reasons={','.join(reasons)}")

@@ -1,8 +1,26 @@
 # Workspace-context spike (stage 0 of workspace-aware cards)
 
+**Stage 0 closed on 2026-11-30 by Francis**, after three owner runs (2026-11-29 14:35 and 15:30, 2026-11-30 04:12).
+
+Proven on his PC:
+- **Free, Working and Immersive** read right within 10 s: a browser film maximised (`near_full,audio,no_input_20s`)
+  and full screen (`fullscreen`), typing and maximised Word (`typing`), Win+D (`desktop`), 2 min idle (`no_input_2m`).
+- **Nothing reads Sharing** without a call or presentation mode. BUSY and APP mean a full-screen app (findings 1, 2).
+- **A browser's sound** is an active session of its audio-service child process: matching needs the process tree.
+- **A full-screen Store game** reads Immersive once the front app's largest window is measured: its front window was
+  a smaller window of the same app on top (`run=4 best=3`).
+- **Each monitor reads separately.**
+- **Cost:** about 6 ms a poll for the workspace part (windows 0.6 ms, audio 5 ms).
+
+Moved to stage 2:
+- Owner checks for a browser film on monitor 2, full screen and maximised, while Francis types on monitor 1. Neither
+  was captured.
+- Findings 1-6 below: split BUSY/D3D/APP from presenting in `calls.py`, the full-screen rule for `win.rs`, any input
+  vs keyboard, active vs audible sound, cost, and per-monitor input.
+
 Design: [`docs/explorations/2026-11-29-workspace-aware-cards.md`](../../docs/explorations/2026-11-29-workspace-aware-cards.md) §5 and §12.
 Probe: [`probe.py`](probe.py). It only reads and logs; nothing in Swift changes. Rules test:
-[`tests/unit/test_workspace_probe.py`](../../tests/unit/test_workspace_probe.py) (16 tests, from the readings below and Francis's two runs).
+[`tests/unit/test_workspace_probe.py`](../../tests/unit/test_workspace_probe.py) (17 tests, from the readings below and Francis's runs).
 
 ## How to run it
 
@@ -118,6 +136,22 @@ over. The game wasn't running afterwards, and I didn't launch it over Francis's 
 - New log fields `pick`, `fg`, `run` and `best` record which window was measured, so one minute of Sudoku settles the
   cause.
 
+## Francis's final run (2026-11-30, 04:12-04:20, two monitors)
+
+| Step | Read | Right? |
+|---|---|---|
+| Sudoku on monitor 2, typing on monitor 1 | Monitor 2 `immersive` at 04:18:51: `busy,near_full`, `audio_match=pid`, `quns=2`, `pick=app fg=skip:tool run=4 best=3` (the game was maximised: `zoomed=1 caption=1`). Monitor 1 stayed `working` | Yes |
+| A browser film on monitor 2 | Not captured: no `audio_match=tree` in the run | Moved to stage 2's owner checks |
+
+**The Sudoku cause is proven:** the monitor's front window was a smaller window of the game's own app, and the
+measured window was the largest of the 4 in the app's stack (`best=3`). Which smaller window it was isn't logged
+(most likely the ad strip seen as `gap=0,976,0,0` on 2026-11-29). The foreground window was a tool window
+(`fg=skip:tool`), passed over as the front window, as designed.
+
+At 04:19:43 focus moved to monitor 1 (quns 5). Monitor 2's raw reading went straight to `working, typing` and began
+leaving Immersive (finding 6). For that one poll monitor 2's front window was a zero-size window
+(`gap=0,0,1920,1080`); the hysteresis absorbed it, and stage 2 should skip windows with no area.
+
 ## Findings for stage 2 (not fixed in Swift)
 
 1. **BUSY and D3D are not "presenting".** Windows reports BUSY for any full-screen app in front (every full-screen
@@ -140,14 +174,13 @@ over. The game wasn't running afterwards, and I didn't launch it over Francis's 
 5. **Cost.** The workspace part is about 6 ms a poll (window 0.6 + audio 5). The audio read could be gated (§5.2), but
    at 5 ms it needn't be. The tree match only needs the parents of the few active-session pids, so Swift needn't
    list every process for it.
+6. **Idle time is PC-wide.** `GetLastInputInfo` has no monitor, so typing on monitor 1 counts as input on monitor 2
+   too (final run 04:19:43). A full-screen film on monitor 2 holds, because `fullscreen` needs no idle (tested, not
+   seen on the PC). A maximised film there reads Working while Francis types elsewhere. Rule: input counts only for the
+   foreground window's monitor; the others count as idle. **Done in the probe** (`monitor_idle`, tested; the log
+   shows `idle=other`), not seen on the PC yet. A consequence for the design: a monitor with an ordinary window and
+   no focus then reads Free, not Working, while Francis types on the other one.
 
-## Second re-run for Francis (only what's left)
+## Second re-run for Francis (done 2026-11-30)
 
-Start the command at the top, do each step for about a minute, and note when each starts. Each should be right
-**within 10 s**. Then send `spikes/workspace/results/readings.log` (content-free).
-
-| # | Do | Expect on that monitor |
-|---|---|---|
-| 1 | Sudoku, full screen, and play it | `immersive`, `fullscreen` (or `busy,near_full`), not `working`. The line's `pick`, `fg`, `run` and `best` show which window was measured; `run=2 best=1` would confirm the strip-above-the-game cause |
-| 2 | A film full screen on **monitor 2**, then click into a window on monitor 1 and type | monitor 2 stays `immersive`; monitor 1 `working` |
-| 3 | Optional: a native (non-browser, non-Store) game | `immersive`, `fullscreen` or `d3d` |
+Sudoku: done, proven above. A film on monitor 2: not captured, moved to stage 2's owner checks. A native game: not run.

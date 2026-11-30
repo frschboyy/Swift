@@ -29,3 +29,9 @@ test("A3: the digest names the call's length, marks an OK and leads with it; non
   assert.equal(d.first, "card:a");
   assert.equal(lasted(20), "under a minute");
 });
+
+test("ADR-023: watching holds the same way, in its own words", () => {
+  assert.equal(pillText({ n: 2, ok: true }, "watching"), "Holding 2 while you watch");
+  assert.equal(digest(view([ok]), 1800, "watching")!.origin, "While you were watching · 30 min");
+  assert.equal(digest(view([ok]), 1800)!.origin, "While you were in your call · 30 min");
+});

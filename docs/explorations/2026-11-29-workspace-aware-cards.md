@@ -292,7 +292,30 @@ Each stage is one branch, merged only on Francis's word, with owner checks numbe
   unless maximised with a title bar, or Windows saying a D3D game or a Store app is full screen (3, 7). BUSY alone
   doesn't count.
 
+**Stage 2, built 2026-11-30, not seen on the real PC; product-rule review pending** (`claude/workspace-stage2`; owner
+checks `workspace-stage2-1`, `-2`):
+- `src/swift/workspace.py` holds the spike's rules and readers (the spike now imports them). `WatchProbe` reads the
+  foreground window's monitor only, and reads the audio sessions only for a near-full window with 20 s without input.
+- Watching uses the call hold (`calls.CallWatch`, `Lifecycle.set_watching`, `Session.hold_cards(…, "watching")`):
+  OK cards and due cards are held and their countdowns stop, questions go to the stack, the overlay shows the moon
+  pill ("Holding N while you watch") and hides the stack, and "While you were watching" sums up after. It turns on at
+  once and ends 10 s after the film or game (§5.1 asked 5 s to begin: the call watch's on-at-once is kept, since
+  holding is the safe side).
+- Asking Swift something (the hotkey, the wake phrase, typing) lifts the watching hold until the next film
+  (`Session._summoned`, `Lifecycle.summoned`). A yes said in the same hotkey press doesn't approve the card it brings
+  back (`onscreen.card`'s said-before-drawn check). A call's hold isn't lifted by asking, as before.
+- Only "away" forgets what was said; a call and watching keep it (Q8). A lock during a call still forgets.
+- `calls._PRESENTING` is presentation mode only: Windows' BUSY and D3D are any full-screen app (spike finding 1).
+- On by default: holding is the safe side. The setting that turns it off is stage 5.
+
 **Left for later stages:**
+- **Stage 2 holds everything a call holds, not only OK cards from requests behind** (§6 shows Active for the request
+  being spoken to): asking lifts the hold instead. Answers and working cards aren't held; stage 1 keeps them off a
+  full-screen window, and stage 3's tiers make them pills.
+- **The soft chime and the 7 s top-right notice for an OK while watching (Q4), and the timer's corner notice (Q3):**
+  stage 3's notice tier.
+- **A film on a monitor other than the foreground's** isn't a hold: the owner works elsewhere, and stage 1 puts cards
+  on the monitor they work on.
 - **The shared corner** (the orb above the launcher): stage 4. Until then the stack goes bottom left when Swift is
   bottom right, as `panes.rs` already does.
 - **A narrow card over full screen** (at 125 % and 150 % a top-corner card reaches 15–128 px into the picture): stage 3.

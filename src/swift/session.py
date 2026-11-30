@@ -827,8 +827,7 @@ class Session:
         self.system: SystemLane | None = None
         self.system_chime = True
         self.memories: memory.Store | None = None  # what the owner asked Swift to remember (swift/memory.py)
-        # Whether the owner is away (ADR-014: ``hold_cards``).
-        self._away = False
+        self._away, self._hold_why = False, None  # held (ADR-014, A3, ADR-023: ``hold_cards``), and why
         # Timers, alarms and reminders due but not shown yet, as (item, missed, came due while away):
         # each leaves the schedule file only once its card reached the overlay (audit 2026-10, B-03).
         self._due: list[tuple[Item, bool, bool]] = []
@@ -4301,13 +4300,14 @@ class Session:
             self.on_owner()
 
     async def hold_cards(self, held: bool, why: str = "away") -> None:
-        """The owner left (hide open confirm cards, stop their countdown) or came back (show them again,
-        and what came due meanwhile: ``notify_due``)."""
-        began, self._away = held and not self._away, held  # held again mid-call: nothing new to forget
+        """Hold (``why``: away, a call, watching; ``_away`` for all, so nothing held approves): hide open confirm cards,
+        stop their countdown; or show them again, and what came due meanwhile (``notify_due``)."""
+        began, self._away, was, self._hold_why = held and not self._away, held, self._hold_why, why if held else None
         if held and self._deaf():
             self._drop_heard()  # locked, not merely idle: the owner may be talking hands-free while idle
-        if began:
+        if held and why == "away" != was:  # once as away begins (7ab2b70 #7); a call or watching keeps it (ADR-023)
             self.dialogue.forget()  # nothing said before carries over to what is said after (§5.1)
+        if began:
             self._away_questions()
         if not held and self._due:
             asyncio.create_task(self._kick_due())  # noqa: RUF006
@@ -4321,7 +4321,7 @@ class Session:
                 # Hidden: back, it counts down again only once the overlay says it drew it.
                 self.attention.unsee(request_id)
             if (entry := self._approval(request_id)) is not None and held:
-                entry[f"held_{why}"] = entry.get(f"held_{why}", 0) + 1  # held_away, or held_call (A3)
+                entry[f"held_{why}"] = entry.get(f"held_{why}", 0) + 1  # held_away, held_call (A3) or held_watching
                 entry.pop("held", None)  # a "say it again" asked before the hold is gone with the card (RCR-08)
             logger.info("confirm card held" if held else "confirm card back", why=why)
             if not held and (run := self._owner_of(request_id)) is not None and run is self._focus:

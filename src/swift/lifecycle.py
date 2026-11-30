@@ -10,6 +10,7 @@
 | Here or idle, every few minutes | A warm Claude Code that exited on its own is replaced, so the first request after a quiet spell isn't slow |
 | Away, for any reason (L2) | An open confirm card is held: hidden, its countdown stopped (``Session.hold_cards``). Back: shown again |
 | On a call or presenting (A3, ``explore.hold_during_calls``) | The same hold; freed when the call ends, unless the owner is away |
+| Watching: a film or game full screen, or near full with sound and no input (ADR-023 stage 2, ``workspace.py``) | The same hold; freed when it ends or the owner opens what's held. Neither hold forgets what was said (owner, 2026-11-29) |
 
 Each change is also announced to the overlay (``presence``) for the tray tooltip and the capsule.
 
@@ -83,6 +84,9 @@ class Lifecycle:
         self.in_call = False  # A3: a call or a presentation is on (calls.py): held like away
         self.call_lifted = False  # the owner opened the held card during this call: no hold until the next one
         self.call_watch: asyncio.Task[None] | None = None  # the running calls.CallWatch, kept from collection
+        self.watching = False  # ADR-023 stage 2: a film or game on the foreground's monitor (workspace.py): held
+        self.watch_lifted = False  # the owner opened what's held or asked Swift something: no hold until the next one
+        self.workspace_watch: asyncio.Task[None] | None = None
 
     def attach(self, monitor: PresenceMonitor) -> None:
         self.monitor = monitor
@@ -106,21 +110,55 @@ class Lifecycle:
         if not on:  # last: cards released and presence says the call is over; the overlay draws its digest
             await self.send(outbound("call.end", seconds=round(seconds)))
 
+    async def set_watching(self, on: bool, seconds: float) -> None:
+        """Watching started or ended (``workspace.WatchProbe`` through ``calls.CallWatch``): held like a call."""
+        self.watching, self.watch_lifted = on, False
+        logger.info("watching hold" if on else "watching hold ended", seconds=round(seconds))
+        await self._call_hold()
+        if not on:
+            await self.send(outbound("call.end", seconds=round(seconds), why="watching"))
+
     async def lift_call(self) -> None:
-        """The owner opened the held card during a call (``calls.open_held``): shown until the next call."""
-        if self.in_call:
-            self.call_lifted = True
+        """The owner opened the held card (``calls.open_held``) or started a request while held: shown until the next
+        call or the next time they watch."""
+        if self.in_call or self.watching:
+            self.call_lifted, self.watch_lifted = self.in_call, self.watching
+            await self._call_hold()
+
+    def owner_here(self) -> None:
+        """The owner talked to Swift (``Session._owner_here``: the hotkey, the wake phrase, typing, an answer): they're
+        here (``PresenceMonitor.touch``), and while they watch, Swift shows again (ADR-023 §6): ``summoned``."""
+        if self.monitor is not None:
+            self.monitor.touch()
+        if self.holding_watch:
+            task = asyncio.get_running_loop().create_task(self.summoned())
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
+
+    async def summoned(self) -> None:
+        """Shown until the owner next watches. A call's hold stays: only opening the held card lifts that."""
+        if self.holding_watch:
+            self.watch_lifted = True
             await self._call_hold()
 
     @property
     def holding_call(self) -> bool:
         return self.in_call and not self.call_lifted
 
+    @property
+    def holding_watch(self) -> bool:
+        return self.watching and not self.watch_lifted
+
+    def _why(self, away: bool | None = None) -> tuple[bool, str]:
+        """Whether Swift holds, and why: away wins, then a call, then watching. ``away``: as a change says it."""
+        away = self.monitor is not None and self.monitor.state == "away" if away is None else away
+        why = "away" if away else "call" if self.holding_call else "watching"
+        return away or self.holding_call or self.holding_watch, why
+
     async def _call_hold(self) -> None:
         hold_cards = getattr(self.session, "hold_cards", None)
         if hold_cards is not None:
-            away = self.monitor is not None and self.monitor.state == "away"
-            await hold_cards(away or self.holding_call, "away" if away else "call")
+            await hold_cards(*self._why())
         await self.announce()  # the tray and capsule say why Swift is holding (review 7ab2b70 finding 3)
 
     # ---- presence changes ---------------------------------------------------------------
@@ -139,7 +177,7 @@ class Lifecycle:
             changed()
         hold_cards = getattr(self.session, "hold_cards", None)
         if hold_cards is not None:
-            await hold_cards(change.new == "away" or self.holding_call, "away" if change.new == "away" else "call")
+            await hold_cards(*self._why(change.new == "away"))
         if change.returned:
             # The speech model first: it is the slow part (paged out while locked), and the
             # microphone reopening behind a busy audio thread must not hold it up.
@@ -284,6 +322,7 @@ class Lifecycle:
                 # Modes §3: the tray says so (sent only while on).
                 **({"asking": True} if asking.is_on(getattr(self.session, "memories", None)) else {}),
                 **({"call": True} if self.holding_call else {}),  # A3: holding while on a call (sent only while on)
+                **({"watching": True} if self.holding_watch and not self.holding_call else {}),  # ADR-023 stage 2
             )
         )
         if self.glance:

@@ -18,6 +18,7 @@ import * as S from "../../src/stack.ts";
 // A3: the stack as main.ts keeps it, whether a call is on (presence.call), and the digest drawn when it ends.
 let stk = S.initialStack;
 let callOn = false;
+let holdWhy: Hold.Why = "call";  // ADR-023: presence.watching holds the same way
 let digest: Hold.Digest | null = null;
 import { typeWords } from "../../src/typehint.ts";
 
@@ -86,13 +87,14 @@ for (const { type, data: d, n } of frames) {
       break;
     case "presence":
       pres = P.onPresent(pres, d.state === "here");
-      callOn = !!d.call;
+      callOn = !!d.call || !!d.watching;
+      holdWhy = d.call ? "call" : "watching";
       break;
     case "stack":
       stk = S.onStack(stk, [...d.items, ...(d.pins ?? []), ...(d.history ?? [])], now);
       break;
     case "call.end":
-      digest = pres.away ? null : Hold.digest(S.stackView(stk, now), d.seconds);
+      digest = pres.away ? null : Hold.digest(S.stackView(stk, now), d.seconds, d.why ?? "call");
       break;
     case "followup":
       pres = P.onFollowup(pres, d.open, d.seconds, now);
@@ -165,7 +167,7 @@ process.stdout.write(JSON.stringify({
   timerPill: timerRows.length ? pillText(timerRows, timerRows[0].set_ms) : null,
   timerTitles: timerRows.map((t) => t.title),
   // A3: the moon pill (null when no call or nothing waits), its amber OK, whether the stack is drawn, and the digest.
-  holdPill: callOn && Hold.held(S.stackView(stk, now)).n ? Hold.pillText(Hold.held(S.stackView(stk, now))) : null,
+  holdPill: callOn && Hold.held(S.stackView(stk, now)).n ? Hold.pillText(Hold.held(S.stackView(stk, now)), holdWhy) : null,
   holdOk: callOn && Hold.held(S.stackView(stk, now)).ok,
   stackShown: Hold.visible(callOn, S.stackView(stk, now)) !== null,
   digest,

@@ -3730,3 +3730,29 @@ of the picture or the bottom fifth where subtitles and the player's controls are
 edge may just reach the picture's edge; step 3, back at your usual place; step 4, the card on the other monitor; step
 5, the card at your usual place (maximised Word isn't full screen, even with the taskbar hidden).
 
+<a id="check-workspace-stage2-1"></a>**Check workspace-stage2-1. An OK waits while you watch, and nothing approves it (ADR-023 stage 2)**
+1. Ask Swift for something that ends in an OK card but takes a while (for example "research tea, then add a reminder to
+   my calendar for Friday"). Before its card appears, start a film in Chrome or Edge and make it full screen.
+2. Wait for the card's time to come. Look at the film and at Swift's orb. Say "Swift, yes".
+3. Leave full screen (Esc) and wait about 10 seconds.
+4. Do steps 1 and 2 again, then press the hotkey and say "approve" in the same press. Let go, then click **Approve**.
+5. Play the film maximised (not full screen), hands off the mouse and keyboard for 30 seconds, while a card comes due.
+6. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for "watching hold".
+
+You should see: step 2, no card over the film; the orb's moon pill "Holding 1 while you watch" with an amber OK; the
+tray says "Holding · You're watching"; "Swift, yes" approves nothing; step 3, the card comes back for you to answer,
+with "While you were watching" if more than one thing waited; step 4, the hotkey brings the card back, but the
+"approve" said in that press approves nothing: only the click does; step 5, the same hold as step 2 after about 20
+seconds without input; step 6, "watching hold" and "watching hold ended" lines with seconds, no titles or words.
+
+<a id="check-workspace-stage2-2"></a>**Check workspace-stage2-2. A call or watching keeps what you said; locking forgets it (ADR-023 stage 2)**
+1. Say "turn the volume up". Start a film full screen for 15 seconds, then leave it and, within a minute of the first
+   request, say "a bit more".
+2. With `explore.hold_during_calls: true`, do the same around a short Teams or Meet call.
+3. Say "turn the volume up", lock the PC (Win+L), unlock, and say "a bit more".
+4. With a film full screen (no call), check the tray: it says watching, not "on a call".
+
+You should see: steps 1 and 2, "a bit more" turns the volume up again (Swift remembered); step 3, Swift doesn't take
+"a bit more" as more volume (locking forgets what was said); step 4, "Holding · You're watching", never "You're on a
+call" (a full-screen film used to count as a presentation).
+

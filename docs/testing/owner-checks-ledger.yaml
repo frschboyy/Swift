@@ -95,9 +95,9 @@ areas:
     paths: [overlay/src/glance.ts, src/swift/next_meeting.py, overlay/src/learn.ts, overlay/src-tauri/src/follow.rs, src/swift/hints.py, src/swift/settings.py]
     checks: [423, 442, 443, 444, 451, 474]
   hold-during-calls:
-    rule: Calls hold cards and speech like away and never approve; the hold is off unless explore.hold_during_calls is on
-    paths: [src/swift/calls.py, src/swift/lifecycle.py, overlay/src/calls.ts]
-    checks: [441, 473]
+    rule: Calls and watching hold cards and speech and never approve; the call hold is off unless explore.hold_during_calls is on
+    paths: [src/swift/calls.py, src/swift/lifecycle.py, overlay/src/calls.ts, src/swift/workspace.py]
+    checks: [441, 473, workspace-stage2-1, workspace-stage2-2]
   on-screen-approval:
     rule: Nothing approves unless it is on screen and in front, drawn now, not held, not locked, and said after it came into view
     paths: [src/swift/onscreen.py, src/swift/drawn.py, src/swift/refused.py, src/swift/intake.py]
@@ -178,6 +178,8 @@ focus:
     why: A10, the owner's decision of 2026-11-14 after check 254 (Task Manager on top is in band 16); Swift's card now moves to the nearest uncovered anchor, not seen on the real PC
   - checks: [345]
     why: A10, check 320 failed on the other PC (2026-11-14 15:00); at 125% or 150% no anchor was wholly uncovered, so the card now goes where it is least covered; not seen on the real PC
+  - checks: [workspace-stage2-1, workspace-stage2-2]
+    why: ADR-023 stage 2 (owner, 2026-11-30), watching a film or game holds like a call; a summon lifts it; a call or watching keeps what was said (Q8); BUSY and D3D are no longer presenting; product rule, review by another author pending, not seen on the real PC
   - checks: [workspace-stage1-1, workspace-stage1-2]
     why: ADR-023 stage 1 (owner, 2026-11-29 and 2026-11-30), the default place is bottom right and cards stay off a full-screen window (another monitor first, else a top corner); full screen per the spike's findings (Chromium stays maximised, Store apps measure as a strip); not seen on the real PC
   - checks: [397]

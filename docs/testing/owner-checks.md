@@ -3706,7 +3706,7 @@ deleted yet; step 2, "Nothing was deleted." and the .wav files still there; step
 nothing, "Swift, approve" does: "Deleted the saved recordings (N clips) and the test set (N clips)." and no .wav files
 left.
 
-<a id="check-workspace-stage1-1"></a>**Check workspace-stage1-1. Swift's default place is bottom right (ADR-023 stage 1)**
+<a id="check-480"></a>**Check 480. Swift's default place is bottom right (ADR-023 stage 1)**
 1. Quit Swift. Rename `%LOCALAPPDATA%\Swift\overlay.json` to `overlay.json.bak` (it holds the place you chose), then
    start Swift and ask "what time is it?".
 2. Open the tray menu's **Position** and look at which place is ticked.
@@ -3717,7 +3717,7 @@ anything is in it) goes to the bottom-left corner, clear of the card; step 2, **
 back where you had chosen. (Your own choice always wins: to move to bottom right without losing the file, choose it in
 **Position**.)
 
-<a id="check-workspace-stage1-2"></a>**Check workspace-stage1-2. Cards stay off a full-screen film or game (ADR-023 stage 1)**
+<a id="check-481"></a>**Check 481. Cards stay off a full-screen film or game (ADR-023 stage 1)**
 1. With one monitor, play a film in Chrome or Edge and make it full screen (F11, or the player's button). Ask Swift
    "what time is it?" with the hotkey. Then ask for something that takes a while ("research the history of tea").
 2. Do the same with your Sudoku game full screen.
@@ -3730,7 +3730,7 @@ of the picture or the bottom fifth where subtitles and the player's controls are
 edge may just reach the picture's edge; step 3, back at your usual place; step 4, the card on the other monitor; step
 5, the card at your usual place (maximised Word isn't full screen, even with the taskbar hidden).
 
-<a id="check-workspace-stage2-1"></a>**Check workspace-stage2-1. An OK waits while you watch, and nothing approves it (ADR-023 stage 2)**
+<a id="check-482"></a>**Check 482. An OK waits while you watch, and nothing approves it (ADR-023 stage 2)**
 1. Ask Swift for something that ends in an OK card but takes a while (for example "research tea, then add a reminder to
    my calendar for Friday"). Before its card appears, start a film in Chrome or Edge and make it full screen.
 2. Wait for the card's time to come. Look at the film and at Swift's orb. Say "Swift, yes".
@@ -3748,7 +3748,7 @@ seconds without input; step 6, the slide show holds like a film ("Holding 1 whil
 a slide show is watching), and asking Swift something brings the card back; step 7, "watching hold" and "watching
 hold ended" lines with seconds, no titles or words.
 
-<a id="check-workspace-stage2-2"></a>**Check workspace-stage2-2. A call or watching keeps what you said; locking forgets it (ADR-023 stage 2)**
+<a id="check-483"></a>**Check 483. A call or watching keeps what you said; locking forgets it (ADR-023 stage 2)**
 1. Say "turn the volume up". Start a film full screen for 15 seconds, then leave it and, within a minute of the first
    request, say "a bit more".
 2. With `explore.hold_during_calls: true`, do the same around a short Teams or Meet call.

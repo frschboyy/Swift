@@ -283,7 +283,7 @@ Each stage is one branch, merged only on Francis's word, with owner checks numbe
 
 **Stage 0, closed 2026-11-30** (`claude/workspace-spike-3dde03`, `spikes/workspace/REPORT.md`).
 
-**Stage 1, built 2026-11-30, not seen on the real PC** (`claude/workspace-stage1`; owner checks `workspace-stage1-1`, `-2`):
+**Stage 1, built 2026-11-30, not seen on the real PC** (`claude/workspace-stage1`; owner checks `480`, `-2`):
 - The default anchor is bottom right (`Anchor::default`). A saved `overlay.json` keeps the owner's own place.
 - Before a card shows (`Place::Raise`) or on the hotkey (`Place::Smart`), if the front window is full screen on the
   overlay's monitor, the cards go to another monitor. With one monitor, the picture's middle third and the bottom 20 %
@@ -293,7 +293,7 @@ Each stage is one branch, merged only on Francis's word, with owner checks numbe
   doesn't count.
 
 **Stage 2, built 2026-11-30, not seen on the real PC; product-rule review pending** (`claude/workspace-stage2`; owner
-checks `workspace-stage2-1`, `-2`):
+checks `482`, `-2`):
 - `src/swift/workspace.py` holds the spike's rules and readers (the spike now imports them). `WatchProbe` reads the
   foreground window's monitor only, and reads the audio sessions only for a near-full window with 20 s without input.
 - Watching uses the call hold (`calls.CallWatch`, `Lifecycle.set_watching`, `Session.hold_cards(…, "watching")`):

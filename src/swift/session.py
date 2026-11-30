@@ -1756,7 +1756,7 @@ class Session:
             if open_request is not None:
                 self._released = asyncio.Event()
                 await self._signal_heard("ptt")
-                self._hold_voice(self._answer_by_voice(open_request))
+                self._hold_voice(self._answer_by_voice(open_request, self._ptt_held))
             elif self.state == "working" and self._active is not None:
                 self._released = asyncio.Event()
                 await self._signal_heard("ptt")
@@ -4641,9 +4641,9 @@ class Session:
         run, request_id = self._cards[0]
         return request_id if run.state == "confirm" and request_id in run.confirm_ids else None
 
-    async def _answer_by_voice(self, request_id: str) -> None:
+    async def _answer_by_voice(self, request_id: str, pressed: float = 0.0) -> None:
         """Push-to-talk on an open confirm card: approve, reject, or stop the run."""
-        entry, pressed = self._approval(request_id), self._ptt_held or clock.now()
+        entry, pressed = self._approval(request_id), pressed or clock.now()  # a quick tap's up may come first
         assert entry is not None and self._record is not None
         capture: dict[str, Any] = {"id": f"{self._record['id']}-c{len(entry.get('heard', [])) + 1}"}
 

@@ -20,3 +20,15 @@ the email's body. Nothing is sent: close each email.
    window: click it"). Tell us which.
 
 The report checks: every fill-in finished, and which step put the cursor in each field (the cause of the old failure).
+
+### Sign-ins that never stop Swift by surprise
+
+About 10 minutes. Swift checks its Google and Claude sign-ins about 20 seconds after it starts, once a day, and when a
+request is refused, and offers one card per sign-in. Approving opens the provider's own page; **you** sign in there.
+
+<a id="check-120"></a>**Check 120**
+1. Right-click the tray icon → **Restart Swift**. Wait 30 seconds and do nothing.
+
+You should see: if both sign-ins work, **no card**. Otherwise one "Sign in again" item with a card for each that needs you.
+
+The report checks: sign-ins checked.

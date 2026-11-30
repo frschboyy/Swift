@@ -10,9 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
-
-use crate::win;
+use tauri::{AppHandle, Emitter};
 
 pub const DWELL_MS: u64 = 1500;
 pub const FADE_MS: u64 = 120;

@@ -249,6 +249,13 @@ ignore:
   - path: overlay/src-tauri/src/main.rs
     why: entry point only
 
+# campaign: the build the owner tests while it's open (campaign.py). Results can't go stale under it,
+#         and a pass in it retires the check.
+campaign:
+  name: campaign-1
+  commit: f677fd75
+  started: '2026-11-30 06:58'
+
 runs:
 - date: 2026-10-27 03:56
   commit: 9dbd0e8

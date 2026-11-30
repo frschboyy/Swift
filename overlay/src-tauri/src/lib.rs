@@ -147,10 +147,26 @@ fn place_on_cursor_monitor(app: &AppHandle, window: &WebviewWindow, hwnd: isize,
         .ok()
         .flatten()
         .or_else(|| window.primary_monitor().ok().flatten());
-    let Some(monitor) = monitor else {
+    let Some(mut monitor) = monitor else {
         eprintln!("[overlay] place: no monitor for ({cx}, {cy})");
         return;
     };
+    let rect_of = |m: &tauri::Monitor| (m.position().x, m.position().y, m.size().width as i32, m.size().height as i32);
+    // ADR-023 stage 1: never over a full-screen window. Another monitor if there is one; else out of its
+    // picture and subtitles. The owner's own choice (Exact) still goes where they chose.
+    let fullscreen = match how {
+        Place::Exact(_) => None,
+        _ => win::fullscreen_monitor().filter(|fs| *fs == rect_of(&monitor)),
+    };
+    let mut other = false;
+    if let Some(fs) = fullscreen {
+        let all = window.available_monitors().unwrap_or_default();
+        let rects: Vec<placement::Rect> = all.iter().map(rect_of).collect();
+        if let Some(i) = placement::other_monitor(&rects, fs) {
+            monitor = all[i].clone();
+            other = true;
+        }
+    }
 
     let scale = monitor.scale_factor();
     let wa = monitor.work_area();
@@ -160,7 +176,10 @@ fn place_on_cursor_monitor(app: &AppHandle, window: &WebviewWindow, hwnd: isize,
         Place::Exact(_) => Vec::new(),
         _ => cover::above(hwnd),
     };
-    let rects: Vec<placement::Rect> = covers.iter().map(|c| c.rect).collect();
+    let mut rects: Vec<placement::Rect> = covers.iter().map(|c| c.rect).collect();
+    if let (Some(fs), false) = (fullscreen, other) {
+        rects.extend(placement::keep_out(fs));
+    }
     let decided = {
         let state = app.state::<Placement>();
         let mut p = state.0.lock().unwrap();
@@ -181,7 +200,7 @@ fn place_on_cursor_monitor(app: &AppHandle, window: &WebviewWindow, hwnd: isize,
             _ => placement::overlay_rect(area, scale, home),
         };
         let (anchor, rect, uncovered) = placement::settle(area, scale, home, home_rect, &rects);
-        let unchanged = anchor == p.current && uncovered == p.uncovered;
+        let unchanged = anchor == p.current && uncovered == p.uncovered && !other;
         // A raise moves only to get out from under a window, or home again when nothing interacts:
         // never under the owner's eyes for anything else.
         let stay = matches!(how, Place::Raise) && (unchanged || p.dragging || (!uncovered && p.busy));
@@ -199,6 +218,9 @@ fn place_on_cursor_monitor(app: &AppHandle, window: &WebviewWindow, hwnd: isize,
     if uncovered {
         let by: Vec<String> = covers.iter().map(|c| format!("{} (band {})", c.exe, c.band)).collect();
         eprintln!("[overlay] covered by {}: cards moved to {}", by.join(", "), anchor.id());
+    }
+    if fullscreen.is_some() {
+        eprintln!("[overlay] full-screen window: cards on {}", if other { "another monitor" } else { anchor.id() });
     }
 
     // Twice: crossing into a monitor with a different DPI makes Windows resize

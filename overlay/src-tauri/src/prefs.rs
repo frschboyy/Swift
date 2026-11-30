@@ -77,7 +77,7 @@ mod tests {
         let p: Prefs = serde_json::from_str(r#"{"anchor": "top-right"}"#).unwrap();
         assert_eq!(p, Prefs { anchor: Anchor::TopRight, dropped: None, smart: true, panes: PanePlaces::default() });
         let p: Prefs = serde_json::from_str(r#"{"smart": false, "later": 1}"#).unwrap();
-        assert_eq!(p, Prefs { anchor: Anchor::BottomCenter, dropped: None, smart: false, panes: PanePlaces::default() });
+        assert_eq!(p, Prefs { anchor: Anchor::BottomRight, dropped: None, smart: false, panes: PanePlaces::default() });
         let p: Prefs = serde_json::from_str(r#"{"panes": {"reader": [0.1, 0.2]}}"#).unwrap();
         assert_eq!(p.panes, PanePlaces { reader: Some((0.1, 0.2)), ..PanePlaces::default() });
         assert!(serde_json::from_str::<Prefs>(r#"{"anchor": "middle"}"#).is_err());

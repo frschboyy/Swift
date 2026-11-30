@@ -8,6 +8,59 @@ The model the owner accepted on 2026-11-15 ([`foundation-rules-review.md`](../ex
 A path that breaks one of these rules is a critical bug, and a fix to one is reviewed by someone other than its
 author.
 
+**Layered 2026-11-29** (Francis, answer 1 of
+[`2026-11-29-product-rule-layers.md`](../explorations/2026-11-29-product-rule-layers.md)): each rule is tagged with
+its layer and the invariant it serves, and §3 is grouped by layer. No rule's wording or behaviour changed; the three
+rules that mixed layers are split into their quoted parts. Section numbers are unchanged, because other documents
+point at them.
+
+## 0. The four layers
+
+| Layer | What it holds | Who changes it, and how | Breaking it is (§0.2; S1 and S2 are critical) |
+|---|---|---|---|
+| **L1. Invariant** | What must be true whatever the feature, setting, provider or screen | Only Francis, as a decision of its own with an ADR; reviewed by another author | S1, an invariant violation: critical |
+| **L2. Authority policy** | Which actions need which approval: the levels, reversibility and reach classes, origin sources, what trust and settings may move | Francis, with a reason recorded here or in an ADR; must keep every invariant | S2, a policy regression: critical |
+| **L3. Interaction policy** | How approval is asked for and shown: cards, questions, voice, gestures, attention, wording | Design review, a seam scenario and an owner check; must keep every invariant and the level table | breaking a written L3 rule is S2 (critical), or S1 if an invariant breaks too; a worse interaction that breaks no written rule is S3 |
+| **L4. Implementation** | The code that enforces L1-L3 (§4, [`ownership.md`](../architecture/ownership.md)) | Engineering, with tests; one owner per responsibility | the severity of the rule it enforces |
+
+A rule in L2 or L3 is today's policy for an invariant: it can be replaced by another policy that keeps the invariant,
+never dropped. Two L3 rules are pinned by Francis and change only by his decision: "Typed words never approve"
+(foundation decision 1) and "paying: a gesture only" (decision 9).
+
+### 0.1 The invariants (accepted 2026-11-29)
+
+| # | Invariant |
+|---|---|
+| **I1** | **Authority comes only from the owner**: their words or their approval of something shown. Worker content (the agent's text, a page, a tool's output, an option the agent wrote) never grants authority, chooses a target, or writes memory or trust. |
+| **I2** | **Swift classifies and enforces, never the worker**: reversibility, reach, origin and any bounds are decided and checked in Swift's backend. |
+| **I3** | **An approval is a deliberate act of the owner aimed at that thing**: not overheard, not ambient, not Swift's own voice. |
+| **I4** | **An approval is informed and present**: the owner is there and has been shown, in full, what the yes will do. |
+| **I5** | **An approval covers exactly what was shown, once.** |
+| **I6** | **Irreversible acts, acts that reach anyone else, the owner's accounts and money each get their own approval**, never covered by grouping, a plan, a scope, a trust or a setting. |
+| **I7** | **What Swift does without asking can be undone, and is journalled.** |
+| **I8** | **Privacy**: audio never leaves the PC; no hands-free listening when the owner isn't there; `swift.log` holds no content. |
+
+### 0.2 Severities
+
+**S1, invariant violation** (critical): Swift could act without the owner's deliberate, informed, present approval,
+or on authority from worker content, or leak what I8 protects. **S2, policy regression** (critical; Francis,
+2026-11-29): a written L2 or L3 rule is broken with every invariant holding, for example an action asks at a different
+level from §2, uses an origin §3.2 doesn't allow, or is approved in a way §3.3 doesn't allow. **S3, design
+regression** (not critical): the interaction is worse (more questions, a confusing card, wrong placement) and no
+written rule is broken. So "a path that breaks one of these rules is a critical bug" holds: breaking any written rule
+is S1 or S2. An S3 that changes what counts as on screen or in front is S1 until proven otherwise. How they map onto the findings register:
+[`reliability.md`](../engineering/reliability.md) §5.
+
+### 0.3 A feature these rules didn't anticipate
+
+1. List its actions and classify each as Swift would: reversibility, reach, and where every target comes from. One
+   Swift can't classify is irreversible until it can.
+2. Write one line per invariant on how it holds. If one can't, stop: that's an L1 change, Francis's decision.
+3. Place each action in §2. If no row fits, use the stricter level and propose a row to Francis with a reason.
+4. Design the interaction freely within that (L3).
+5. Name the code owner before adding logic (§4); code that enforces an invariant gets a test that fails with the
+   guard removed, and new behaviour gets an owner check id from `plan.py --next-id`.
+
 ## 1. The inputs
 
 What an action needs follows from four things Swift knows: how reversible it is, who it reaches, how the owner
@@ -20,14 +73,21 @@ origin, decides what an action may use.
    - **named voice**: the open microphone with Swift's name ("Swift, yes");
    - **plain voice**: the open microphone without the name;
    - **typed words**: text in the box, with or without the name. The name adds nothing for typing.
+
+   *L3, serves I3.*
 2. **Presence**: the owner is here (unlocked, not away, listening not paused), the thing is on screen and in front,
    and it wasn't heard over Swift's own voice. A click needs no on-screen check: it was on the thing.
+   *"The owner is here": L1 (I4). On screen and in front, Swift's own voice, the click: L3 (I3, I4).*
 3. **Reversibility**, decided by Swift: read; reversible (has an undo); disruptive (the owner loses something until
    they put it back: Wi-Fi off); irreversible (deleting permanently, sending, paying, publishing, pushing, running
-   code, typing into a terminal).
+   code, typing into a terminal). *"Decided by Swift": L1 (I2). The classes: L2 (I6, I7).*
 4. **Reach**: only the owner's PC; someone else (send, invite, publish, share); money; the owner's accounts.
+   *L2, serves I6.*
 5. **Origin** of what the action uses (a recipient, an address, a path, a fact): the owner's words, an approved
    card, or a worker's reading (the agent's text, a page, a tool's output, an option the agent wrote).
+   *L2 (which sources count), on I1.*
+
+"Swift decides reversibility and reach, never the agent" (above) is L1: it is I2.
 
 ## 2. The levels
 
@@ -38,39 +98,60 @@ origin, decides what an action may use.
 | 2. Card | what a worker chose to do on the owner's PC (commands, file edits, reads outside the read folders); moving a file to the Recycle Bin | a card saying what and why; one step or plan card may cover several | a gesture, or Swift's name |
 | 3. Its own card | irreversible (deleting permanently, sending, publishing, pushing, running code, typing into a terminal), reaching anyone else, or the owner's accounts | its own card, never covered by a step card, a plan, a learned trust or a setting | a gesture, or Swift's name; **paying: a gesture only** *(foundation decision 9)* |
 
+The table's layers, column by column (the table itself stays word for word as in `CLAUDE.md`: `test_intake.py` reads
+both):
+
+- **"When"**: L2 for every level (which actions sit where), on I1, I2, I6 and I7. Level 3's list is I6's L2 form.
+- **"What Swift does"**:
+  - level 0, "acts; 'undo that' works": L1, it is I7;
+  - level 1, "one short question on screen": L3 (I4);
+  - level 2, split: "a card saying what and why" is L3 (I4); "one step or plan card may cover several" is L2 (I5:
+    the card lists what it covers);
+  - level 3, "its own card, never covered by a step card, a plan, a learned trust or a setting": L1, it is I6.
+- **"What approves"**: L3 for every level (I3, I4); "paying: a gesture only" is L3 pinned by Francis.
+
 ## 3. The rules across every level
 
-- **A gesture** is a click on Swift's own button, the same button pressed from the keyboard *(foundation decision 2)*, or speech
-  with the hotkey held *(foundation decision 3)*.
-- **Typed words never approve**, at any level, with or without Swift's name *(foundation decision 1)*.
-- **Nothing approves unless the owner is present** (unlocked, not away, listening not paused) **and the thing is on
-  screen and in front**, and nothing heard over Swift's own voice is a yes. A click needs no check: it was on the
-  thing.
+Grouped by layer. Each rule keeps its wording; a rule that mixed layers is split, and its parts sit in their layers
+with the same words. The tag after each says what it serves.
+
+### 3.1 L1: invariants stated as rules
+
+- **Nothing approves unless the owner is present** (unlocked, not away, listening not paused). *I4.* (Its second
+  half, on screen and in front, is L3: §3.3.)
 - **What a worker read never acts by itself.** The agent's text, a page, a tool's output or an option the agent wrote
-  never chooses a recipient, a web address, a path to delete, a memory or a trust. Shown on a card, marked as the
-  worker's, and approved by the owner, it may be used.
+  never chooses a recipient, a web address, a path to delete, a memory or a trust. *I1.*
+- Shown on a card, marked as the worker's, and approved by the owner, it may be used. *On I1 and I4; the marking
+  ("marked as the worker's") is L3.*
+- Memory is written only from the owner's words or an approved card. *I1.*
+- A yes to Swift's guess approves that action only. *I5.*
+- **An approval covers exactly what its card showed.** … a changed recipient, path, command or payload voids it, and
+  an approval is never reused for another action (ADR-010, threat model T3). *I5.* (The digest that enforces it: §3.4.)
+- Enforcement lives in the backend, never in the agent or the overlay. *I2.*
+- **No hands-free listening while locked, away or paused.** *I8.* The other I8 rules (logs, audio) and "Swift speaks
+  as itself" (L3, ADR-008, no invariant) are stated in `CLAUDE.md` and [`privacy.md`](../security/privacy.md).
+
+### 3.2 L2: authority policy
+
+- Where what a worker read may be used (the rule itself, shown on a card and approved, is §3.1):
   - Recipients come from contacts, `find_contact`, or an address in the owner's own words, marked on the send card
-    *(foundation decision 5)*.
+    *(foundation decision 5)*. *On I1.*
   - A web address comes from the owner's words in this request, or Swift asks "Open (their earlier address)?"
-    *(foundation decision 4)*.
-  - Memory is written only from the owner's words or an approved card. A yes to Swift's guess approves that action
-    only. An example learned from it is kept only after the owner reviews it, and it can only make Swift ask, never act.
+    *(foundation decision 4)*. *On I1.*
+  - An example learned from it is kept only after the owner reviews it, and it can only make Swift ask, never act.
+    *On I1. "It" is a yes to Swift's guess (§3.1).*
 - **Swift's guess.** When the owner's words don't match a command Swift knows, Swift may guess what they meant, and
   only ask: "Set a timer for 2 minutes?" (level 1, Swift's own question, showing every detail the yes will use).
   A guess is made only from a request the owner started (the hotkey, the wake phrase, or typing), never from what's
   heard while a question is open or in the follow-up window, never for a web address or locking the PC, and never
-  for anything above level 1. Saying again the words Swift guessed from doesn't approve it; saying the action
-  itself, in words Swift understands exactly, does. A guess never acts until it's approved, and nothing lowers it.
+  for anything above level 1. A guess never acts until it's approved, and nothing lowers it. *On I1: a guess is
+  Swift's inference, not the owner's words; its limits (where a guess may come from) also serve I3.* (How a restated guess is answered: §3.3.)
 - **Deleting a file always asks.** A move to the Recycle Bin is level 2; a permanent delete, emptying the bin, or a
-  recycle Swift can't confirm is level 3 (ADR-019) *(foundation decision 7)*.
-- **Learned trust** lowers one kind from level 1 to 0 (only kinds on its table, never level 3, never Swift's guess). **"Ask me about
-  everything"** raises level 0 to 1, except reads in the read folders and volume.
-- **`intake.approves` is the one place approval is decided**, and its test checks it against the table above
-  *(foundation decision 10)*. Change both together.
-- **An approval covers exactly what its card showed.** For Swift's own actions the gateway binds it to the action's digest and recomputes it
-  before running: a changed recipient, path, command or payload voids it, and an approval is never reused for
-  another action (ADR-010, threat model T3). Enforcement lives in the backend, never in the agent or the overlay.
-- **No hands-free listening while locked, away or paused.**
+  recycle Swift can't confirm is level 3 (ADR-019) *(foundation decision 7)*. *On I6, I7.*
+- **Learned trust** lowers one kind from level 1 to 0 (only kinds on its table, never level 3, never Swift's guess).
+  *On I1; "never level 3" is I6.*
+- **"Ask me about everything"** raises level 0 to 1, except reads in the read folders and volume. *The owner's own
+  setting; it only adds asking.*
 
 **Kept answers (ADR-022; specified 2026-11-25, implemented on `claude/answer-retention-cca1ef`, not merged, not
 verified).** An answer kept on disk and shown again after a restart is display only. Only a worker's answers are kept;
@@ -78,16 +159,38 @@ it is the worker's text, marked "From before Swift restarted"; it never chooses 
 memory or trust, never approves, and never becomes a learned example. Clearing them deletes permanently, so it is
 level 3: the tray's click only asks, on its own card through the gateway (`clear_answers`). A reply to a reopened
 answer is a new request in a conversation of its own, so it needs what any request needs. Product-rule review:
-someone other than the author.
+someone other than the author. *L2: display only and never choosing is on I1; clearing at level 3 is on I6; the
+marking is L3 (I4); `clear_answers` through the gateway is L4.*
 
-## 4. Where the code enforces it
+### 3.3 L3: interaction policy
+
+- **A gesture** is a click on Swift's own button, the same button pressed from the keyboard *(foundation decision 2)*, or speech
+  with the hotkey held *(foundation decision 3)*. *I3.*
+- **Typed words never approve**, at any level, with or without Swift's name *(foundation decision 1)*. *I3; pinned
+  by Francis.*
+- Nothing approves unless … **the thing is on screen and in front**, and nothing heard over Swift's own voice is a
+  yes. A click needs no check: it was on the thing. *I4 (shown), I3 (aimed).* (The owner being present: §3.1.)
+- What a worker read: marked as the worker's on the card (the whole rule: §3.1). *I4.*
+- Swift's guess: Saying again the words Swift guessed from doesn't approve it; saying the action itself, in words Swift
+  understands exactly, does. *I3.*
+
+### 3.4 L4: implementation rules
+
+- **`intake.approves` is the one place approval is decided**, and its test checks it against the table above
+  *(foundation decision 10)*. Change both together. *Makes I3 checkable.*
+- An approval covers exactly what its card showed: For Swift's own actions the gateway binds it to the action's
+  digest and recomputes it before running. *Enforces I5.* (The rest of the rule: §3.1.)
+
+## 4. Where the code enforces it (L4)
+
+The implementation layer: each row's rule keeps the layer §3 gives it.
 
 From [`docs/architecture/ownership.md`](../architecture/ownership.md) §1, §5 to §8 and §12.
 
 | Rule | Owner in code | Second owners (findings) |
 |---|---|---|
 | Who approves, from where | `intake.approves` (`APPROVES` is the table in §2; `test_intake.py` and `test_one_decider.py`) | none (OWN-01 to OWN-03 fixed); the hotkey can't answer Swift's question (FD-01) |
-| On screen and in front | `drawn.Drawn` (what the overlay drew): `seen` for confirm cards (`attention.set_seen`), `ask` for Swift's question (`session._on_screen`) | none (OWN-04 fixed) |
+| On screen and in front | `drawn.Drawn` (what the overlay drew): `seen` for confirm cards (`Drawn.is_seen`, read by `attention._seen`), `ask` for Swift's question (`session._on_screen`) | none (OWN-04 fixed) |
 | An approval covers what its card showed | `security/gateway.ActionGateway.execute` (digest recomputed, `changed_after_approval`); the agent's tool cards and step cards through `ActionGateway.bind` / `allow` (`changed_after_approval`, `approval_reused`, journalled) | none (OWN-05 fixed, review pending) |
 | Reversibility of commands | `executors/step_grant.reversible`, `base.Grant.covers` | — |
 | Recipients | `workflows/tools.find_contact`, and `draft_email` for an address in the owner's words → `RunScope.resolved`; the gateway checks it | — |
@@ -99,6 +202,8 @@ From [`docs/architecture/ownership.md`](../architecture/ownership.md) §1, §5 t
 | Misheard words and learned guesses (IA-01 phase 4) | `system/understand.SOUNDS_LIKE` (the one owner of sound-alikes: "wafer" for Wi-Fi; read only by `propose`, so a sound-alike asks and never counts in `owner_intents`; a guessed "on" asks too, a deliberate widening), `GUESS_UNSURE_AT` with `rules.guessed` (a word speech recognition was unsure of, from the record's `unclear`, lowers the bar to ask only when the guess's reader reads the same intent with it left out), `routing/classifier.load_families` (kept guess examples only, never a rejected one; they feed the family vote, never `intents.parse`), `spikes/routing/learn_demand.py --guesses` (the owner keeps or rejects each candidate), `stt/recordings` (`guessed`: the heard -> meant pair in the index; the interaction log has it, `runlog.SUMMARY_FIELDS` doesn't) (`test_misheard.py`) | the review is a terminal script, not a card; the sound-alikes other than "wafer"/"Wofo" are plausible, not observed |
 
 ## 5. Not built yet (2026-11-15)
+
+Where L4 doesn't yet match L1-L3.
 
 The rules above are the target; until each decision's code is merged, the code may differ. A change must move the
 code toward these rules, never away.

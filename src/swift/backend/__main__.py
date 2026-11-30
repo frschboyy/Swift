@@ -38,6 +38,7 @@ from swift.executors.quick import QuickModel
 from swift.ipc.server import OverlayServer
 from swift.attention import Attention
 from swift.calls import CallWatch, WindowsProbe as WindowsCallProbe
+from swift.workspace import ENTER_S, LEAVE_IMMERSIVE_S, WatchProbe
 from swift.lifecycle import Lifecycle
 from swift.memory import Store
 from swift.clear_answers import ClearAnswers, ClearRecordings
@@ -559,11 +560,15 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
         logger.warning("presence not available", error=str(exc))
     else:
         lifecycle.attach(monitor)
-        session.on_owner = monitor.touch
+        session.on_owner = lifecycle.owner_here  # presence, and (ADR-023) asking Swift lifts the watching hold
         presence_tasks = (asyncio.create_task(monitor.run()), asyncio.create_task(lifecycle.run()))  # noqa: F841
     if settings.explore.hold_during_calls:  # A3 (calls.py): off unless the owner turns it on
         lifecycle.call_watch = asyncio.create_task(CallWatch(WindowsCallProbe(), lifecycle.set_call).run())
-        session.on_open_held = lifecycle.lift_call  # the owner opened the held card: shown for this call
+    # ADR-023 stage 2: a film or game on the foreground's monitor holds like a call (workspace.py). Holding is the
+    # safe side (nothing held can be approved), so it is on; the visibility setting that can turn it off is stage 5.
+    lifecycle.workspace_watch = asyncio.create_task(
+        CallWatch(WatchProbe(), lifecycle.set_watching, out_s=LEAVE_IMMERSIVE_S, in_s=ENTER_S, what="workspace").run())
+    session.on_open_held = lifecycle.lift_call  # the owner opened the held card: shown for this call or this film
     if classifier is not None:
         classifier.start_loading()
     if isinstance(session.executor, ClaudeCodeExecutor):

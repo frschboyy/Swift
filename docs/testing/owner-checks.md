@@ -3689,3 +3689,57 @@ You should see: step 1, the menu has **Clear kept answers** below **Clear saved 
 deleted yet; step 2, "Nothing was deleted." and the .wav files still there; step 3, typing and a bare "yes" delete
 nothing, "Swift, approve" does: "Deleted the saved recordings (N clips) and the test set (N clips)." and no .wav files
 left.
+
+<a id="check-480"></a>**Check 480. Swift's default place is bottom right (ADR-023 stage 1)**
+1. Quit Swift. Rename `%LOCALAPPDATA%\Swift\overlay.json` to `overlay.json.bak` (it holds the place you chose), then
+   start Swift and ask "what time is it?".
+2. Open the tray menu's **Position** and look at which place is ticked.
+3. Quit Swift, put your `overlay.json.bak` back as `overlay.json`, start Swift, and ask again.
+
+You should see: step 1, the answer card grows from the bottom-right corner, not the bottom centre; the waiting stack (if
+anything is in it) goes to the bottom-left corner, clear of the card; step 2, **Bottom right** ticked; step 3, the card
+back where you had chosen. (Your own choice always wins: to move to bottom right without losing the file, choose it in
+**Position**.)
+
+<a id="check-481"></a>**Check 481. Cards stay off a full-screen film or game (ADR-023 stage 1)**
+1. With one monitor, play a film in Chrome or Edge and make it full screen (F11, or the player's button). Ask Swift
+   "what time is it?" with the hotkey. Then ask for something that takes a while ("research the history of tea").
+2. Do the same with your Sudoku game full screen.
+3. Leave full screen (Esc) and ask again.
+4. If you have a second monitor: put the film full screen on one monitor, move the mouse onto it, and ask again.
+5. Maximise Word (not full screen) and ask again.
+
+You should see: steps 1 and 2, the card in a top corner (top right from the bottom-right place), never over the middle
+of the picture or the bottom fifth where subtitles and the player's controls are; at 125 % or 150 % scaling its inner
+edge may just reach the picture's edge; step 3, back at your usual place; step 4, the card on the other monitor; step
+5, the card at your usual place (maximised Word isn't full screen, even with the taskbar hidden).
+
+<a id="check-482"></a>**Check 482. An OK waits while you watch, and nothing approves it (ADR-023 stage 2)**
+1. Ask Swift for something that ends in an OK card but takes a while (for example "research tea, then add a reminder to
+   my calendar for Friday"). Before its card appears, start a film in Chrome or Edge and make it full screen.
+2. Wait for the card's time to come. Look at the film and at Swift's orb. Say "Swift, yes".
+3. Leave full screen (Esc) and wait about 10 seconds.
+4. Do steps 1 and 2 again, then press the hotkey and say "approve" in the same press. Let go, then click **Approve**.
+5. Play the film maximised (not full screen), hands off the mouse and keyboard for 30 seconds, while a card comes due.
+6. Start a PowerPoint slide show (full screen) while a card comes due, then say "hey Swift, what time is it?".
+7. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for "watching hold".
+
+You should see: step 2, no card over the film; the orb's moon pill "Holding 1 while you watch" with an amber OK; the
+tray says "Holding · You're watching"; "Swift, yes" approves nothing; step 3, the card comes back for you to answer,
+with "While you were watching" if more than one thing waited; step 4, the hotkey brings the card back, but the
+"approve" said in that press approves nothing: only the click does; step 5, the same hold as step 2 after about 20
+seconds without input; step 6, the slide show holds like a film ("Holding 1 while you watch", Francis 2026-11-30:
+a slide show is watching), and asking Swift something brings the card back; step 7, "watching hold" and "watching
+hold ended" lines with seconds, no titles or words.
+
+<a id="check-483"></a>**Check 483. A call or watching keeps what you said; locking forgets it (ADR-023 stage 2)**
+1. Say "turn the volume up". Start a film full screen for 15 seconds, then leave it and, within a minute of the first
+   request, say "a bit more".
+2. With `explore.hold_during_calls: true`, do the same around a short Teams or Meet call.
+3. Say "turn the volume up", lock the PC (Win+L), unlock, and say "a bit more".
+4. With a film full screen (no call), check the tray: it says watching, not "on a call".
+
+You should see: steps 1 and 2, "a bit more" turns the volume up again (Swift remembered); step 3, Swift doesn't take
+"a bit more" as more volume (locking forgets what was said); step 4, "Holding · You're watching", never "You're on a
+call" (a full-screen film used to count as a presentation).
+

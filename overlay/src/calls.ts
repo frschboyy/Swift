@@ -1,5 +1,6 @@
 // A3 (Explore, ``explore.hold_during_calls``, off by default): what the overlay shows while Swift holds cards during a
-// call or a presentation, and the digest after it. Pure. The backend holds (calls.py, ``presence.call``); this only
+// call or a presentation, or while the owner watches a film or plays full screen (ADR-023 stage 2, ``presence.watching``),
+// and the digest after it. Pure. The backend holds (calls.py, ``presence.call``); this only
 // draws. While held, nothing here can be clicked: the pill and its OK badge are read-only, and the stack stays hidden,
 // so a held card can't be opened, let alone approved, until the call ends.
 import type { StackView } from "./stack";
@@ -16,8 +17,12 @@ export function held(view: StackView | null): Held {
   return { n: w.length, ok: needsOk(w) };
 }
 
+/** Why Swift holds: a call (A3) or watching (ADR-023). */
+export type Why = "call" | "watching";
+
 /** The moon pill on the orb; none when nothing waits. */
-export const pillText = (h: Held): string => `Holding ${h.n} till your call ends`;
+export const pillText = (h: Held, why: Why = "call"): string =>
+  why === "watching" ? `Holding ${h.n} while you watch` : `Holding ${h.n} till your call ends`;
 
 /** "42 min", or "under a minute". */
 export const lasted = (seconds: number): string => {
@@ -33,11 +38,12 @@ export type Digest = {
 };
 
 /** The one card after the call: what waited, an OK marked. Null when nothing waited. */
-export function digest(view: StackView | null, seconds: number): Digest | null {
+export function digest(view: StackView | null, seconds: number, why: Why = "call"): Digest | null {
   const w = view ? waiting(view) : [];
   if (!w.length) return null;
   const rows = w.map((i) => ({ id: i.id, title: i.title, line: i.icon === "shield" ? "Still needs your OK" : i.line, ok: i.icon === "shield" }));
-  return { origin: `While you were in your call · ${lasted(seconds)}`, rows, first: (rows.find((r) => r.ok) ?? rows[0]).id };
+  const origin = why === "watching" ? `While you were watching · ${lasted(seconds)}` : `While you were in your call · ${lasted(seconds)}`;
+  return { origin, rows, first: (rows.find((r) => r.ok) ?? rows[0]).id };
 }
 
 /** The stack the corner draws: none while holding, so a held card can't be opened (or approved) until the call ends. */

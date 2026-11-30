@@ -798,7 +798,7 @@ class Session:
         # before it was that request, or over it.
         self._mic_free_at = 0.0
         # The hotkey is held: a capture after "hey Swift" then ends when it is released, not at a pause.
-        self._ptt_held = False
+        self._ptt_held = 0.0  # when the hotkey went down (``clock.now()``); 0: not held
         # Swift's workflow tools (ADR-010); None: providers get none.
         self.tools = tools
         # How long Swift's own confirm cards (the gateway's) wait for an answer.
@@ -827,8 +827,7 @@ class Session:
         self.system: SystemLane | None = None
         self.system_chime = True
         self.memories: memory.Store | None = None  # what the owner asked Swift to remember (swift/memory.py)
-        # Whether the owner is away (ADR-014: ``hold_cards``).
-        self._away = False
+        self._away, self._hold_why = False, None  # held (ADR-014, A3, ADR-023: ``hold_cards``), and why
         # Timers, alarms and reminders due but not shown yet, as (item, missed, came due while away):
         # each leaves the schedule file only once its card reached the overlay (audit 2026-10, B-03).
         self._due: list[tuple[Item, bool, bool]] = []
@@ -1636,10 +1635,10 @@ class Session:
             case "ptt" if msg.data["state"] == "down":
                 self.speaker.stop()  # the owner wants to talk: Swift stops at once
                 self._talking(math.inf)  # the hotkey isn't the owner typing in the document
-                self._ptt_held = True
+                self._ptt_held = clock.now()  # before anything it starts (a summon lifting a hold: review 695cdfbb #3)
                 await self._start_voice()
             case "ptt":
-                self._ptt_held = False
+                self._ptt_held = 0.0
                 self._talking(clock.now() + 1.0)
                 if self._released is not None:
                     self._released.set()
@@ -1757,7 +1756,7 @@ class Session:
             if open_request is not None:
                 self._released = asyncio.Event()
                 await self._signal_heard("ptt")
-                self._hold_voice(self._answer_by_voice(open_request))
+                self._hold_voice(self._answer_by_voice(open_request, self._ptt_held))
             elif self.state == "working" and self._active is not None:
                 self._released = asyncio.Event()
                 await self._signal_heard("ptt")
@@ -3699,7 +3698,7 @@ class Session:
             return
         if self.speech_replies != "never" and not self._away:
             self._speak(spoken(self.system.due_text(item, missed)))  # nobody asked by voice, but it should be heard
-        self._due.append((item, missed, self._away))
+        self._due.append((item, missed, self._hold_why == "away"))  # a call or a film isn't "while you were away"
         await self._kick_due()
 
     def _due_blocked(self) -> str | None:
@@ -4301,13 +4300,14 @@ class Session:
             self.on_owner()
 
     async def hold_cards(self, held: bool, why: str = "away") -> None:
-        """The owner left (hide open confirm cards, stop their countdown) or came back (show them again,
-        and what came due meanwhile: ``notify_due``)."""
-        began, self._away = held and not self._away, held  # held again mid-call: nothing new to forget
+        """Hold (``why``: away, a call, watching; ``_away`` for all, so nothing held approves): hide open confirm cards,
+        stop their countdown; or show them again, and what came due meanwhile (``notify_due``)."""
+        began, self._away, was, self._hold_why = held and not self._away, held, self._hold_why, why if held else None
         if held and self._deaf():
             self._drop_heard()  # locked, not merely idle: the owner may be talking hands-free while idle
-        if began:
+        if held and why == "away" != was:  # once as away begins (7ab2b70 #7); a call or watching keeps it (ADR-023)
             self.dialogue.forget()  # nothing said before carries over to what is said after (§5.1)
+        if began:
             self._away_questions()
         if not held and self._due:
             asyncio.create_task(self._kick_due())  # noqa: RUF006
@@ -4321,7 +4321,7 @@ class Session:
                 # Hidden: back, it counts down again only once the overlay says it drew it.
                 self.attention.unsee(request_id)
             if (entry := self._approval(request_id)) is not None and held:
-                entry[f"held_{why}"] = entry.get(f"held_{why}", 0) + 1  # held_away, or held_call (A3)
+                entry[f"held_{why}"] = entry.get(f"held_{why}", 0) + 1  # held_away, held_call (A3) or held_watching
                 entry.pop("held", None)  # a "say it again" asked before the hold is gone with the card (RCR-08)
             logger.info("confirm card held" if held else "confirm card back", why=why)
             if not held and (run := self._owner_of(request_id)) is not None and run is self._focus:
@@ -4641,9 +4641,9 @@ class Session:
         run, request_id = self._cards[0]
         return request_id if run.state == "confirm" and request_id in run.confirm_ids else None
 
-    async def _answer_by_voice(self, request_id: str) -> None:
+    async def _answer_by_voice(self, request_id: str, pressed: float = 0.0) -> None:
         """Push-to-talk on an open confirm card: approve, reject, or stop the run."""
-        entry, pressed = self._approval(request_id), clock.now()
+        entry, pressed = self._approval(request_id), pressed or clock.now()  # a quick tap's up may come first
         assert entry is not None and self._record is not None
         capture: dict[str, Any] = {"id": f"{self._record['id']}-c{len(entry.get('heard', [])) + 1}"}
 

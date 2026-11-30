@@ -412,8 +412,10 @@ function drawRows(): void {
   scheduleRegions();
 }
 
-/** A3: on a call with Swift holding, nothing waiting is shown or can be opened: the moon pill counts it instead. */
-const holding = (): boolean => !!presence?.call;
+/** A3: on a call (or, ADR-023, watching) with Swift holding, nothing waiting is shown or can be opened: the moon pill
+ * counts it instead. */
+const holding = (): boolean => !!presence?.call || !!presence?.watching;
+const holdWhy = (): Hold.Why => (presence?.call ? "call" : "watching");
 const shownStack = (): S.StackView | null => Hold.visible(holding(), S.stackView(stack, Date.now()));
 
 /** The panes wanted now: the reader, the stack, the text box, the tray menu and the live views. */
@@ -968,6 +970,7 @@ function trayStatus(): string {
   if (connection.phase === "failed") return "Stopped. The logs say why.";
   const paused = C.pausedBy(presence);
   if (presence?.call) return "Holding · You're on a call";  // A3: cards and speech wait until it ends
+  if (presence?.watching) return "Holding · You're watching";  // ADR-023: until it ends, or you ask Swift
   if (paused === "mic") return "Not listening · Mic off";
   if (paused === "locked") return "Not listening · Screen locked";
   if (paused === "asleep") return "Not listening · PC was asleep";
@@ -1474,14 +1477,14 @@ function drawHold(): void {
     pill = el("span", { class: "hold-pill", role: "status" });
     capsuleEl.append(pill);
   }
-  pill.replaceChildren(icon("moon"), el("b", {}, Hold.pillText(h)), ...(h.ok ? [el("span", { class: "badge badge--ok" }, icon("shield"), "OK")] : []));
+  pill.replaceChildren(icon("moon"), el("b", {}, Hold.pillText(h, holdWhy())), ...(h.ok ? [el("span", { class: "badge badge--ok" }, icon("shield"), "OK")] : []));
 }
 
 /** The call is over: one digest card of what waited, each row opening as a normal card. Never over a request or an
  * OK (the presenter refuses), and not while away; what waited is in the stack either way. */
-function onCallEnd(seconds: number): void {
+function onCallEnd(seconds: number, why: Hold.Why = "call"): void {
   drawHold();
-  const d = Hold.digest(S.stackView(stack, Date.now()), seconds);
+  const d = Hold.digest(S.stackView(stack, Date.now()), seconds, why);
   if (!d || pres.away || !presentAnswer("notice", 120_000)) return;
   const open = (id: string): void => { dismiss(); stackAction(id, "open"); };
   drawCard({
@@ -1502,6 +1505,7 @@ function onPresence(p: Extract<Inbound, { type: "presence" }>["data"]): void {
   const hold = `Hold ${pttText()} to talk.`;
   let text = `Swift: ready. ${hold}`;
   if (p.call) text = "Swift: holding cards and speech while you're on a call.";
+  else if (p.watching) text = "Swift: holding cards while you watch. Ask it anything to see them.";
   else if (p.paused) text = `Swift: not listening (paused from the tray). ${hold}`;
   else if (p.wake && p.listening) text = `Swift: listening for “hey Swift”. Or ${hold.toLowerCase()}`;
   else if (p.wake && p.reason === "locked") text = "Swift: paused while the screen is locked.";
@@ -2724,7 +2728,7 @@ function onMessage(msg: Inbound): void {
       onConfirmHold(msg.data);
       break;
     case "call.end":
-      onCallEnd(msg.data.seconds);
+      onCallEnd(msg.data.seconds, msg.data.why ?? "call");
       break;
     case "countdown":
       pres = P.onCountdown(pres, msg.data.request_id, msg.data.left_s, msg.data.running, Date.now());

@@ -245,6 +245,13 @@ ignore:
   - path: overlay/src-tauri/src/main.rs
     why: entry point only
 
+# campaign: the build the owner tests while it's open (campaign.py). Results can't go stale under it,
+#         and a pass in it retires the check.
+campaign:
+  name: campaign-1
+  commit: 80ba7ed
+  started: '2026-11-28 12:21'
+
 runs:
 - date: 2026-10-27 03:56
   commit: 9dbd0e8
@@ -406,3 +413,12 @@ runs:
   note: Owner ran the integration build; it worked
   checks:
     PASS: ['429']
+- date: 2026-11-28 12:25
+  commit: 80ba7ed
+  source: owner
+  campaign: campaign-1
+  window: 2026-11-28 12:25 to 12:42
+  evidence: 252-20261128-1225.txt
+  note: Works from another app and from the browser; Gmail's compose window looked and felt right.
+  checks:
+    PASS: ['252']

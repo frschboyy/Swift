@@ -1,0 +1,5 @@
+# Ideas from test campaigns
+
+- 2026-11-28 12:42, check 252 (campaign-1): In addition to opening Gmail's compose window, a separate, more integrated email composition experience within Swift's UI: Swift displays its own compose window to draft, review, edit and send emails without leaving Swift. Maybe clicking edit focuses Swift's compose window to edit the email (taking keyboard focus is okay if it is intentional), amongst other features a Swift compose window should have to support users.
+- 2026-11-28 12:42, check 252 (campaign-1): Swift doesn't actually send the email. Once it has prepared it, it should ask whether to send it as is, make edits, or cancel; sending only after the owner explicitly approves. It would feel more integrated and conversational than handing the user off to Gmail.
+- 2026-11-28 12:44, check 252 (campaign-1): Background talk shouldn't be picked up by Swift: after the email request, a follow-up at 12:41 heard "Yeah, I'm gonna see you. Where are you?" (it was cancelled).

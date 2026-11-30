@@ -31,8 +31,10 @@ pub enum Anchor {
 }
 
 impl Default for Anchor {
+    /// Bottom right (ADR-023, owner 2026-11-29): bottom centre covered subtitles and a player's controls.
+    /// Only a fresh overlay.json gets it; an anchor the owner saved is kept.
     fn default() -> Self {
-        Anchor::BottomCenter
+        Anchor::BottomRight
     }
 }
 
@@ -256,6 +258,29 @@ pub fn settle(area: Area, scale: f64, home: Anchor, home_rect: Rect, covers: &[R
     }
 }
 
+/// Whether a window at `window` is full screen on `monitor` (ADR-023 stage 1, spike finding 2): it covers
+/// the whole monitor, unless it is maximised with a title bar. With an auto-hidden taskbar a maximised
+/// Word covers the monitor too, and keeps its caption; Chromium's full screen drops the caption but stays
+/// maximised (`IsZoomed`), so "not maximised" alone missed every full-screen film (owner run, 2026-11-29).
+pub fn is_fullscreen((wx, wy, ww, wh): Rect, (mx, my, mw, mh): Rect, zoomed: bool, caption: bool) -> bool {
+    let covers = wx <= mx && wy <= my && wx + ww >= mx + mw && wy + wh >= my + mh;
+    covers && !(zoomed && caption)
+}
+
+/// Where cards never go over a full-screen window on `monitor` (ADR-023 §8.2): its middle third, where
+/// the picture is, and its bottom 20 %, where subtitles and the player's controls are. Passed to `settle`
+/// like windows Swift can't come in front of, so the cards go to the least covered anchor (a top corner).
+pub fn keep_out((x, y, w, h): Rect) -> [Rect; 2] {
+    let bottom = h / 5;
+    [(x + w / 3, y, w - 2 * (w / 3), h), (x, y + h - bottom, w, bottom)]
+}
+
+/// Another monitor to show cards on while `fullscreen` (a monitor's rect) holds a full-screen window: the
+/// first of `monitors` that isn't it. None with one monitor: then the cards stay, out of `keep_out`.
+pub fn other_monitor(monitors: &[Rect], fullscreen: Rect) -> Option<usize> {
+    monitors.iter().position(|&m| m != fullscreen)
+}
+
 /// Where a dragged card snaps: the anchor for the part of the work area it was dropped in
 /// (thirds across, halves down).
 pub fn nearest_anchor(area: Area, point: (i32, i32)) -> Anchor {
@@ -477,6 +502,58 @@ mod tests {
         // Task Manager closed, or moved away: back to exactly where the owner dropped it.
         assert_eq!(settle(FHD, 1.0, BC, home_rect, &[]), (BC, home_rect, false));
         assert_eq!(settle(FHD, 1.0, BC, home_rect, &[task_manager_at(1090, 0)]), (BC, home_rect, false));
+    }
+
+    const MON: Rect = (0, 0, 1920, 1080);
+
+    #[test]
+    fn the_default_home_is_bottom_right() {
+        assert_eq!(Anchor::default(), Anchor::BottomRight);
+    }
+
+    #[test]
+    fn full_screen_is_covering_the_monitor_unless_maximised_with_a_title_bar() {
+        // Chromium's F11 or a player's button: covers the monitor, keeps WS_MAXIMIZE, drops the caption.
+        assert!(is_fullscreen(MON, MON, true, false));
+        // A game or a borderless player that isn't maximised.
+        assert!(is_fullscreen((-8, -8, 1936, 1096), MON, false, false));
+        // Maximised Word with an auto-hidden taskbar: covers the monitor, but it's an ordinary window.
+        assert!(!is_fullscreen((-11, -11, 1942, 1102), MON, true, true));
+        // Snapped to half the screen, or on another monitor.
+        assert!(!is_fullscreen((0, 0, 960, 1080), MON, false, true));
+        assert!(!is_fullscreen((1920, 0, 1920, 1080), MON, false, false));
+    }
+
+    #[test]
+    fn over_a_full_screen_window_the_cards_go_to_a_top_corner_clear_of_the_picture_and_subtitles() {
+        let area = Area { x: 0, y: 0, w: 1920, h: 1080 }; // auto-hidden taskbar: work area = monitor
+        for scale in [1.0, 1.25, 1.5] {
+            for home in Anchor::ALL {
+                let (anchor, _, moved) = settle(area, scale, home, overlay_rect(area, scale, home), &keep_out(MON));
+                let zone = card_zone(area, scale, anchor);
+                let [picture, subtitles] = keep_out(MON);
+                assert!(!overlaps(zone, subtitles), "{home:?} at {scale}: {anchor:?} is over the subtitles");
+                // shortcut: at 125 % and 150 % a top-corner card is wider than a third of a 1920 px screen, so
+                // its inner edge reaches 15-128 px into the picture; the narrow card for this case is stage 3.
+                let area_of = |(_, _, w, h): Rect| w as i64 * h as i64;
+                assert!(covered(zone, &[picture]) * 5 < area_of(zone), "{home:?} at {scale}: {anchor:?} covers the picture");
+                assert_eq!(covered(zone, &[picture]) == 0, scale == 1.0, "{home:?} at {scale}");
+                assert!(anchor.column() != 0 && anchor.is_top(), "{home:?} at {scale}: {anchor:?}");
+                // A top corner is already clear: it stays where the owner put it.
+                assert_eq!(moved, !(home.is_top() && home.column() != 0), "{home:?} at {scale}");
+            }
+        }
+        // The new default home goes straight up, not across the screen.
+        let (anchor, _, _) = settle(area, 1.0, Anchor::BottomRight, overlay_rect(area, 1.0, Anchor::BottomRight), &keep_out(MON));
+        assert_eq!(anchor, Anchor::TopRight);
+    }
+
+    #[test]
+    fn with_a_second_monitor_the_cards_go_there() {
+        let left = (-1920, 0, 1920, 1080);
+        assert_eq!(other_monitor(&[MON, left], MON), Some(1));
+        assert_eq!(other_monitor(&[MON, left], left), Some(0));
+        assert_eq!(other_monitor(&[MON], MON), None);
     }
 
     #[test]

@@ -281,6 +281,23 @@ Each stage is one branch, merged only on Francis's word, with owner checks numbe
 | **5. The setting** | Adaptive, Minimal, Visible: `overlay.visibility` in `config.yaml`, and a Visibility item in the tray. Visible skips detection apart from full screen (Q2) | Q2 | A test per setting that it never changes `intake.approves` | Each setting behaves as §11 Q2 says, switched from the tray without a restart |
 | **6. After g** | Nothing swaps under the pointer for approvable cards; the silent refusals end | Review item g | As ADR-018 §5 | As ADR-018 §5 |
 
+**Stage 0, closed 2026-11-30** (`claude/workspace-spike-3dde03`, `spikes/workspace/REPORT.md`).
+
+**Stage 1, built 2026-11-30, not seen on the real PC** (`claude/workspace-stage1`; owner checks `workspace-stage1-1`, `-2`):
+- The default anchor is bottom right (`Anchor::default`). A saved `overlay.json` keeps the owner's own place.
+- Before a card shows (`Place::Raise`) or on the hotkey (`Place::Smart`), if the front window is full screen on the
+  overlay's monitor, the cards go to another monitor. With one monitor, the picture's middle third and the bottom 20 %
+  go to `settle` as covers, the same path as A10's windows Swift can't come in front of, so a top corner is chosen.
+- Full screen (`win::fullscreen_monitor`, `placement::is_fullscreen`) uses the spike's findings: covering the monitor
+  unless maximised with a title bar, or Windows saying a D3D game or a Store app is full screen (3, 7). BUSY alone
+  doesn't count.
+
+**Left for later stages:**
+- **The shared corner** (the orb above the launcher): stage 4. Until then the stack goes bottom left when Swift is
+  bottom right, as `panes.rs` already does.
+- **A narrow card over full screen** (at 125 % and 150 % a top-corner card reaches 15–128 px into the picture): stage 3.
+- **A windowed or maximised film** (near full, sound, no input) isn't known to the overlay: stage 2 sends the context.
+
 ## 13. Alternatives considered
 
 - **Let the overlay decide all of it.** It already has the geometry, but it can't hide an approvable card without the backend agreeing, so it would wait for g. It would also make a second owner of "what is Francis doing".

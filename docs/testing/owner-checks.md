@@ -3705,3 +3705,28 @@ You should see: step 1, the menu has **Clear kept answers** below **Clear saved 
 deleted yet; step 2, "Nothing was deleted." and the .wav files still there; step 3, typing and a bare "yes" delete
 nothing, "Swift, approve" does: "Deleted the saved recordings (N clips) and the test set (N clips)." and no .wav files
 left.
+
+<a id="check-workspace-stage1-1"></a>**Check workspace-stage1-1. Swift's default place is bottom right (ADR-023 stage 1)**
+1. Quit Swift. Rename `%LOCALAPPDATA%\Swift\overlay.json` to `overlay.json.bak` (it holds the place you chose), then
+   start Swift and ask "what time is it?".
+2. Open the tray menu's **Position** and look at which place is ticked.
+3. Quit Swift, put your `overlay.json.bak` back as `overlay.json`, start Swift, and ask again.
+
+You should see: step 1, the answer card grows from the bottom-right corner, not the bottom centre; the waiting stack (if
+anything is in it) goes to the bottom-left corner, clear of the card; step 2, **Bottom right** ticked; step 3, the card
+back where you had chosen. (Your own choice always wins: to move to bottom right without losing the file, choose it in
+**Position**.)
+
+<a id="check-workspace-stage1-2"></a>**Check workspace-stage1-2. Cards stay off a full-screen film or game (ADR-023 stage 1)**
+1. With one monitor, play a film in Chrome or Edge and make it full screen (F11, or the player's button). Ask Swift
+   "what time is it?" with the hotkey. Then ask for something that takes a while ("research the history of tea").
+2. Do the same with your Sudoku game full screen.
+3. Leave full screen (Esc) and ask again.
+4. If you have a second monitor: put the film full screen on one monitor, move the mouse onto it, and ask again.
+5. Maximise Word (not full screen) and ask again.
+
+You should see: steps 1 and 2, the card in a top corner (top right from the bottom-right place), never over the middle
+of the picture or the bottom fifth where subtitles and the player's controls are; at 125 % or 150 % scaling its inner
+edge may just reach the picture's edge; step 3, back at your usual place; step 4, the card on the other monitor; step
+5, the card at your usual place (maximised Word isn't full screen, even with the taskbar hidden).
+

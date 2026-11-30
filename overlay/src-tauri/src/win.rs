@@ -29,13 +29,13 @@ use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, Monitor
 use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+use windows_sys::Win32::UI::Shell::{DefSubclassProc, SHQueryUserNotificationState, SetWindowSubclass, QUNS_APP, QUNS_RUNNING_D3D_FULL_SCREEN};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowLongPtrW, GetWindowRect, SetWindowDisplayAffinity, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, GUITHREADINFO, GWL_EXSTYLE, HWND_TOPMOST, MA_NOACTIVATE, STYLESTRUCT,
+    GetClassNameW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowLongPtrW, GetWindowRect, IsZoomed, SetWindowDisplayAffinity, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, GUITHREADINFO, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, MA_NOACTIVATE, STYLESTRUCT,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_SHOWNOACTIVATE,
     WDA_EXCLUDEFROMCAPTURE, WM_MOUSEACTIVATE, WM_STYLECHANGING, WS_EX_APPWINDOW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
 const SUBCLASS_ID: usize = 0x5357_4654; // "SWFT"
@@ -191,28 +191,42 @@ pub fn move_to(raw: isize, x: i32, y: i32) {
     }
 }
 
-/// Whether the front window covers its whole monitor (a game, a video, a presentation). The desktop itself
-/// (Progman, WorkerW) doesn't count. Read-only: nothing is activated.
+/// Whether the front window covers its whole monitor (a game, a video, a presentation).
 pub fn foreground_fullscreen() -> bool {
+    fullscreen_monitor().is_some()
+}
+
+/// The monitor (x, y, w, h, physical px) whose front window is full screen, if any (ADR-023 stage 1).
+/// Full screen: `placement::is_fullscreen` on the window's rect, or Windows saying a D3D game or a Store
+/// app runs full screen (`SHQueryUserNotificationState` 3 or 7). The Store app's own window can measure as
+/// a strip (Sudoku's ad banner, spike run of 2026-11-30), so its state stands for the rect. BUSY (2) alone
+/// doesn't count: it blinked while the owner typed (2026-11-29). The desktop (Progman, WorkerW) never
+/// counts. Read-only: nothing is activated, and no title or content is read.
+pub fn fullscreen_monitor() -> Option<(i32, i32, i32, i32)> {
     unsafe {
         let fg = GetForegroundWindow();
         if fg.is_null() {
-            return false;
+            return None;
         }
         let mut class = [0u16; 32];
         let n = GetClassNameW(fg, class.as_mut_ptr(), class.len() as i32) as usize;
         let name = String::from_utf16_lossy(&class[..n.min(class.len())]);
         if name == "Progman" || name == "WorkerW" {
-            return false;
+            return None;
         }
         let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
         let mut info: MONITORINFO = std::mem::zeroed();
         info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
         if GetWindowRect(fg, &mut r) == 0 || GetMonitorInfoW(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST), &mut info) == 0 {
-            return false;
+            return None;
         }
         let m = info.rcMonitor;
-        r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
+        let monitor = (m.left, m.top, m.right - m.left, m.bottom - m.top);
+        let mut state = 0;
+        let told = SHQueryUserNotificationState(&mut state) >= 0 && (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_APP);
+        let style = GetWindowLongPtrW(fg, GWL_STYLE) as u32;
+        let window = (r.left, r.top, r.right - r.left, r.bottom - r.top);
+        (told || crate::placement::is_fullscreen(window, monitor, IsZoomed(fg) != 0, style & WS_CAPTION == WS_CAPTION)).then_some(monitor)
     }
 }
 

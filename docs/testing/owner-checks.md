@@ -3737,13 +3737,16 @@ edge may just reach the picture's edge; step 3, back at your usual place; step 4
 3. Leave full screen (Esc) and wait about 10 seconds.
 4. Do steps 1 and 2 again, then press the hotkey and say "approve" in the same press. Let go, then click **Approve**.
 5. Play the film maximised (not full screen), hands off the mouse and keyboard for 30 seconds, while a card comes due.
-6. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for "watching hold".
+6. Start a PowerPoint slide show (full screen) while a card comes due, then say "hey Swift, what time is it?".
+7. Look in `%LOCALAPPDATA%\Swift\logs\swift.log` for "watching hold".
 
 You should see: step 2, no card over the film; the orb's moon pill "Holding 1 while you watch" with an amber OK; the
 tray says "Holding · You're watching"; "Swift, yes" approves nothing; step 3, the card comes back for you to answer,
 with "While you were watching" if more than one thing waited; step 4, the hotkey brings the card back, but the
 "approve" said in that press approves nothing: only the click does; step 5, the same hold as step 2 after about 20
-seconds without input; step 6, "watching hold" and "watching hold ended" lines with seconds, no titles or words.
+seconds without input; step 6, the slide show holds like a film ("Holding 1 while you watch", Francis 2026-11-30:
+a slide show is watching), and asking Swift something brings the card back; step 7, "watching hold" and "watching
+hold ended" lines with seconds, no titles or words.
 
 <a id="check-workspace-stage2-2"></a>**Check workspace-stage2-2. A call or watching keeps what you said; locking forgets it (ADR-023 stage 2)**
 1. Say "turn the volume up". Start a film full screen for 15 seconds, then leave it and, within a minute of the first

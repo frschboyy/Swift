@@ -202,7 +202,7 @@
     paused question reopens its answer recording on resume: test_front_rules.py); session._away is the hold state (away, a call, watching), an input to intake.present. Rule and code
     differ on one point, an owner question: CLAUDE.md says nothing approves while listening is paused, but the
     tray''s pause closes only the open microphone (ADR-017), so a hotkey yes still approves while paused (no
-    hands-free yes can arrive). Owner check rv15-lock-rule-dc2c39-1. Product rule: needs a review by someone other
+    hands-free yes can arrive): REV-RV15-5. Owner check rv15-lock-rule-dc2c39-1. Product rule: needs a review by someone other
     than its author. Not run live.'
 - id: REV-RV15-1
   title: The restatement door (saying the request again approves Swift's question) had no presence test; forcing
@@ -263,6 +263,23 @@
     anything approves.'
   test:
   note: 'Fix label: root (docs). Review severity: nit.'
+- id: REV-RV15-5
+  title: 'Open question for Francis: intake.present ignores a paused microphone, but CLAUDE.md says nothing approves
+    unless "listening not paused".'
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: src/swift/intake.py
+  area: privacy
+  severity: low
+  product_rule: true
+  status: open
+  confidence: design-concern
+  evidence: 'intake.present checks only locked and away. The tray''s Pause listening closes the open microphone only
+    (docs/decisions/ADR-017-capsule-overlay.md §8, and "push-to-talk while paused" deferred in §5), so no hands-free
+    yes can arrive while paused (intake.hears), but a hotkey yes still approves.'
+  test:
+  note: 'Not changed on purpose: the owner decides. Either the rule means the open microphone (CLAUDE.md''s wording
+    should then say so), or a gesture other than a click should be refused while paused too (intake.present takes
+    paused). Left open by the RV-15 review.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.

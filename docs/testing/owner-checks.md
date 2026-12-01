@@ -3670,6 +3670,18 @@ Clear request itself); step 4, the research is in History, also after the restar
 restarts…", the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; step 6, lines like
 "kept answers loaded" with counts and none of your words or the answers.
 
+<a id="check-kept-answers-finish-9541dc-1"></a>**Check kept-answers-finish-9541dc-1. After Clear kept answers, a cleared request is never named, and the card names a file it couldn't read (REV-KEPT-1, REV-KEPT-2)**
+1. Ask "Hey Swift, research the history of tea" and let it finish. Ask "Hey Swift, what time is it?" so the tea card
+   leaves the screen.
+2. Open the tray pane, click **Clear kept answers**, and click **Approve** on its card.
+3. Say "Hey Swift, stop the tea one."
+4. Quit Swift. In `%LOCALAPPDATA%\Swift`, make a copy of any text file and name it `answers.json.bad`. Start Swift, ask
+   one research question, then **Clear kept answers** again. Read the card, then click **Approve**. Look in the folder.
+
+You should see: step 3, nothing says the tea request finished or names it (Swift takes the words as a request of their
+own); step 4, the card says "It also deletes a file of earlier answers that couldn't be read", and after Approve
+`answers.json.bad` is gone.
+
 <a id="check-479"></a>**Check 479. Clear saved recordings asks on its own card (ANS-03)**
 1. With some saved recordings (speak to Swift a few times with `audio.keep_days` above 0), right-click Swift's icon in
    the Windows tray and look at the menu. Click **Clear saved recordings**.

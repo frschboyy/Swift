@@ -204,6 +204,21 @@
     tray''s pause closes only the open microphone (ADR-017), so a hotkey yes still approves while paused (no
     hands-free yes can arrive). Owner check rv15-lock-rule-dc2c39-1. Product rule: needs a review by someone other
     than its author. Not run live.'
+- id: REV-RV15-1
+  title: The restatement door (saying the request again approves Swift's question) had no presence test; forcing
+    its present= to True passed every test.
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: src/swift/session.py
+  area: tests
+  severity: medium
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'test_rv15_presence.py: "turn off the wifi" said again with the hotkey while "Turn off Wi-Fi?" is on
+    screen and Windows says locked approves nothing; unlocked, it does. With restated''s present= forced to True the
+    locked case fails (checked 2026-12-01).'
+  test: tests/unit/test_rv15_presence.py::test_the_request_said_again_with_the_hotkey_needs_the_screen_unlocked
+  note: 'Fix label: root (test gap). Part of RV-15: needs a review by someone other than its author.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.

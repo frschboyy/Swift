@@ -25,6 +25,19 @@ async def test_a_hotkey_yes_to_swifts_question_needs_the_screen_unlocked(locked:
     await finish_all(session, agent)
 
 
+
+@pytest.mark.parametrize("locked", [False, True])
+async def test_the_request_said_again_with_the_hotkey_needs_the_screen_unlocked(locked: bool) -> None:
+    """REV-RV15-1: saying the request again approves Swift's question (``restated``), a door of its own."""
+    session, out, agent, stt, control, _ = _lane()
+    await _wifi(session, out, stt)
+    session.locked_now = lambda: locked
+    await session._take_answer("turn off the wifi", source="voice")
+    await asyncio.sleep(0.1)
+    assert control.radio_state.get("wifi", True) is locked
+    session.locked_now = None
+    await finish_all(session, agent)
+
 def test_present_is_the_rule() -> None:
     """CLAUDE.md: unlocked and not away. A click needs no check: it was on the thing."""
     for source in ("voice", "wake", "answer", "beside", "typed", "debug.say"):

@@ -1944,7 +1944,7 @@ class Session:
         finally:
             self._hearing = False
             self._heard_at = clock.now()
-        if self.listening_paused:
+        if self._deaf():
             # The screen locked (or the PC slept) while this was transcribed: nothing heard by the open
             # microphone acts while locked (threat model T7; audit 2026-10, A-09).
             self.wake_stats["paused_drop"] += 1
@@ -1978,7 +1978,7 @@ class Session:
     def _deaf(self) -> bool:
         """Nothing heard may act now (threat model T7): checked where heard speech acts, not only where it
         enters, since a held utterance or a recorded answer arrives after the lock (seams audit T-07)."""
-        return self.listening_paused or self.hands_free_blocked or (self.locked_now is not None and self.locked_now())
+        return not intake.hears(locked=onscreen.locked(self), paused=self.listening_paused or self.hands_free_blocked)
 
     def _drop_heard(self) -> None:
         """The screen locked: forget what was heard and not yet acted on, and end what the open
@@ -3515,7 +3515,7 @@ class Session:
         match turn.action:
             case "answered" | "cancelled":
                 if q.approval and turn.action == "answered" and turn.answer.kind in ("yes", "choice") and not (verdict := intake.approves(
-                    source, named=named or turn.answer.named, level=1, in_front=self._on_screen(q),
+                    source, named=named or turn.answer.named, level=1, in_front=self._on_screen(q), present=onscreen.present(self, source),
                 )).allowed:
                     await refused.question(self, q, verdict, TYPED_YES_HINT)  # typed hint, or it comes to the front
                     return True
@@ -3531,7 +3531,7 @@ class Session:
                 await self._reask(q)
             case "wait":
                 await self._reask(q, f"Okay, take your time. {q.text}")  # the question stays (D-02)
-            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record, in_front=self._on_screen(q))):
+            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record, in_front=self._on_screen(q), present=onscreen.present(self, source))):
                 if again == "yes":  # the request said again (A7, check 204; the owner's A+B of 2026-11-14)
                     self._settle(q, Answer("yes", named=named))
                 else:
@@ -3882,7 +3882,7 @@ class Session:
 
     def _fix_refused(self, offered: str | None, on_card: str | None, source: str, *, named: bool) -> str | None:
         """Why a yes from ``source`` can't take the correction offered on ``offered``'s card, or None if it can."""
-        verdict = intake.approves(source, named=named, level=1, in_front=offered == on_card and onscreen.present(self))
+        verdict = intake.approves(source, named=named, level=1, in_front=offered == on_card, present=onscreen.present(self, source))
         return None if verdict.allowed else FIX_HIDDEN_HINT if verdict.reason == "not_in_front" else TYPED_YES_HINT
 
     def _answer_fix(
@@ -4685,7 +4685,7 @@ class Session:
             return
         decision, held = (self.router or default_router)(text), entry.pop("held", None)  # a refused yes ends "say it again"
         if decision.route == "control" and decision.action == "approve" and not (
-                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=onscreen.card(self, request_id, said_at=said_at))).allowed:
+                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=onscreen.card(self, request_id, said_at=said_at), present=onscreen.present(self, source))).allowed:
             logger.info("approval refused", reason=verdict.reason, source=source)  # RCS-01: a card not on screen and in front
             await phase("hint", refused.card_hint(verdict.reason, TYPED_APPROVE_HINT, HANDS_FREE_APPROVE_HINT))
             return

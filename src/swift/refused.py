@@ -29,7 +29,7 @@ async def click(session: Any, request_id: str, approve: bool, source: str) -> bo
     if not approve or source != "click":
         return False  # the other doors already asked ``approves`` about the card in front
     in_front = onscreen.card(session, request_id, clicked=True)
-    verdict = intake.approves(source, named=False, level=intake.CARD, in_front=in_front)
+    verdict = intake.approves(source, named=False, level=intake.CARD, in_front=in_front, present=onscreen.present(session, source))
     if verdict.allowed:
         return False
     logger.info("approval refused", reason=verdict.reason, source=source)

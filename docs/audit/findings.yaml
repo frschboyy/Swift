@@ -181,16 +181,29 @@
   area: privacy
   severity: critical
   product_rule: true
-  status: open
-  confidence: design-concern
-  evidence: intake.py:10 presence step exists; session.py still has 29 'locked' references and its own _deaf() checks
-    (session.py:2458)
-  test: tests/unit/test_seam_replay.py::test_a_request_said_just_after_the_lock_before_the_next_poll_starts_nothing
-  note: 'Recent commits (5008544, 29a48dc) added more lock checks, which is the pattern warned about. Raised from
-    medium: breaks a product rule.
-    Rechecked 2026-11-28, still applies, the named test passes but covers one door only (a request said after
-    the lock, before the poll); session.py still has 30 locked references and 15 _deaf() calls, and intake.py:10
-    presence is a label, not the one place the rule is checked.'
+  status: fixed
+  confidence: confirmed
+  evidence: 'intake step 1 now decides presence once: intake.present (approval: unlocked this instant, not away; a
+    click needs no check) and intake.hears (the open microphone: not locked, not paused). intake.approves takes a
+    required present= argument, as it takes in_front, so every approval door states it (cards, Swift''s question,
+    a restatement, the correction offer, a refused click). onscreen.present / onscreen.locked gather the facts;
+    session._deaf asks intake.hears. Deleted: onscreen.card''s own lock check, _deaf''s own expression, and the bare
+    listening_paused check after the open microphone''s transcription (now _deaf).'
+  test: tests/unit/test_rv15_presence.py::test_a_hotkey_yes_to_swifts_question_needs_the_screen_unlocked
+  note: 'Places found (2026-12-01): onscreen.present (not away, locked_now; no pause), onscreen.card (the same again),
+    session._deaf (paused, hands_free_blocked, locked_now; no away), bare listening_paused checks (session
+    hear_wake after transcribing, _ask_owner, _listen_for), and none at all on Swift''s question (_take_answer,
+    restated: in_front was only the drawn question). Proven disagreement: a hotkey yes to "Turn off Wi-Fi?" said
+    after the lock, before the 2 s poll, turned the Wi-Fi off, while the same yes on a confirm card was refused
+    (the named test failed before the fix). Fix label: root. Left as they are: the audio-thread hints (wants_short,
+    wants_peek, hear_wake''s entry) read listening_paused only to skip work, and _deaf gates every place heard speech
+    acts; _ask_owner and _listen_for read listening_paused to decide whether a question shows and its window
+    listens, not whether anything approves (with the open microphone off, the window must still start, so a
+    paused question reopens its answer recording on resume: test_front_rules.py); session._away is the hold state (away, a call, watching), an input to intake.present. Rule and code
+    differ on one point, an owner question: CLAUDE.md says nothing approves while listening is paused, but the
+    tray''s pause closes only the open microphone (ADR-017), so a hotkey yes still approves while paused (no
+    hands-free yes can arrive). Owner check rv15-lock-rule-dc2c39-1. Product rule: needs a review by someone other
+    than its author. Not run live.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.

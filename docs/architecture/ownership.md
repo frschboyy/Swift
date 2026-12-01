@@ -36,7 +36,7 @@ Line numbers are as of `55a4886` and will drift; the function names won't, as of
 | Recovery after a connector failure | sign-ins: `signin.SigninWatch`; other failures: the gateway's `_failed` reports to the agent | none found; no reason codes yet (decision 8) |
 | Windows automation (other apps) | `desktop/windows.WindowsDesktop` (reading, writing, focus); `system/control.WindowsSystem` (window actions, device) | split by job, not a second owner |
 | Swift's own window placement | overlay Rust `placement.rs`, `prefs.rs` | none found |
-| Presence (locked, away, paused) | `presence` + `intake` step 1 | about four checks in `session` (existing RV-15) |
+| Presence (locked, away, paused) | `presence` (the signals) + `intake` step 1 (`present`, `hears`: the decision) | none (RV-15 fixed) |
 | Logging (`swift.log`) | `logging_setup` (redaction on every record) | none found |
 | Interaction log | `runlog.InteractionLog` | none found |
 | Settings | `settings` (`config.yaml`) | `overlay.json` (split by design). The unused `config/loader` TOML was removed on 2026-11-15 (HA-CFG-06) |
@@ -224,9 +224,10 @@ Line numbers are as of `55a4886` and will drift; the function names won't, as of
 
 ## 12. Presence
 
-- **Owner:** `src/swift/presence.py` (here, idle, away) and `intake` step 1.
-- **Second owners, already recorded:** RV-15, about four lock checks in `session.py` (`_deaf()` and others).
-  Not repeated here.
+- **Owner:** `src/swift/presence.py` (here, idle, away: the signals) and `intake` step 1: `intake.present`
+  decides whether a yes may approve (every door passes it to `intake.approves`), `intake.hears` whether the open
+  microphone's words may act. `onscreen.present` / `onscreen.locked` gather the facts; `session._deaf` asks `hears`.
+- **Second owners:** none (RV-15 fixed 2026-12-01). The audio-thread hints read `listening_paused` only to skip work.
 
 ## 13. Logging and the interaction log
 

@@ -3749,3 +3749,17 @@ You should see: steps 1 and 2, "a bit more" turns the volume up again (Swift rem
 "a bit more" as more volume (locking forgets what was said); step 4, "Holding · You're watching", never "You're on a
 call" (a full-screen film used to count as a presentation).
 
+
+### The lock rule in one place (claude/rv15-lock-rule-dc2c39, 2026-12-01)
+
+About 2 minutes. Nothing changes: answer **No** at the end.
+
+<a id="check-rv15-lock-rule-dc2c39-1"></a>**Check rv15-lock-rule-dc2c39-1. A yes said as the screen locks doesn't answer Swift's question**
+1. Say "Hey Swift, turn off the wifi".
+2. When "Turn off Wi-Fi?" shows, press Win + L and at once hold the hotkey and say "yes", then let go.
+3. Unlock. Open the waiting stack and answer the question with **No**.
+4. Ask for something that needs your OK ("Hey Swift, email Priya the tea report") and click **Reject** on it.
+
+You should see: the Wi-Fi stays on in step 2 (the yes came as the screen locked, so it approves nothing); after
+unlocking the question waits in the stack and **No** leaves the Wi-Fi as it is; the OK card in step 4 works as
+before. If the hotkey does nothing on the lock screen, that is Windows; say so, the check still counts.

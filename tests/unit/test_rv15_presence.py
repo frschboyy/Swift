@@ -1,0 +1,48 @@
+"""RV-15: the presence rule ("nothing approves unless the owner is present: unlocked, not away") has one owner,
+``intake.present``, and every approval door asks it through ``intake.approves``. Before the fix, a confirm card asked
+Windows whether the screen was locked (``onscreen.card``) but Swift's own question asked nothing: a hotkey yes in the
+moment after the lock, before the 2 s presence poll, turned the Wi-Fi off."""
+
+from __future__ import annotations
+
+import asyncio
+import pytest
+from test_runs import finish_all
+from test_seam_replay import _lane, _wifi
+
+from swift import intake
+
+
+@pytest.mark.parametrize("locked", [False, True])
+async def test_a_hotkey_yes_to_swifts_question_needs_the_screen_unlocked(locked: bool) -> None:
+    session, out, agent, stt, control, _ = _lane()
+    await _wifi(session, out, stt)
+    session.locked_now = lambda: locked  # Windows says locked; the poll hasn't set the flags yet
+    await session._take_answer("yes", source="voice")  # said with the hotkey held: a gesture
+    await asyncio.sleep(0.1)
+    assert control.radio_state.get("wifi", True) is locked  # off only when unlocked
+    session.locked_now = None
+    await finish_all(session, agent)
+
+
+def test_present_is_the_rule() -> None:
+    """CLAUDE.md: unlocked and not away. A click needs no check: it was on the thing."""
+    for source in ("voice", "wake", "answer", "beside", "typed", "debug.say"):
+        assert intake.present(source, locked=False, away=False)
+        assert not intake.present(source, locked=True, away=False)
+        assert not intake.present(source, locked=False, away=True)
+    assert intake.present("click", locked=True, away=True)
+
+
+def test_approves_refuses_an_owner_not_present() -> None:
+    for level in (1, 2, 3):
+        verdict = intake.approves("voice", named=False, level=level, in_front=True, present=False)
+        assert verdict == intake.Verdict(False, "not_in_front")
+        assert intake.approves("voice", named=False, level=level, in_front=True, present=True).allowed
+
+
+def test_hears_is_the_open_microphone_rule() -> None:
+    """No hands-free listening while locked or paused (idle away keeps it: the owner may be across the room)."""
+    assert intake.hears(locked=False, paused=False)
+    assert not intake.hears(locked=True, paused=False)
+    assert not intake.hears(locked=False, paused=True)

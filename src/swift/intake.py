@@ -7,7 +7,8 @@ question instead of stopping the run. The rules live here once; every door calls
 
 The order (``STEPS``):
 
-1. **presence**: nothing heard acts while the screen is locked or listening is paused (T-07);
+1. **presence**: nothing heard by the open microphone acts while the screen is locked or listening is paused
+   (``hears``, T-07), and nothing approves unless the owner is present (``present``, RV-15);
 2. **words**: an utterance with no words is nothing, never an answer (D-06); one the model was unsure
    of, while a question listens, is asked again on its card, never dropped in silence (T-06);
 3. **question**: what is said while a question waits is for it, except a mid-run control during a
@@ -83,12 +84,30 @@ def channel(source: str, *, named: bool) -> Channel | None:
     return None
 
 
-def approves(source: str, *, named: bool, level: Level, in_front: bool, paying: bool = False) -> Verdict:
+def hears(*, locked: bool, paused: bool) -> bool:
+    """Step 1 for the open microphone: whether something it heard may act now (threat model T7, seams audit T-07).
+    Idle away doesn't stop it: the owner may be talking from across the room (``presence``)."""
+    return not (locked or paused)
+
+
+def present(source: str, *, locked: bool, away: bool) -> bool:
+    """Step 1 for approval: the owner is present (CLAUDE.md: unlocked, not away), the one place it is decided (RV-15).
+    ``locked``: Windows says so this instant (the poll comes every 2 s); ``away``: Swift holds cards (away, a call).
+    A click needs no check: it was on the thing. Listening paused closes the open microphone (``hears``), so no
+    hands-free yes arrives; it doesn't refuse the hotkey here (ADR-017: the rule's "listening not paused" for a
+    gesture is an open owner question, RV-15's note)."""
+    return source == "click" or not (locked or away)
+
+
+def approves(
+    source: str, *, named: bool, level: Level, in_front: bool, present: bool, paying: bool = False,
+) -> Verdict:
     """Whether a yes or "approve" from ``source`` approves something at ``level``: the one place approval is
     decided (foundation decision 10). Every door calls it; ``APPROVES`` is CLAUDE.md's table. ``in_front``: the
     thing is on screen and in front (CLAUDE.md: nothing approves otherwise; the backend knows, so it says). Required:
-    a door that forgot it approved (RCS-01, RCR-10)."""
-    if not in_front:
+    a door that forgot it approved (RCS-01, RCR-10). ``present``: ``present()`` for this source, required the same way
+    (RV-15: Swift's question asked no presence at all)."""
+    if not (in_front and present):
         return Verdict(False, "not_in_front")
     if SPOKEN_LIKE.get(source, source) == "over_speech":
         return Verdict(False, "over_speech")

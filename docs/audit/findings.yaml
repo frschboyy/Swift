@@ -249,6 +249,20 @@
     The timing is left to tests/unit/test_rv15_presence.py. The report line asks the same.'
   test: tests/unit/test_owner_plan.py
   note: 'Fix label: root (docs). The check has not been run.'
+- id: REV-RV15-4
+  title: ownership.md §12 said presence had no second owners, but session._ask_owner and session._listen_for still
+    decide "self._away or self.listening_paused" themselves (they approve nothing).
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: docs/architecture/ownership.md
+  area: process
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'ownership.md §12 names both, and says they decide whether a question shows and listens, not whether
+    anything approves.'
+  test:
+  note: 'Fix label: root (docs). Review severity: nit.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.

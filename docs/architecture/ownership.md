@@ -227,7 +227,10 @@ Line numbers are as of `55a4886` and will drift; the function names won't, as of
 - **Owner:** `src/swift/presence.py` (here, idle, away: the signals) and `intake` step 1: `intake.present`
   decides whether a yes may approve (every door passes it to `intake.approves`), `intake.hears` whether the open
   microphone's words may act. `onscreen.present` / `onscreen.locked` gather the facts; `session._deaf` asks `hears`.
-- **Second owners:** none (RV-15 fixed 2026-12-01). The audio-thread hints read `listening_paused` only to skip work.
+- **Second owners:** none that approve (RV-15 fixed 2026-12-01). Two places still decide presence for themselves,
+  approving nothing: `session._ask_owner` and `session._listen_for` read `self._away or self.listening_paused` to
+  decide whether Swift's question shows and its window listens (REV-RV15-4). The audio-thread hints read
+  `listening_paused` only to skip work.
 
 ## 13. Logging and the interaction log
 

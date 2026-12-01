@@ -5419,3 +5419,19 @@
     (the digest) carries whether that file exists, so one set aside or gone while the card waits voids the approval.
     Tests are the review test (xfail removed) and test_a_file_set_aside_while_the_clear_card_waits_voids_it (fails
     without the digest line). Product rule - needs review by someone other than its author.
+- id: REVKF-3
+  title: Clear kept answers also deletes answers.json.tmp, which its card doesn't name.
+  source: independent review of claude/kept-answers-finish-9541dc, 2026-12-01
+  module: src/swift/kept_answers.py
+  area: actions
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: KeptAnswers.delete unlinks self.tmp along with the set-aside file and the file itself (kept_answers.py,
+    the loop in delete). The card names the answers it counts and, since REV-KEPT-2, the set-aside file, but not a
+    half-written answers.json.tmp, and recent.state does not cover it. There before this branch.
+  test: null
+  note: Nit. A .tmp is a write that never finished, which tidy deletes at the next start anyway, so what it holds is
+    likely a copy of what the file held (unproven). Recorded only, not fixed. A product-rule fix needs a reviewer other
+    than its author.

@@ -146,6 +146,8 @@ async def test_the_answer_in_front_is_forgotten_and_comes_back_only_if_the_owner
     assert await reply(t, await tray(t), "approve") == "Cleared 1 kept answer."
     await ask(t, "coffee")
     assert titles(path) == ["research the history of coffee"]
+    t[0]._gone.append(front)  # as _set_focus or _forget_row move it off screen later
+    assert front not in t[0]._gone  # so "stop the tea one" can't name it (REV-KEPT-1)
     assert "tea" not in json.dumps([i.as_message() for i in recent.history(t[0])])
     if front in t[0]._runs:
         await act(t, "recent:a-1", "pin")

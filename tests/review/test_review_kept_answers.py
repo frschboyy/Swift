@@ -18,7 +18,6 @@ from virtual_clock import VIRTUAL, event_loop_policy, one_clock  # noqa: E402,F4
 pytestmark = VIRTUAL
 
 
-@pytest.mark.xfail(strict=True, reason="REV-KEPT-1: Clear leaves a cleared request in session._gone, where _find reaches it")
 async def test_a_cleared_request_that_had_left_the_screen_is_never_named_again(path):  # noqa: F811
     t = boot(path)
     session, out, _, stt = t
@@ -30,7 +29,8 @@ async def test_a_cleared_request_that_had_left_the_screen_is_never_named_again(p
     before = len(out.messages)
     await say(session, stt, "Hey Swift, stop the tea one")
     await asyncio.sleep(0.5)
-    said = [m.data["summary"] for m in out.messages[before:] if m.type == "result"]
+    # Nothing is named by those words any more, so they go on as a request of their own, as for any unknown name.
+    said = [str(m.data) for m in out.messages[before:]]
     assert said and not any("history of tea" in s for s in said), said
 
 

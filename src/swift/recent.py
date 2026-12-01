@@ -55,6 +55,8 @@ class Gone(deque):  # type: ignore[type-arg]
         self.lines: dict[str | None, str] = {}
 
     def append(self, run: Any) -> None:
+        if run in self.forgotten:  # cleared while its card was in front: it leaves the front unnamed (REV-KEPT-1)
+            return
         super().append(run)
         self.keep(run)
 
@@ -285,6 +287,8 @@ def clear(session: Any, what: Clearable) -> bool:
     if gone.store is not None and not gone.store.delete([e for e in _entries(session) if e["id"] not in ids]):
         return False
     gone.forgotten.update(dropped)
+    for run in [r for r in gone if r in dropped]:  # "stop the ... one" never names a cleared request (REV-KEPT-1)
+        gone.remove(run)
     gone.kept = deque(r for r in gone.kept if r not in dropped)
     gone.pins = [r for r in gone.pins if r not in dropped]
     for run in dropped:

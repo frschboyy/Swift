@@ -5376,7 +5376,7 @@
   area: privacy
   severity: low
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: recent.clear drops the cleared runs from Gone.kept, the pins and session._runs, but not from the Gone deque
     itself (session._gone, the last few that ended and are no longer shown). Session._find with gone=True reads that
@@ -5389,6 +5389,11 @@
     cleared runs from the Gone deque in recent.clear (or skipping gone.forgotten in _find and _exchanges) would close
     it. A product-rule fix (what Clear forgets) needs a reviewer other than its author.
     Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
+    FIXED (root, claude/kept-answers-finish-9541dc, 2026-12-01) - recent.clear drops the cleared runs from the Gone
+    deque too, and Gone.append skips a forgotten run (the one in front during the Clear, leaving the front later).
+    "Stop the tea one" after the Clear names nothing, so it goes on as a request, as any unknown name does. Tests are
+    the review test (xfail removed) and test_clear_answers.py::test_the_answer_in_front_is_forgotten_... (each fails
+    without its line). Product rule - needs review by someone other than its author.
 - id: REV-KEPT-2
   title: The Clear kept answers card deletes the set-aside answers.json.bad without showing it or binding the approval to it.
   source: independent review of kept answers (ADR-022, ANS-01 to ANS-03), 2026-11-28

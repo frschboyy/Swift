@@ -3,7 +3,7 @@
 - **Status:** proposed, 2026-12-01. Design only: no code has changed. Waiting on the owner's decisions in §7.
 - **From:** the owner's idea in the 2026-12-01 handoff (`docs/handoff/other-account-2026-12-01.md` on
   `claude/handoff-2026-12-01`, "Two ideas from the owner", item 1).
-- **Touches:** ADR-014 L3 (calls and quiet modes, not built), A3 `explore.hold_during_calls` (`calls.py`, off by
+- **Touches:** ADR-023 §6 (the Sharing context; an amendment, §1a and §2a), ADR-014 L3 (calls and quiet modes, not built), A3 `explore.hold_during_calls` (`calls.py`, off by
   default), ADR-015 §10 (typing), foundation decisions 1 and 2, findings RCS-02, RCS-03, RCS-05, RCS-07 and RCR-04.
 - **Product rules:** this changes L3 interaction policy (`docs/product/action-authority.md`). Each step that touches
   approval or presence needs a review by someone other than its author.
@@ -31,15 +31,62 @@ is at the PC and looking at the screen. What's wrong for Swift on a call is **th
 goes to other people, other people's voices come out of the speakers, and Swift's voice would go into the call), not
 the owner's presence. The design separates the two.
 
+## 1a. How this fits ADR-023 (cards that make room)
+
+ADR-023 (proposed; Francis answered its questions 2026-11-29; stages 0 to 2 merged 2026-11-30, not seen on the real PC,
+product-rule review of stage 2 pending) already owns this ground. This design is **an amendment to ADR-023's Sharing
+column**, not a second mechanism:
+
+- **One owner for "what is Francis doing".** `workspace.classify` reads a call or presentation mode as **Sharing**, and
+  Sharing wins over Immersive (`workspace.py:54`). The call signal is `calls.mic_call`, as here. Call mode below is
+  "what Swift does in Sharing because of a call"; it adds no detector and no second owner (`ownership.md`).
+- **What ADR-023 §6 says for Sharing today:** answers he asked and the OK card he's speaking to stay Active; an OK or
+  question from a request behind is held; a due timer's chime is off and its notice held; answers behind, reminders and
+  errors are an indicator only; edges and the launcher are hidden; speech and hands-free are off. The owner's new idea
+  changes the rows that hide or hold things, because Swift's windows are invisible to capture (§4). See §2a.
+- **What stage 2 built and this needs.** Only away forgets what was said; a call keeps it (Q8, built). But a call still
+  sets `Session._away`, and `onscreen.card` refuses on `_away` (`onscreen.py:28`), so a call is safe "by accident of
+  being away" (exploration §9). ADR-023 §2.8 already requires `onscreen.card` to read the hold itself, not `_away`.
+  That change is the core of step 2 here: in call mode nothing is held, so nothing should be refused for being
+  "away", and clicks and Tab+Enter must approve.
+- **Placement (stage 1) applies unchanged.** A full-screen call window is Immersive geometry under Sharing: cards keep
+  off its middle third and bottom 20 % (faces and captions), the other monitor first, home bottom right.
+- **Summoning.** Stage 2 lifts a watching hold when the owner talks to Swift, but "a call's hold isn't lifted by
+  asking". In call mode there is no hold to lift; opening a held card (`lift_call`) is still the escape for
+  presenting.
+- **Presenting stays held,** as ADR-023 and stage 2 already do (presentation mode only, `calls._PRESENTING`).
+
 ## 2. The design in one paragraph
 
-A new **call mode** replaces the call hold. On a call, Swift **keeps drawing its cards and questions** as usual (they
+A new **call mode** (ADR-023's Sharing context, when the reason is a call) replaces the call hold. On a call, Swift **keeps drawing its cards and questions** as usual (they
 are already invisible to screen capture), **stops speaking**, **stops listening hands-free** (the open microphone is
 released, as when the owner pauses listening), and **silences the timer chime**. The owner talks to Swift by **typing**
 (`Ctrl+Alt+T`) or by **holding the hotkey** (their own act). Typed words can start requests, follow up, answer Swift's
 questions with content, reject, stop and ask for changes. **Approving still takes a gesture**: a click on the card's own
 button, or Tab to it and Enter. Presenting (Windows' presentation mode) keeps today's hold, because a projector or a
 mirrored screen shows capture-excluded windows.
+
+## 2a. ADR-023 §6's Sharing column, amended for a call
+
+Presenting keeps the column as ADR-023 has it. For a call, the rows change to read like **Working** (Francis is here
+and busy, and nothing Swift draws reaches the share):
+
+| Row (ADR-023 §6) | Sharing today | Sharing, call (proposed) |
+|---|---|---|
+| Answer to a request he asked | Active | Active (unchanged) |
+| Answer finished behind, or not asked | Indicator only | Minimized pill "Ready", as Working |
+| Working card | Indicator | Pill at once after "Got it", as Working |
+| OK card for the request he's speaking to | Active | Active (unchanged) |
+| OK card or question from a request behind | Held | Pill with amber, "Needs your OK", as Working; opening it makes it Active, and then a click or Tab+Enter approves |
+| Timer or alarm due | Chime off, notice held | Chime off, notice shown (one line, Done and +5 min) |
+| Reminder, sign-in expired, error behind | Indicator | Notice, as Working |
+| Edges behind the card | Hidden | Count on the orb, as Working |
+| Launcher | Hidden | Collapsed pill, as Working |
+| Speech | Off | Off (unchanged) |
+| Hands-free listening | Off | Off (unchanged); push-to-talk on |
+
+Where a stage of ADR-023 isn't built yet (pills and notices are stage 3, the launcher stage 4), call mode uses what
+exists: the card itself, and today's stack.
 
 ## 3. What typing can do during a call
 
@@ -141,7 +188,7 @@ Each step is its own commit, with its tests, and moves the code toward the rules
 |---|---|---|---|---|
 | 0 | Fix RCS-07; settle RCS-02 (D4) | — | `calls.py` `CallWatch.poll`: keep the future only while not done | Their strict xfails in `test_review_calls_sender.py` pass |
 | 1 | The backend knows capture exclusion held | Send `capture_excluded` (all windows: main and every pane) to the backend | Keep it; call mode falls back to the hold when false | Rust unit test for the field; Python test: false → hold |
-| 2 | **Call mode** replaces the call hold (behind a setting, D1) | — | `Lifecycle.set_call`: no `hold_cards`; pause hands-free and release the mic (the paused path), keep speech back, silence the chime (`_hold_why == "call"`); presentation mode keeps the hold. `presence` says `call` | Clicks and Tab+Enter approve, typed and plain spoken yes don't; heard speech doesn't act; chime silent on a call, sounds when away; presenting still holds. Product-rule review |
+| 2 | **Call mode** replaces the call hold (behind a setting, D1) | — | `onscreen.card` reads the hold, not `_away` (ADR-023 §2.8; a rule test that fails with the guard removed, and stage 2's held-card refusals still pass). `Lifecycle.set_call`: no `hold_cards`; pause hands-free and release the mic (the paused path), keep speech back, silence the chime (`_hold_why == "call"`); presentation mode keeps the hold. `presence` says `call` | Clicks and Tab+Enter approve, typed and plain spoken yes don't; heard speech doesn't act; chime silent on a call, sounds when away; presenting still holds. Product-rule review |
 | 3 | Hints and status | Tray and capsule: "On a call · type to Swift (Ctrl+Alt+T)"; the tray's "I'm not on a call" | `TYPED_YES_HINT`, `TYPED_APPROVE_HINT` name Tab and Enter | `presenter.test.ts`; a seam scenario for the call frames (`test_seam_replay.py`) |
 | 4 (if D5) | Reply button on question cards | Opens the text box like Change; `focus.test.ts` updated to allow it | — | `focus.test.ts` |
 
@@ -158,6 +205,8 @@ hidden, and nothing is heard hands-free. It still applies to away and watching h
 | D4 | **RCS-02, calls over 4 h.** Call mode ending mid-call now turns hands-free back on | No age limit while the call app's process is running; keep the 4 h limit only for a key whose app isn't running. The escape is the tray's "I'm not on a call" |
 | D5 | **A Reply button on question cards** (opens the text box with a click)? | Not yet. Build steps 0 to 3, use it on real calls, and add it only if Ctrl+Alt+T turns out awkward |
 | D6 | **Timer chime during a call** (RCS-03) | Silent during a call, the card shows; keep the chime while away |
+
+| D7 | **Amend ADR-023's Sharing column for calls** (§2a): a call reads like Working, presenting stays as written | Yes. It is the same idea in ADR-023's terms, and it keeps one owner of the workspace context. Record it as an ADR-023 amendment when D2 is taken |
 
 Not a decision: typed words never approve (decision 1, pinned). Nothing here changes it.
 

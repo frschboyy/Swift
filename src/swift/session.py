@@ -3883,7 +3883,7 @@ class Session:
     def _fix_refused(self, offered: str | None, on_card: str | None, source: str, *, named: bool) -> str | None:
         """Why a yes from ``source`` can't take the correction offered on ``offered``'s card, or None if it can."""
         verdict = intake.approves(source, named=named, level=1, in_front=offered == on_card, present=onscreen.present(self, source))
-        return None if verdict.allowed else FIX_HIDDEN_HINT if verdict.reason == "not_in_front" else TYPED_YES_HINT
+        return None if verdict.allowed else FIX_HIDDEN_HINT if verdict.reason in ("not_in_front", "not_present") else TYPED_YES_HINT
 
     def _answer_fix(
         self, decision: Route, fix: tuple[str, str | None, float] | None, record: dict[str, Any], run: Run, said: str,

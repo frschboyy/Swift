@@ -21,7 +21,7 @@ NOT_SHOWN = "Not approved: this card wasn't on screen when you answered. Answer 
 
 def card_hint(reason: str | None, typed_hint: str, hands_free_hint: str) -> str:
     """What a card says when ``intake.approves`` refused an approve on it."""
-    return NOT_SHOWN if reason == "not_in_front" else typed_hint if reason == "typed" else hands_free_hint
+    return NOT_SHOWN if reason in ("not_in_front", "not_present") else typed_hint if reason == "typed" else hands_free_hint
 
 
 async def click(session: Any, request_id: str, approve: bool, source: str) -> bool:
@@ -39,7 +39,11 @@ async def click(session: Any, request_id: str, approve: bool, source: str) -> bo
 
 
 async def question(session: Any, q: Any, verdict: intake.Verdict, typed_hint: str) -> None:
-    """Swift's own approval question refused: typed words get the typed hint; off screen, it comes to the front."""
+    """Swift's own approval question refused: typed words get the typed hint; off screen, it comes to the front. The
+    owner not present (locked before the poll holds it): nothing is said or brought back (REV-RV15-2)."""
+    if verdict.reason == "not_present":
+        logger.info("approval refused", reason=verdict.reason, kind=q.kind)
+        return
     hint = STILL_WAITING if verdict.reason == "not_in_front" else typed_hint
     if hint is typed_hint or (q.owner is not None and await session._bring(q.owner)):
         await session._reask(q, f"{hint} {q.text}")  # typed: never a yes

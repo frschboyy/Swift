@@ -219,6 +219,22 @@
     locked case fails (checked 2026-12-01).'
   test: tests/unit/test_rv15_presence.py::test_the_request_said_again_with_the_hotkey_needs_the_screen_unlocked
   note: 'Fix label: root (test gap). Part of RV-15: needs a review by someone other than its author.'
+- id: REV-RV15-2
+  title: intake.approves gave "not present" the reason "not in front", so a yes refused on a locked PC brought Swift's
+    question back and said "Still waiting…" aloud in the moment before the hold, and swift.log couldn't tell them apart.
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: src/swift/intake.py, src/swift/refused.py
+  area: privacy
+  severity: low
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'intake.approves returns its own reason, "not_present", checked before in_front. refused.question logs it
+    and returns: no re-ask, no speech, nothing brought to the front. A card and the correction offer show the same
+    "not shown" hint as before (text on a card the lock hides, not spoken).'
+  test: tests/unit/test_rv15_presence.py::test_a_yes_refused_on_a_locked_screen_says_nothing_and_brings_nothing_back
+  note: 'Fix label: root. The test fails without the quiet branch (checked 2026-12-01). Part of RV-15: needs a review
+    by someone other than its author.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.

@@ -65,7 +65,8 @@ class Verdict:
     # Why not, when not: "typed" (typing never approves), "name" (hands-free needs Swift's name),
     # "gesture" (only a gesture pays), "over_speech" (nothing said over Swift's voice is a yes),
     # "source" (a door this table doesn't know: the strict rule), "not_in_front" (the thing isn't on screen and in
-    # front: an OK set aside in the stack, a card held while the owner is away).
+    # front: an OK set aside in the stack, a card held while the owner is away), "not_present" (the screen is locked
+    # or the owner away: ``present``; refused quietly, REV-RV15-2).
     reason: str | None = None
 
 
@@ -107,7 +108,9 @@ def approves(
     thing is on screen and in front (CLAUDE.md: nothing approves otherwise; the backend knows, so it says). Required:
     a door that forgot it approved (RCS-01, RCR-10). ``present``: ``present()`` for this source, required the same way
     (RV-15: Swift's question asked no presence at all)."""
-    if not (in_front and present):
+    if not present:
+        return Verdict(False, "not_present")
+    if not in_front:
         return Verdict(False, "not_in_front")
     if SPOKEN_LIKE.get(source, source) == "over_speech":
         return Verdict(False, "over_speech")

@@ -38,6 +38,26 @@ async def test_the_request_said_again_with_the_hotkey_needs_the_screen_unlocked(
     session.locked_now = None
     await finish_all(session, agent)
 
+
+async def test_a_yes_refused_on_a_locked_screen_says_nothing_and_brings_nothing_back() -> None:
+    """REV-RV15-2: refused for the lock, Swift's question isn't re-asked aloud ("Still waiting…") on a locked PC."""
+    session, out, agent, stt, control, _ = _lane()
+    await _wifi(session, out, stt)
+    calls: list[str] = []
+
+    async def spy(*args: object, **kwargs: object) -> bool:
+        calls.append("called")
+        return True
+
+    session._reask, session._bring = spy, spy
+    session.locked_now = lambda: True
+    assert await session._take_answer("yes", source="voice")
+    await asyncio.sleep(0.1)
+    assert calls == [] and control.radio_state["wifi"] is True
+    session.locked_now = None
+    await finish_all(session, agent)
+
+
 def test_present_is_the_rule() -> None:
     """CLAUDE.md: unlocked and not away. A click needs no check: it was on the thing."""
     for source in ("voice", "wake", "answer", "beside", "typed", "debug.say"):
@@ -49,8 +69,9 @@ def test_present_is_the_rule() -> None:
 
 def test_approves_refuses_an_owner_not_present() -> None:
     for level in (1, 2, 3):
-        verdict = intake.approves("voice", named=False, level=level, in_front=True, present=False)
-        assert verdict == intake.Verdict(False, "not_in_front")
+        for in_front in (True, False):
+            verdict = intake.approves("voice", named=False, level=level, in_front=in_front, present=False)
+            assert verdict == intake.Verdict(False, "not_present")  # its own reason, quiet (REV-RV15-2)
         assert intake.approves("voice", named=False, level=level, in_front=True, present=True).allowed
 
 

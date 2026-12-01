@@ -1,6 +1,6 @@
 # Calls: keep showing cards, type instead of talk (design)
 
-- **Status:** proposed, 2026-12-01. Design only: no code has changed. Waiting on the owner's decisions in §7.
+- **Status:** decisions accepted (Francis, 2026-12-01: all of D1-D7 as recommended, §7). Design only: no code has changed; build order in §6.
 - **From:** the owner's idea in the 2026-12-01 handoff (`docs/handoff/other-account-2026-12-01.md` on
   `claude/handoff-2026-12-01`, "Two ideas from the owner", item 1).
 - **Touches:** ADR-023 §6 (the Sharing context; an amendment, §1a and §2a), ADR-014 L3 (calls and quiet modes, not built), A3 `explore.hold_during_calls` (`calls.py`, off by
@@ -195,9 +195,9 @@ Each step is its own commit, with its tests, and moves the code toward the rules
 After step 2, RCR-04 (a hidden card is answered by what's heard or typed) no longer applies to calls: cards aren't
 hidden, and nothing is heard hands-free. It still applies to away and watching holds.
 
-## 7. Decisions for Francis
+## 7. Decisions (Francis accepted every recommendation, 2026-12-01)
 
-| # | Decision | Recommendation |
+| # | Decision | Recommendation (accepted) |
 |---|---|---|
 | D1 | **Call mode on by default?** Today the hold is off by default | Ship it as `explore.during_calls: off \| hold \| type`, default `off`; switch the default to `type` once the owner checks in §8 pass. `hold` keeps today's behaviour for anyone who wants it |
 | D2 | **Show cards during calls, relying on capture exclusion** (resolves RCS-05)? | Yes, with gaps 1 and 2 of §4 closed (fall back to the hold when exclusion failed; keep the hold when presenting) |

@@ -12,6 +12,7 @@ owner check. The product rules in force are in [`CLAUDE.md`](../../CLAUDE.md) an
 
 | Date | Decision | Where it's written |
 |---|---|---|
+| 2026-12-01 | Calls: cards keep showing and the owner types; Sharing because of a call reads like Working, presenting still holds; typed words still never approve; chime silent on a call; push-to-talk allowed; calls over 4 h hold while the app runs (RCS-02); not built | [ADR-023](ADR-023-cards-that-make-room.md) §6, [`calls-cards-and-typing.md`](../design/calls-cards-and-typing.md) §7 |
 | 2026-11-25 | Answers are kept on disk: pins and recent answers survive a restart, a worker's only, never Swift's own (7 days, caps 50 and 20, plain file; clearing asks on its own card); not merged | [ADR-022](ADR-022-kept-answers.md), [`privacy.md`](../security/privacy.md) |
 | 2026-11-25 | IA-01: rules R4 and R5 (a yes to Swift's guess approves that action only; a learned example only makes Swift ask); guesses off means no guess, a sound-alike's too | [`intent-architecture.md`](../explorations/intent-architecture.md) phase 4, [`action-authority.md`](../product/action-authority.md) |
 | 2026-11-25 | Settings: `config.yaml`'s keys split into owner, permission-widening and development; the precedence problem (proposal, not built) | [`product-direction.md`](../explorations/product-direction.md) §6.3 |

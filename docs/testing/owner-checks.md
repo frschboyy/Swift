@@ -3675,8 +3675,9 @@ restarts…", the pin is gone after the restart and no `answers.json` is in `%LO
    leaves the screen.
 2. Open the tray pane, click **Clear kept answers**, and click **Approve** on its card.
 3. Say "Hey Swift, stop the tea one."
-4. Quit Swift. In `%LOCALAPPDATA%\Swift`, make a copy of any text file and name it `answers.json.bad`. Start Swift, ask
-   one research question, then **Clear kept answers** again. Read the card, then click **Approve**. Look in the folder.
+4. Quit Swift. In Notepad, save a file holding just `x` as `%LOCALAPPDATA%\Swift\answers.json` (replace it if it's
+   there). Start Swift: it sets that file aside as `answers.json.bad`. Ask one research question, then **Clear kept
+   answers** again. Read the card, then click **Approve**. Look in the folder.
 
 You should see: step 3, nothing says the tea request finished or names it (Swift takes the words as a request of their
 own); step 4, the card says "It also deletes a file of earlier answers that couldn't be read", and after Approve

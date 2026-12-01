@@ -3670,7 +3670,7 @@ Clear request itself); step 4, the research is in History, also after the restar
 restarts…", the pin is gone after the restart and no `answers.json` is in `%LOCALAPPDATA%\Swift`; step 6, lines like
 "kept answers loaded" with counts and none of your words or the answers.
 
-<a id="check-kept-answers-finish-9541dc-1"></a>**Check kept-answers-finish-9541dc-1. After Clear kept answers, a cleared request is never named, and the card names a file it couldn't read (REV-KEPT-1, REV-KEPT-2)**
+<a id="check-484"></a>**Check 484. After Clear kept answers, a cleared request is never named, and the card names a file it couldn't read (REV-KEPT-1, REV-KEPT-2)**
 1. Ask "Hey Swift, research the history of tea" and let it finish. Ask "Hey Swift, what time is it?" so the tea card
    leaves the screen.
 2. Open the tray pane, click **Clear kept answers**, and click **Approve** on its card.

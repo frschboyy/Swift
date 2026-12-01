@@ -488,7 +488,7 @@ def _checks(rows: list[dict[str, Any]], log: list[str], runs_dir: Path | None = 
         ("437 what did you find about …", LOOK, "check on screen: the earlier answer, nothing runs"),
         ("477 a worker's answers and pins after a restart", LOOK, "check on screen: the note line, no local answers, the file"),
         ("478 Clear kept answers asks first; keep_days 0", LOOK, "check on screen: the card, what deletes nothing, History after"),
-        ("kept-answers-finish-9541dc-1 after Clear: a cleared request unnamed; the card names a set-aside file", LOOK, "check on screen: nothing names tea; the card's line; the .bad file gone"),
+        ("484 after Clear: a cleared request unnamed; the card names a set-aside file", LOOK, "check on screen: nothing names tea; the card's line; the .bad file gone"),
         ("479 Clear saved recordings asks on its own card", LOOK, "check on screen: the tray menu, the card, what deletes nothing"),
         ("480 the default place is bottom right", LOOK, "check on screen: the card's corner, Position ticked, your own place back"),
         ("481 cards stay off a full-screen film or game", LOOK, "check on screen: a top corner or the other monitor; maximised Word unchanged"),

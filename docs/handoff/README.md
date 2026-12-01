@@ -294,16 +294,19 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 
 ## 6. Branches, sessions and folders
 
-**Checked 2026-12-01** against `git branch --no-merged main`. Keep this table current: a session that starts a branch adds a row, and the session that merges it removes the row.
+**Checked 2026-12-01, after the cleanup** (owner's OK) against `git branch --no-merged main`. Keep this table current: a session that starts a branch adds a row, and the session that merges it removes the row.
 
 | Branch | What | State |
 |---|---|---|
-| `agents/c9-design-privacy-scope-swift` | C9 screen-awareness design (`3fa5c2eb`): `docs/design/c9-screen-awareness.md` and two handoff edits; docs only | Not reviewed, not merged. Written against `main` of 2026-11-15, so its handoff edits may need redoing |
-| `backup/wake-porcupine-trial-pre-rebase` | A backup of the wake trial before its rebase (ADR-021) | Kept on purpose, while ADR-021's wake trial is still wanted |
+| `claude/c9-screen-awareness-design` | C9 screen-awareness design, `docs/design/c9-screen-awareness.md` only (from `3fa5c2eb`, its stale handoff edits dropped); worktree `Swift.worktrees/c9-design-privacy-scope-swift` | Docs only. Not reviewed, not merged |
+| `agents/step-0-fix-rcs07-probe-issue` | RCS-07: the call probe retries after a timeout and compares the call stream with the app's start (`calls.py`) | Not reviewed. Parked by the owner (2026-12-01 audit) until the presentation-policy decision; merge before the next one if wanted |
+| `agents/implement-overlay-capture-exclusion-step1` | Capture-exclusion status passed into call holds; changes the protocol (`ipc`, frames fixture) | Not reviewed. Parked as above; rebase after RCS-07, and it needs a seam check |
+
+**Merged 2026-12-01:** `claude/kept-answers-finish-9541dc` (owner check 484), `claude/rv15-lock-rule-dc2c39` (RV-15, owner check 485), `claude/calls-cards-typing-design-f25560` (calls design). **Bundled, then deleted:** `backup/wake-porcupine-trial-pre-rebase` and `agents/c9-design-privacy-scope-swift`, in `C:\Users\frchi\Documents\Swift-bundles\swift-old-branches-2026-12-01.bundle` (restore with `git fetch <bundle> <branch>:<branch>`).
 
 The branches the 2026-11-25 table listed (tree and tool mapping, SHAPE-02, the IA-01 phase 3 and 4 branches, dazzling-curie, sweet-wu, the typing fixes) no longer exist locally; their work is on `main` (2026-12-01 handoff, [`other-account-2026-12-01.md`](other-account-2026-12-01.md)).
 
-Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent architecture, the typed-Enter fix, A12/C9, the docs consolidation, the 11-19 UI fixes, listening feedback, cards and stack) is merged. Many worktrees under `.claude/worktrees/` still hold merged branches; they can be removed with the owner's OK.
+Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent architecture, the typed-Enter fix, A12/C9, the docs consolidation, the 11-19 UI fixes, listening feedback, cards and stack) is merged. The merged worktrees under `.claude/worktrees/` were removed on 2026-12-01.
 
 **Cleaned up on 2026-11-15 (owner's OK):** every other local branch and worktree.
 - `claude/audit-fixes-google-calendar` and `claude/audit-fixes-recipients` (the second is inside the first) were

@@ -3760,6 +3760,10 @@ About 2 minutes. Nothing changes: answer **No** at the end.
 3. Unlock. Open the waiting stack and answer the question with **No**.
 4. Ask for something that needs your OK ("Hey Swift, email Priya the tea report") and click **Reject** on it.
 
-You should see: the Wi-Fi stays on in step 2 (the yes came as the screen locked, so it approves nothing); after
-unlocking the question waits in the stack and **No** leaves the Wi-Fi as it is; the OK card in step 4 works as
-before. If the hotkey does nothing on the lock screen, that is Windows; say so, the check still counts.
+Say first whether Swift reacted to the hotkey in step 2 at all (a sound, the capsule listening, or a "hotkey" line
+in the report). If it didn't, Windows kept the key from Swift and the check is **inconclusive**: say so and stop
+there. The exact moment of the lock is covered by a unit test, not by this check.
+
+You should see, when Swift did react: the Wi-Fi stays on (the yes came as the screen locked, so it approves
+nothing), and Swift says nothing about it; after unlocking the question waits in the stack and **No** leaves the
+Wi-Fi as it is; the OK card in step 4 works as before.

@@ -235,6 +235,20 @@
   test: tests/unit/test_rv15_presence.py::test_a_yes_refused_on_a_locked_screen_says_nothing_and_brings_nothing_back
   note: 'Fix label: root. The test fails without the quiet branch (checked 2026-12-01). Part of RV-15: needs a review
     by someone other than its author.'
+- id: REV-RV15-3
+  title: Owner check rv15-lock-rule-dc2c39-1 could pass without testing the fix, since a hotkey that never reached
+    Swift also leaves the Wi-Fi on.
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: docs/testing/owner-checks.md
+  area: tests
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'The check asks first whether Swift reacted to the hotkey at all; if not, the result is inconclusive.
+    The timing is left to tests/unit/test_rv15_presence.py. The report line asks the same.'
+  test: tests/unit/test_owner_plan.py
+  note: 'Fix label: root (docs). The check has not been run.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.

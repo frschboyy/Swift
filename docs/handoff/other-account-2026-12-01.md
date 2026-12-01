@@ -68,7 +68,7 @@ Nothing in them is left to bring over. They can be removed with the owner's OK. 
 
 **Backlog:** the 2026-11-28 recheck found 146 of 201 findings still relevant and 41 it could not judge without the real PC.
 
-## Stale text found on the way (not fixed; separate job)
+## Stale text found on the way (fixed 2026-12-01 on this branch, in the commit after the page)
 
 - `docs/decisions/ADR-022-kept-answers.md` header says not merged; it is.
 - `docs/handoff/README.md` §6 table lists branches that no longer exist locally (tree-and-tool-mapping, shape-02,

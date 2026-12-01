@@ -4182,7 +4182,7 @@
     (a_raise_judges_from_the_home_smart_placement_chose_not_the_owners_anchor), never run on main. Not reproduced on
     the real PC.'
   test: null
-  note: The WIP and the refactor it builds on are in .claude/stale-wip/2026-11-15/ (festive-colden-b068a2.patch on
+  note: The WIP and the refactor it builds on are in docs/handoff/saved-wip/ (festive-colden-b068a2.patch on
     top of festive-colden-b068a2-base-8fe61d5.patch). Main's own A10 work kept only a safeguard test (6c53326).
     Rechecked 2026-11-28, still present as read, lib.rs:169 Place::Raise if p.uncovered starts from the owner's
     anchor; not reproduced on the real PC.

@@ -172,7 +172,7 @@ Set on 2026-11-06 from the seams audit, the reliability review and the product d
 - **The interaction layer** ([`interaction-layer.md`](../explorations/interaction-layer.md), 2026-11-10): an exploration, not decided, of Swift as several surfaces beside Windows rather than one overlay. It has nine decisions for the owner before an ADR, and nothing in it should be built before g and d. Its spikes S1 and S2 are mostly answered in [`desktop-choreography.md`](../explorations/desktop-choreography.md) (spikes: `spikes/desktop/card_origin.py`, `spikes/desktop/card_overlay/`).
 - **i. After g:** the timer widget and the Deck's Step 2. **Last:** the owner-checks rewrite, as a fresh baseline.
 
-**3. Groundwork.** Half built (2026-11-14: run records, the memory store, `WorkerTask` and the step grant, N2). Not built: the `session.py` split (no branch now; `.claude/stale-wip/2026-11-15/serene-sanderson-27dd51.patch` has a first step against an older `session.py`; only `AutoEnd` moved out, to `endpoint.py`, 2026-11-24), settings in Swift's own store (product-direction §6.1, §6.3) and ADR-014 L3 (call detection exists only as the off-by-default `explore.hold_during_calls`, `calls.py`). No behaviour change the owner should notice:
+**3. Groundwork.** Half built (2026-11-14: run records, the memory store, `WorkerTask` and the step grant, N2). Not built: the `session.py` split (no branch now; `docs/handoff/saved-wip/serene-sanderson-27dd51.patch` has a first step against an older `session.py`; only `AutoEnd` moved out, to `endpoint.py`, 2026-11-24), settings in Swift's own store (product-direction §6.1, §6.3) and ADR-014 L3 (call detection exists only as the off-by-default `explore.hold_during_calls`, `calls.py`). No behaviour change the owner should notice:
 
 - split `session.py`: run launching, follow-ups, workflows and the local lanes into their own modules;
 - **run records:** one append-only event log per run (steps, tool calls, approvals, artifacts, which worker and why), generalizing the action journal; the interaction log becomes a view of it;
@@ -294,18 +294,14 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 
 ## 6. Branches, sessions and folders
 
-**Checked 2026-11-25** against `git branch --no-merged main`. Keep this table current: a session that starts a branch adds a row, and the session that merges it removes the row.
+**Checked 2026-12-01** against `git branch --no-merged main`. Keep this table current: a session that starts a branch adds a row, and the session that merges it removes the row.
 
 | Branch | What | State |
 |---|---|---|
-| `claude/tree-and-tool-mapping-51441e` | TREE-01 (a tree with a verified root crashed), SHAPE-01 (show_result's schema refused good calls), folder listings as the tree card (`folders.py`, `list_folder`), `eval/toolmap`, [`intent-to-tools.md`](../explorations/intent-to-tools.md) (a proposal) | Waits for campaign-1 to end; no owner check written while it's open; not reviewed by another author |
-| `claude/shape-02-field-descriptions-de145c` | SHAPE-02: every field of `show_result`'s schema says which shapes use it and what it holds (malformed comparisons and mind maps from the light model), `eval/toolmap` counts refused calls. Starts from `claude/tree-and-tool-mapping-51441e`, so merge that first | Waits for campaign-1 to end, with the branch above; no owner check written; not reviewed by another author |
-| `claude/phase3-review-1cfc51` | Review scratch for IA-01 phase 3 (one commit, "not for merge") | Can be deleted with the owner's OK |
-| `claude/intent-phases-3-4` | IA-01 phases 3 and 4 joined; its one extra commit fixes the grant test's scope leak, which `main` fixed its own way (`e1ac559`) | Can be deleted with the owner's OK |
-| `claude/dazzling-curie-f61a88` | ADR-019 §8.4's sender; its commit is on `main` (`git cherry` finds no new change) | Can be deleted with the owner's OK |
-| `claude/sweet-wu-339a74` | Why typing is hard to use: [`typing-usability.md`](../explorations/typing-usability.md), findings TYPE-01 to 10, todo tests; no product code | Waits for the owner's decisions (its §6) |
-| `claude/typing-fixes-ed9469` | The typing fixes (steps 1-8 of [`typing-usability.md`](../explorations/typing-usability.md) §5): key Ctrl+Alt+T, opening, sending, the orb, the box's words, the hotkey lock, the keyboard hand-over, a taken key. Steps 9 and 10 not built | Waits for an independent review of the focus-rule commit (step 7), then the owner's OK to merge; step 9 waits for the A7-01 fix |
-| `backup/wake-porcupine-trial-pre-rebase` | A backup of the wake trial before its rebase (ADR-021) | Kept on purpose |
+| `agents/c9-design-privacy-scope-swift` | C9 screen-awareness design (`3fa5c2eb`): `docs/design/c9-screen-awareness.md` and two handoff edits; docs only | Not reviewed, not merged. Written against `main` of 2026-11-15, so its handoff edits may need redoing |
+| `backup/wake-porcupine-trial-pre-rebase` | A backup of the wake trial before its rebase (ADR-021) | Kept on purpose, while ADR-021's wake trial is still wanted |
+
+The branches the 2026-11-25 table listed (tree and tool mapping, SHAPE-02, the IA-01 phase 3 and 4 branches, dazzling-curie, sweet-wu, the typing fixes) no longer exist locally; their work is on `main` (2026-12-01 handoff, [`other-account-2026-12-01.md`](other-account-2026-12-01.md)).
 
 Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent architecture, the typed-Enter fix, A12/C9, the docs consolidation, the 11-19 UI fixes, listening feedback, cards and stack) is merged. Many worktrees under `.claude/worktrees/` still hold merged branches; they can be removed with the owner's OK.
 
@@ -314,8 +310,8 @@ Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent archi
   checked fix by fix: every one is on `main` already, brought over on 2026-11-14 (owner checks 350-353), or
   replaced by a stricter fix (recipients by X-02, "not found" by `http_status`, HA-FAKE-01). Deleted locally; their
   copies on origin are untouched.
-- Uncommitted work from five 2026-11-14 worktrees is saved as patches in `.claude/stale-wip/2026-11-15/` (not in
-  git). Nothing in them needed bringing over. Two are worth knowing about: `serene-sanderson-27dd51.patch` (the next
+- Uncommitted work from five 2026-11-14 worktrees is saved as patches, now kept in git in `docs/handoff/saved-wip/`
+  (the old `.claude/stale-wip/` folder is gone). Nothing in them needed bringing over. Two are worth knowing about: `serene-sanderson-27dd51.patch` (the next
   `session.py` split step: `Run` into `run.py`, written against an older `session.py`) and
   `sharp-mirzakhani-696281.patch` (an early learned-trust module that keeps trusts in the memory store's settings,
   which OWN-07 removed: the modes build must first decide where trust settings live). The A10 WIP is FD-12.

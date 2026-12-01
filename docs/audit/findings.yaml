@@ -202,7 +202,7 @@
     paused question reopens its answer recording on resume: test_front_rules.py); session._away is the hold state (away, a call, watching), an input to intake.present. Rule and code
     differ on one point, an owner question: CLAUDE.md says nothing approves while listening is paused, but the
     tray''s pause closes only the open microphone (ADR-017), so a hotkey yes still approves while paused (no
-    hands-free yes can arrive): REV-RV15-5. Owner check rv15-lock-rule-dc2c39-1. Product rule: needs a review by someone other
+    hands-free yes can arrive): REV-RV15-5. Owner check 485. Product rule: needs a review by someone other
     than its author. Not run live.'
 - id: REV-RV15-1
   title: The restatement door (saying the request again approves Swift's question) had no presence test; forcing
@@ -236,7 +236,7 @@
   note: 'Fix label: root. The test fails without the quiet branch (checked 2026-12-01). Part of RV-15: needs a review
     by someone other than its author.'
 - id: REV-RV15-3
-  title: Owner check rv15-lock-rule-dc2c39-1 could pass without testing the fix, since a hotkey that never reached
+  title: Owner check 485 could pass without testing the fix, since a hotkey that never reached
     Swift also leaves the Wi-Fi on.
   source: independent review of a9abc520 (RV-15), 2026-12-01
   module: docs/testing/owner-checks.md

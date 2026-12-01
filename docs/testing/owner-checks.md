@@ -3754,7 +3754,7 @@ call" (a full-screen film used to count as a presentation).
 
 About 2 minutes. Nothing changes: answer **No** at the end.
 
-<a id="check-rv15-lock-rule-dc2c39-1"></a>**Check rv15-lock-rule-dc2c39-1. A yes said as the screen locks doesn't answer Swift's question**
+<a id="check-485"></a>**Check 485. A yes said as the screen locks doesn't answer Swift's question**
 1. Say "Hey Swift, turn off the wifi".
 2. When "Turn off Wi-Fi?" shows, press Win + L and at once hold the hotkey and say "yes", then let go.
 3. Unlock. Open the waiting stack and answer the question with **No**.

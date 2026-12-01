@@ -73,7 +73,7 @@ As of 2026-12-01 at `5dfaef98`. Each number links to its check.
 
 - `agents/implement-overlay-capture-exclusion-step1`: changes code behind 86 checks here (12, 13, 14, 18, 54, 58, 61, 63, 64, 65, 66, 67, …).
 - `agents/step-0-fix-rcs07-probe-issue`: changes code behind 4 checks here (441, 473, 482, 483).
-- `claude/rv15-lock-rule-dc2c39`: adds checks rv15-lock-rule-dc2c39-1; changes code behind 92 checks here (2, 2b, 3, 4, 5, 6, 7, 8, 14, 16b, 21, 22, …).
+- `claude/rv15-lock-rule-dc2c39`: adds checks 485; changes code behind 92 checks here (2, 2b, 3, 4, 5, 6, 7, 8, 14, 16b, 21, 22, …).
 
 **Next free check number: 485** (counted across `main` and every open branch; `plan.py --renumber` gives it to a branch's first provisional check when the branch merges).
 

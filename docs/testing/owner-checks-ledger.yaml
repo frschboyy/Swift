@@ -40,7 +40,7 @@ areas:
   approval:
     rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen
     paths: [src/swift/security/*, src/swift/restated.py, src/swift/intake.py, overlay/src/answer.ts, overlay/src/cardtext.ts]
-    checks: [4-8, 14, 21, 22, 34-37, 54, 57, 68, 122, 128-131, 138, 139, 156-158, 163, 164, 166, 172, 182-184, 195, 199, 215, 218, 263, 264, 300-302, 304, 385, 390, 391, 392, 393, 430, 468, rv15-lock-rule-dc2c39-1]
+    checks: [4-8, 14, 21, 22, 34-37, 54, 57, 68, 122, 128-131, 138, 139, 156-158, 163, 164, 166, 172, 182-184, 195, 199, 215, 218, 263, 264, 300-302, 304, 385, 390, 391, 392, 393, 430, 468, 485]
   typing:
     rule: typing never approves
     paths: [overlay/src/entry.ts, overlay/src/keyed.ts, src/swift/intake.py]
@@ -77,7 +77,7 @@ areas:
   presence:
     rule: no hands-free listening while locked
     paths: [src/swift/presence.py, src/swift/lifecycle.py, src/swift/onscreen.py]
-    checks: [12-14, 61, 66, 139, 220, 232, 241, rv15-lock-rule-dc2c39-1]
+    checks: [12-14, 61, 66, 139, 220, 232, 241, 485]
   screen:
     paths: [overlay/src/presenter.ts, overlay/src/ipc.ts, overlay/src/protocol.ts, src/swift/ipc/*, src/swift/drawn.py]
     checks: [54, 146-149, 165, 171, 180, 181, 263, 270, 271, 300]

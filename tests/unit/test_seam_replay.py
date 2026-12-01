@@ -2050,6 +2050,28 @@ async def test_a_kept_answer_opened_after_a_restart_is_on_screen_and_a_reply_goe
     await finish_all(session, agent)
 
 
+async def test_b12_a_kept_answer_after_a_restart_offers_no_watch_so_no_open_the_answer(tmp_path: Path) -> None:
+    """B12 (halo-b8 PROGRESS): "Open the answer" is on the watch, and a watch opens only on a request still running
+    (``_watch``'s callers need ``run.alive``; the overlay offers Watch on a working card). A kept answer reopened after
+    a restart is a result card with no run behind it: "show me" opens no watch and starts nothing (ADR-022)."""
+    path = tmp_path / "answers.json"
+    session, out, agent, stt = _kept_lane(path)
+    tea = await _answered(session, out, agent, stt, "tea")
+    await session.handle(Message("stack.action", {"id": f"recent:{tea}", "action": "pin"}))
+
+    session, out, agent, stt = _kept_lane(path)  # quit and started again
+    await session._send_stack()
+    (pin,) = out.last("stack")["pins"]
+    await session.handle(Message("stack.action", {"id": pin["id"], "action": "open"}))
+    await asyncio.sleep(0.05)
+    assert agree(session, out)["stage"] == "result"
+    await say(session, stt, "Hey Swift, show me")
+    await asyncio.sleep(0.5)
+    assert not [m for m in out.messages if m.type == "watch"] and agent.requests == []
+    agree(session, out)
+    await finish_all(session, agent)
+
+
 async def test_clear_kept_answers_asks_on_a_card_in_front_and_empties_the_shelf_only_when_approved(tmp_path: Path) -> None:
     """ADR-022, level 3: the tray's click shows a card and deletes nothing; approved, the shelf and History are empty
     and the request still running is untouched."""

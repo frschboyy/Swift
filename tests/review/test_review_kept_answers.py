@@ -1,4 +1,4 @@
-"""Independent review (kept answers, ADR-022, ANS-01 to ANS-03): reproductions. Each xfail(strict) is an open finding
+"""Independent review (kept answers, ADR-022, ANS-01 to ANS-03): reproductions. An xfail(strict) is an open finding
 in docs/audit/findings.yaml; it turns red when the fix lands, so remove the mark then."""
 
 from __future__ import annotations
@@ -6,8 +6,6 @@ from __future__ import annotations
 import asyncio
 import sys
 from pathlib import Path
-
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "unit"))
 from test_clear_answers import reply, tray  # noqa: E402
@@ -34,7 +32,6 @@ async def test_a_cleared_request_that_had_left_the_screen_is_never_named_again(p
     assert said and not any("history of tea" in s for s in said), said
 
 
-@pytest.mark.xfail(strict=True, reason="REV-KEPT-2: the card neither shows nor binds the set-aside answers.json.bad it deletes")
 async def test_the_clear_card_shows_the_set_aside_file_it_deletes(path):  # noqa: F811
     t = boot(path)
     worked(t[0], 1)
@@ -47,3 +44,14 @@ async def test_the_clear_card_shows_the_set_aside_file_it_deletes(path):  # noqa
     await reply(t, rid, "approve")
     assert not bad.exists()  # deleted under that approval
     assert "set aside" in card["detail"] or "couldn't be read" in card["detail"], card["detail"]
+
+
+async def test_a_file_set_aside_while_the_clear_card_waits_voids_it(path):  # noqa: F811
+    t = boot(path)
+    worked(t[0], 1)
+    await t[0]._send_stack()
+    rid = await tray(t)
+    bad = path.parent / "answers.json.bad"
+    bad.write_text("earlier answers", encoding="utf-8")  # not on the card, so not under its approval
+    assert await reply(t, rid, "approve") == "They changed while the card was up, so nothing was deleted. Ask again."
+    assert bad.exists()

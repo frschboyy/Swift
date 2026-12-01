@@ -5401,7 +5401,7 @@
   area: actions
   severity: low
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: KeptAnswers.delete unlinks answers.json.bad, a file set aside because it couldn't be read, which can hold
     every answer of an earlier file. The card counts only the entries Swift could read (recent.clearable) and says
@@ -5413,3 +5413,9 @@
     words (a line that a file Swift couldn't read goes too) and its presence in the digest, not keeping the file. Owner
     may instead accept the current wording. A product-rule fix needs a reviewer other than its author.
     Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
+    FIXED (root, claude/kept-answers-finish-9541dc, 2026-12-01) - the side the note recommends, still open to the
+    owner's decision (they may accept the old wording instead). Clearable.set_aside says whether answers.json.bad
+    exists, the card then says "It also deletes a file of earlier answers that couldn't be read", and recent.state
+    (the digest) carries whether that file exists, so one set aside or gone while the card waits voids the approval.
+    Tests are the review test (xfail removed) and test_a_file_set_aside_while_the_clear_card_waits_voids_it (fails
+    without the digest line). Product rule - needs review by someone other than its author.

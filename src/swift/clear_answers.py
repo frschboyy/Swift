@@ -103,7 +103,8 @@ class ClearAnswers(_AsksFirst):
         status = await self._card(
             f"Delete {_n(what.count, 'kept answer')}?" if what.count else "Empty History?",
             f"Deletes {_n(what.count, 'answer')}{pins} kept on this PC, and empties History and the pins. "
-            "It can't be undone. A request still running isn't touched.",
+            + ("It also deletes a file of earlier answers that couldn't be read. " if what.set_aside else "")
+            + "It can't be undone. A request still running isn't touched.",
             lambda: recent.state(session, what), perform)
         if status == "done":
             left = len(recent.clearable(session).runs)

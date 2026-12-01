@@ -101,7 +101,8 @@ class ClearAnswers(_AsksFirst):
 
         pins = f", {what.pins} of them pinned," if what.pins else ""
         status = await self._card(
-            f"Delete {_n(what.count, 'kept answer')}?" if what.count else "Empty History?",
+            f"Delete {_n(what.count, 'kept answer')}?" if what.count
+            else "Delete answers Swift couldn't read?" if what.set_aside else "Empty History?",
             f"Deletes {_n(what.count, 'answer')}{pins} kept on this PC, and empties History and the pins. "
             + ("It also deletes a file of earlier answers that couldn't be read. " if what.set_aside else "")
             + "It can't be undone. A request still running isn't touched.",

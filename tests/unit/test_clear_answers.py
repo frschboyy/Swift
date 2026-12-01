@@ -183,7 +183,7 @@ async def test_with_nothing_kept_it_says_so_and_a_set_aside_file_can_be_cleared(
     bad.write_text("SECRET")
     t = boot(path)
     rid = await tray(t)
-    assert rid and t[1].last("confirm.request")["title"] == "Empty History?"
+    assert rid and t[1].last("confirm.request")["title"] == "Delete answers Swift couldn't read?"  # REVKF-2
     await reply(t, rid, "approve")
     assert not bad.exists()
 

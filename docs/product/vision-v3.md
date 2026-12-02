@@ -233,8 +233,9 @@ until the date or trigger given; nothing is dropped, and every design stays in `
 
 **Branches:**
 
-- `main` stays **today's Swift (v2)**: what you use daily. It only gets fixes found by the core-path campaign. It's
-  pushed to GitHub as the backup of v2.
+- `main` stays **today's Swift (v2)**: what you use daily. It only gets fixes found by the core-path campaign. Since
+  `main` is never pushed, today's state is backed up as a branch, `backup/v2-2026-12-03`, pushed to GitHub.
+  `origin/main` then changes only through merged pull requests.
 - A long-lived **`v3`** branch, cut from `main`, pushed to GitHub. Each piece of v3 work is its own branch, opened
   as a pull request into `v3` and reviewed there. Fixes on `main` are merged into `v3` regularly.
 - **`v3` becomes `main`** when it does everything the core path does and the measure holds on it. You decide when.

@@ -1,104 +1,284 @@
-# Swift: Vision v3 (draft, 2026-12-01)
+# Swift: Vision v3 (draft 2, 2026-12-03)
 
-**Status: draft for Francis to cut and correct. Not adopted.** Written from the audit of 2026-12-01. Once adopted,
-it replaces the order in [`product-direction.md`](../explorations/product-direction.md) §8 (operator first) as the
-agreed order in the handoff (§4). Where this page and an older direction document disagree, this page wins.
+**Status: draft for Francis to cut and correct. Not adopted.** Draft 1 (2026-12-01) said "adaptive presentation"
+and stopped there. Draft 2 answers Francis's questions of 2026-12-03: what "adaptive" really means, whether speech
+should be the only way in, why each thing is out, the measure, whether the rules still fit, and how everything
+planned connects back. Sources: the audit of 2026-12-01, the ChatGPT report *Beyond Static Interfaces* (Francis's
+conversation), the research listed under Sources, [`interaction-layer.md`](../explorations/interaction-layer.md),
+[`product-direction.md`](../explorations/product-direction.md), the handoff §4, and
+[`2026-11-29-product-rule-layers.md`](../explorations/2026-11-29-product-rule-layers.md).
 
-## Why a v3
+Once adopted, it replaces product-direction §8 (the operator order) as the agreed order in the handoff §4.
 
-- **Swift isn't being used.** About 56 requests in the last 14 days, against 236 on one test day in October. The
-  October test ("after six weeks, does the owner still reach for Copilot?") is being answered by not using Swift.
-- **November went into proving, not into the experience.** 1,026 commits: about 290 fixes, reviews or audits, 200
-  docs or design and 120 owner-check bookkeeping. There are 354 findings (127 open), and about 330 owner checks, of
-  which 1 has passed on the current code.
-- **The direction keeps getting wider.** Every direction document so far has added things. This one takes them away.
+## 1. Why a v3
 
-## What Swift is
+- **Swift isn't being used.** About 56 requests in the 14 days to 2026-12-01, against 236 on one test day in
+  October.
+- **November went into proving, not into the experience.** 1,026 commits, about 600 of them fixes, reviews, docs or
+  owner-check bookkeeping. 354 findings, 127 open. About 330 owner checks, 1 passed on the current code.
+- **The v2 vision was an operator** ("the owner's own operator on their PC": watchers, recipes, any agent behind
+  it). The ChatGPT conversation describes something larger: an environment that learns how to work with you. v2's
+  pieces still matter, but as parts of that, not as the goal.
 
-**An adaptive layer over Windows that decides how, when and where your work is shown, and what to do, under rules
-you control. The agent sits behind it; it isn't the product.**
+## 2. What Swift is
 
-- **Voice first** stays: speech is how you actually use Swift. Typing is the quiet fallback.
-- **The rules are the foundation.** The eight invariants (I1-I8, `action-authority.md` §0.1) and the authority table
-  don't move.
-- **What adapts is the presentation**: where a card goes, how big it is, when it interrupts, when it waits. That is
-  layer 3 (interaction policy). You decided on 29 Nov that layer 3 changes by design review, not by the product-rule
-  process, as long as every invariant holds.
+> **Swift is an adaptive layer over Windows. It understands what you're doing, decides how, when, where and in
+> which mode to work with you, does the work through whatever agent fits, and learns from how you respond, inside
+> rules you control.**
 
-## What leads
+The owner's principle, "Swift adapts to the user, not the user to Swift", is the ChatGPT report's central question
+answered: *software should learn to adapt to humans*. v3 takes it literally. Today Swift's rules adapt to nothing:
+every card, sound and placement is a fixed choice written in code, scattered across about six places.
 
-**Adaptive presentation leads.** The operator roadmap (watchers, recipes, scheduled workflows, file tools) comes back
-later as *content* that the adaptive layer shows, not as the product.
+What Swift is **not**: a voice assistant (voice is one mode), a chat window, a Copilot competitor feature by
+feature, or a UI generator. The report's warning applies: *generating an interface is easy; knowing it was the right
+one, and whether to change it again, is the hard part.* The loop is the product, not the surfaces.
+
+## 3. What "adaptive" means: six modules and one boundary
+
+"Adaptive presentation" in draft 1 was only module 5 below. The report's architecture has six layers, and Swift
+needs all six, plus the boundary none of them may cross. Each module is one owner in the code (`ownership.md`):
+one place that decides, so it can be logged, explained and later learned.
+
+```
+   You + Windows ──► 1 Sensing ──► 2 Context & you ──► 3 Adaptation engine ──► 4 Shaping ──► 5 Surfaces & modes ──► You
+                                         ▲                    │   ▲                                                    │
+                                         │                    ▼   │ never crosses                                      │
+                                         └──── 6 Evaluation ◄─────┤ A  Authority (gateway, invariants I1-I8) ◄── workers│
+                                                                  └────────────────────────────────────────────────────┘
+```
+
+| # | Module | It answers | What Swift has today | What's missing |
+|---|---|---|---|---|
+| 1 | **Sensing** | What's happening right now? | Presence (locked, away, asleep, idle: `presence.py`), the foreground window, full screen, calls (`calls.py`, off by default), time, monitors and DPI (`placement.rs`), theme, which way you came in (`intake.py`) | One snapshot of these with a timestamp; what app *kind* is in front (editor, video, browser); screen content (C9, privacy first); a camera, never by default |
+| 2 | **Context and you** | What are you doing, and what do you prefer? | Runs and their state (`runs.py`), threads and follow-ups, the memory store with provenance (`memory.py`), learned trust | Activity ("coding", "watching", "in a call", "reading") with a confidence; presentation preferences learned from your overrides; uncertainty, so Swift asks when unsure |
+| 3 | **Adaptation engine** | Given all that, what should Swift do with each thing it has to show or say? | Nothing in one place. `TAKES_FRONT` (`session.py:387`), the working-card shrink (`main.ts:1250`), the anchor (`placement.rs:34`), due-card timing (`Session.notify_due`), call holds (`calls.py`), the Deck's edges (`deck.ts`) | **The core of v3.** One policy: for each *facet* (question, approval, progress, result, due, notice), choose the mode, weight (0 silent … 5 Space), timing (now, at a break, digest, silent) and place. Stability rules so it doesn't jump around. Plain rules first; learned later |
+| 4 | **Shaping** | What form should this result take? | B4 result layouts (comparison, diagram, mind map), one card renderer (Halo step B), workspace-aware cards (designed) | Choosing the form by context and by you ("dense" vs "guided"), not by the agent's text alone; later, small workspaces (the report's Track B) |
+| 5 | **Surfaces and modes** | Where and how does it reach you, and how do you reach it? | Halo: orb, cards, the Deck, pins, History; voice in and out; hotkey; typing; clicks; the card's keyboard button | The surfaces in `interaction-layer.md` (glimpse, attached, Space, corner stack); input and output modes as peers (§4) |
+| 6 | **Evaluation** | Did it help? | Run records; the interaction log; owner checks by hand | The adaptation log (each decision, why, and what you did next), a weekly report, and the measure (§6) |
+| A | **Authority** | What may be *done*, and who approved it? | `ActionGateway`, digest-bound approvals, `intake.approves`, the eight invariants | Unchanged in purpose. It must stop asking "was it in front?" and ask module 3 "was this shown to you, and were you here?" (§7) |
+
+**Bounded adaptation** (the report's principle, which `interaction-layer.md` already half-has as its growth rule):
+
+1. Low-risk presentation changes happen on their own: a card smaller, a sound instead of speech, waiting for a break.
+2. Big changes grow one step at a pause, and can be previewed or undone.
+3. You can pin anything, which freezes it.
+4. Swift can always say why ("Why here?").
+5. You can always override, and the override is the strongest signal Swift learns from.
+6. Nothing in modules 1-6 can lower what module A requires.
+
+**The four scenarios from the report, as Swift's targets:**
+
+- **Attention:** while you code or watch, Swift stays at the edge; it comes forward at a break or when you look.
+- **Task:** a research run grows from a glimpse into a reading and comparison workspace when you engage with it.
+- **Complexity:** a quick answer is one line; the same question, asked while you prepare something, gets a table.
+- **You:** two owners would get different Swifts. Within the bounds you set, Swift learns density, mode and timing
+  from you, not from a settings page.
+
+## 3a. What the wider research adds
+
+The ChatGPT report sets out the architecture but leaves the hard design questions open. Decades of research answer
+several of them, and each answer changes how Swift's modules should work. Sources are at the end of the page.
+
+| Finding | Source | What it changes in Swift |
+|---|---|---|
+| **The idea isn't new; the combination is.** Adaptive and intelligent interfaces go back to the 1990s. What's still open: adaptation across applications, multimodal, bounded by an authority model, on the PC, over months | ChatGPT report §14; Horvitz 1999; Gajos 2008 | Swift's distinctive part is the *boundary* (module A) and running *across Windows*, not adaptation itself. Worth saying in the vision, and in any research framing |
+| **Act only when it's worth more than not acting.** An agent should weigh how likely it is right against the cost of interrupting, and choose between acting, asking, waiting and doing nothing. When unsure, a short dialogue beats a guess | Horvitz, *Principles of Mixed-Initiative UIs* (CHI 1999) | Module 3 always has **"do nothing" and "wait"** as options, and they're often the right answer. Module 2 must carry a confidence, so module 3 can ask instead of act |
+| **Clippy's inference mostly worked; its presentation failed.** The Lumiere models behind it guessed needs reasonably well. The shipped character interrupted repeatedly and kept offering after being turned down | Horvitz et al., Lumiere (UAI 1998), and accounts of the Office Assistant | The guard rails in §6 are the Clippy test. A dismissal is a strong signal: after "no", Swift backs off for that kind of thing in that context, and never repeats the offer straight away |
+| **Interrupt at breaks, not mid-action.** Notifications delivered at task breakpoints cost less (less frustration, faster reactions) than immediate ones. How relevant a notification is decides which size of break to wait for. Breakpoints can be detected statistically, though their kind is harder to tell | Adamczyk and Bailey (CHI 2004); Iqbal and Bailey (CHI 2007, TOCHI 2010) | "At a break" in module 3's timing becomes concrete: a window switch, a pause in typing, a run finishing, unlocking. Urgent items take the next small break; low-value ones the next big one or a digest |
+| **Accuracy matters more than predictability, but forced changes hurt when wrong.** Adaptive menus that *move* things were often slower and less liked than ones users customise. Designs that offer a suggestion without moving anything ("elective" or "ephemeral" adaptation) kept the benefit and cost almost nothing when the guess was wrong | Findlater and McGrenere (CHI 2004); Gajos et al. (AVI 2006, CHI 2008); Findlater et al. (CHI 2009) | Swift's first adaptations should be **elective**: offer (a glimpse, a highlight, "show here next time?") rather than move. Relocating something you know where to find is the last thing Swift learns to do, and only once it's accurate |
+| **Calm technology: from the edge to the centre and back.** Technology should use the periphery and move to the centre of attention only when needed | Weiser and Brown (1995); Case | Module 3's weights (0 silent … 5 Space) are this scale. Coming back down after use matters as much as coming forward |
+| **People's own rules for AI products:** learn from behaviour; update cautiously; ask for fine-grained feedback; provide global controls; say when something changed; make clear what the system can do and how often it's wrong | Amershi et al., *Guidelines for Human-AI Interaction* (CHI 2019) | They map onto bounded adaptation (§3): "Why here?", pin, a global "stop adapting" control, and a note when Swift starts doing something differently |
+| **Proactive help is double-edged.** In a CHI 2025 study, a proactive coding assistant disrupted less when it showed that it was there and what it was looking at, and when it waited for task boundaries. Participants stayed ambivalent about a highly proactive assistant, mostly over control | Pu et al., *Assistance or Disruption?* (CHI 2025) | Swift starts **low on proactivity**: it adapts how it presents what you asked for before it volunteers anything. The orb shows when Swift is paying attention |
+| **Generated interfaces are preferred, but slow.** In Google's 2025 study raters preferred generated UIs over plain text and markdown, but each took a minute or more to make and sometimes had errors | Google Research, *Generative UI* (2025) | Module 4 uses fast templates (B4's layouts) for anything interactive. Generation fits only larger, slower workspaces, built in the background |
+| **Adapt to abilities.** Ability-based design moves the burden from the user to the system. The system adapts or can be adapted, and users can see and control what it does | Wobbrock et al. (TACCESS 2011) | Accessibility is a boundary for module 3: no adaptation may break the keyboard or Narrator path, contrast, or text size |
+| **Windows already reports some context.** `SHQueryUserNotificationState` says whether a full-screen app, a game or presentation mode is running, or whether notifications are accepted | Microsoft Win32 documentation | A cheap, documented first signal for module 1, before any screen reading |
+
+## 4. How you talk to Swift: voice-native, not voice-only
+
+**Recommendation: speech stays native and first-class, but stops being *the* mode.** Every mode is a peer, any mode
+can start, continue or finish a task, and Swift chooses its own output mode the same way it chooses placement.
+
+Why change:
+
+- **Voice fails exactly where an adaptive system matters most:** in a call, in a shared room, while watching
+  something, late at night, for long or precise content (a path, an email body, a table). A voice-only Swift has
+  to go quiet in those moments. A multimodal one moves to a glance, a card or typing.
+- **Output matters as much as input.** Today Swift's output is speech plus a card, always. Choosing between saying
+  it, showing it, a sound, a badge or nothing is a module 3 decision, and the most visible way Swift adapts.
+- **Your data supports keeping voice.** It's how you actually used Swift. So voice isn't demoted. It just stops
+  being required.
+- **Research backs this up:**
+  - **People mix modes in ways systems don't expect** (Oviatt, *Ten Myths of Multimodal Interaction*, 1999). Some
+    requests use one mode, some several. Signals in different modes often come one after another, not together.
+    Speech isn't automatically the main mode. A system with several modes can be *more* robust than speech alone,
+    because each mode helps settle the others' mistakes.
+  - **People avoid speaking to assistants in front of others** or about private things (studies of phone and watch
+    assistants). So Swift should move to screen and typing when others are around or the content is private.
+- **Camera input is promising but has two known traps** (gaze and gesture research):
+  - The "Midas touch": looking at something isn't choosing it.
+  - "Gorilla arm": holding an arm up in mid-air tires it within minutes.
+
+  The combinations that work use gaze or a pointing gesture to say *which thing*, and a separate deliberate trigger
+  (a key, a word) to *act*. For Swift, that means a camera can help resolve "this" or "that card", but never
+  approves anything on its own.
+
+The modes, as one set:
+
+| Mode | In | Out | Today | Notes |
+|---|---|---|---|---|
+| Speech | Wake phrase, hotkey held, follow-up window | Swift's voice | Built | Still the default when nothing argues against it |
+| Typing | Typing hotkey, the card's box | Card text | Built | Typed words still never approve (§7) |
+| Pointer and keyboard | Clicks, the card's button from the keyboard, drag, pin | Cards, the Deck, pins | Built | The click is the strongest "deliberate" signal |
+| Glance | — | Orb, glimpse, badge, sound | Partly (orb) | The low-weight end of module 3 |
+| In-app | Selecting text, a file, a window as the subject | Writing into Word or Gmail, attached surfaces | Partly (desktop tools) | "This", "here", "that file" resolved from what's selected |
+| Pen and touch | — | — | Not built | Cheap once pointer works on every surface |
+| Camera: gestures, gaze, presence | Point, a palm to stop, looking at a card | — | Not built | Later, behind the sensing privacy rule (§7); an example of where v3 can go, not a promise |
+
+Rules for coexistence, so the modes work together seamlessly:
+
+1. **One intake for every mode.** `intake.py` already enforces "one set of rules for every way in"; new modes join
+   it, never a second path.
+2. **One task, many modes.** Start by voice, add detail by typing, approve with a click. The task (run) is the
+   identity, never the mode.
+3. **Mode follows context.** In a call, Swift answers on screen; in full screen, voice and orb only; at the desk
+   and idle, voice and a card.
+4. **Each mode declares what it can prove.** A click is aimed and deliberate. Speech with the hotkey is deliberate.
+   A camera gesture is ambient until shown otherwise. Approval rules attach to that, not to a mode's name (§7).
+
+## 5. What leads
+
+**The adaptation loop leads**: modules 3 and 6 first, then 1 and 2, with the modes and surfaces growing as the engine
+needs them. The operator roadmap (watchers, recipes, file tools) comes back as *content* the loop presents: a watcher
+result is a facet like any other.
 
 *Recommended, and yours to decide.* If you'd rather Swift do your recurring work first, the operator roadmap leads
-and the rest of this page changes.
+and §9 changes.
 
-## The one measure
+## 6. The measure, explained
 
-**Swift is used on at least 5 days out of 7, for 4 weeks running.** Two guard rails, so that "used" means "useful":
+**One goal:** Swift is used on at least **5 days out of 7, for 4 weeks running**.
 
-- **Unwanted interruptions per day**: a card or voice that came forward and you dismissed, moved or ignored.
-- **Manual overrides per day**: you changed where, when or how something showed up.
+- **What counts as "used":** a day with at least one request *you* started (wake phrase, hotkey, typing or a click
+  to start something). Owner-check sessions are tagged and don't count, so testing can't inflate it.
+- **Why days, not requests:** request counts reward testing bursts (236 in one test day). A day you chose Swift over
+  Copilot or a chat app is the honest signal, and it's what the v2 test ("after six weeks, do you still reach for
+  Copilot?") was really asking.
+- **Why 5 of 7, for 4 weeks:** high enough to mean habit, low enough to survive weekends. Four weeks rules out
+  novelty.
+- **Today's baseline:** 7 days used out of 14 (about 3.5 of 7), from `interactions.jsonl`, counted today.
 
-All three are counted on the PC, without content. Days used can be counted today from `interactions.jsonl`. The other
-two need the adaptation log (step 5 below). One report a week replaces most owner checks.
+**Two guard rails,** so that "used" means "helpful" and an adaptive Swift can't win by being pushy:
 
-## Fixed
+- **Unwanted interruptions per day:** Swift came forward (voice, a card in front) and within a few seconds you
+  dismissed it, moved it, muted it or ignored it.
+- **Manual overrides per day:** you changed where, when or how something showed up (moved, pinned, expanded,
+  shrank, "be quiet", "show me").
 
-- The invariants I1-I8, the authority levels, `intake.approves` as the one decider, and digest-bound approvals.
-- A change to layer 1 or 2 still needs a failing test first and a second reviewer.
-- A layer-3 change needs a design review, a seam scenario and one owner check, not the product-rule process.
+Both should fall as Swift learns. They're counted by module 6, without content, and can't be measured until the
+adaptation log is built (§9, step 5). Until then, only days used is counted.
 
-## Out for three months (to 2026-03-01)
+What isn't a measure: findings closed, owner checks passed, commits. They're useful, but they say nothing about
+whether you reach for Swift.
 
-- Watchers, recipes, the workflow scheduler, file tools (W2), and the authorised-scope ADR that follows W2.
-- C9 screen awareness (the design stays on its branch), the phone, voice ID, offline, other providers, parity polish,
-  cross-platform.
-- More calls work beyond the merged design. Both parked `agents/` branches stay parked until the presentation owner
-  (step 5) decides how call holds work.
-- New explorations and new direction documents.
-- New owner checks, except the core path (appendix) and one per layer-3 change.
-- Findings below high, unless they stop daily use.
-- Learned adaptation (any model, bandit or ML) until there's a month of log data.
+## 7. The rules: what carries over to v3
 
-## The order
+The rules were written for Swift v2: one overlay, voice first, Claude Code as the worker. On 29 Nov they were sorted
+into four layers (`action-authority.md` §0). That sorting is what makes them portable: layers 1 and 2 are about
+*actions* and carry over almost whole; layer 3 is about *one particular screen* and needs rewriting for v3.
 
-1. **Adopt this page** (you).
-2. **Core-path campaign**: the 21 checks in the appendix, in one or two sittings, with `/campaign`.
-3. **Fix what it finds**: critical and high only, one finding per commit.
-4. **Separate approval from presentation in the code.** The decision was made on 29 Nov; what's left is building
-   it:
-   - `intake.approves` asks one question through an interface the presentation layer answers: "was this shown to
-     the owner, and are they here?". It doesn't take `in_front=`.
-   - `CLAUDE.md`'s product rules get the same layers as `action-authority.md`.
+| Layer | v2 content | For v3 | Why |
+|---|---|---|---|
+| **1. Invariants** (I1-I8) | Authority only from the owner; Swift classifies; approval deliberate (I3), informed and present (I4), exact and once (I5); irreversible, outward and money each on their own (I6); silent acts undoable (I7); privacy (I8) | **Keep I1-I7. Generalise I8.** | I1-I7 say nothing about screens or modes, so they hold in any v3. I8 names audio only. v3 adds the screen (C9) and maybe a camera, so I8 becomes: *raw sensing (audio, screen, camera) never leaves the PC; nothing is sensed hands-free while you're not there; logs hold no content.* |
+| **2. Authority policy** | The four levels by reversibility, reach, origin and presence; trust lowers 1 to 0; "ask me about everything" | **Keep, add one class.** | It classifies actions, not presentation. New: **adaptation decisions are their own class**: Swift may change how things are shown without asking (they're reversible and touch only your screen), but no adaptation can hide, shrink away or delay an approval past its expiry, or speak a level-3 action's details aloud where others may hear |
+| **3. Interaction policy** | "On screen and in front", typed words never approve, gestures (click, keyboard button, hotkey speech), paying by gesture only, Halo and Deck specifics | **Rewrite as v3 is designed.** | These are v2's answers to "how do we meet I3 and I4?". v3 answers through module 3: "shown to you and you were here" is reported by the presentation owner for any surface. "Typed words never approve" and "paying: a gesture only" stay pinned (you decided that on 29 Nov). New modes declare what they prove (§4 rule 4); a camera gesture approves nothing until a design review shows it deliberate and aimed |
+| **4. Implementation** | `intake.approves`, `drawn.Drawn`, the gateway, the journal | **Keep the owners, change one interface.** | `intake.approves` stays the one decider. It stops taking `in_front=` and asks module 3 instead |
+| **Memory and learning** | Memory written only from your words or an approved card; a learned example can only make Swift ask, never act | **Split in two. Your decision.** | For *actions*, keep it exactly. For *presentation*, v3 has to learn from your behaviour, or it isn't adaptive. Proposal: presentation preferences may be learned from overrides without a card, if they stay in layer 3, are listed in "What Swift knows", can be reset, and never touch module A. This loosens `interaction-layer.md` decision 6 ("learned placements only from your Yes") |
+| **The process** | Owner checks for everything; every finding a register entry; a second reviewer for any product-rule change; S1-S3 | **Slim it down.** | ~330 hand checks don't scale. v3: module 6 measures instead; owner checks only for the core path and for each layer-1 or layer-2 change; findings below high wait; a second reviewer only for layers 1 and 2, design review for layer 3 (as decided 29 Nov) |
 
-   This is a product-rule change: a failing test first, and a second reviewer.
-5. **One presentation-policy owner, plus the adaptation log** (2 to 3 weeks):
-   - A backend module, outside `session.py`. Input: an item's kind (question, result, progress, due, notice), its
-     urgency and the context Swift already has. Output: weight, timing (now, at a break, in a digest, silent) and
-     placement.
-   - `TAKES_FRONT`, the working-card shrink, due-card timing, the call and immersive holds, and the anchor choice
-     all move into it. It should delete more code than it adds.
-   - Each decision is logged, with what you did next. A weekly report comes from that log.
-6. **Use it every day** alongside step 5, and watch the measure. If you aren't reaching for Swift, finding out why
-   comes before anything else.
-7. **Learn within bounds**, after about a month of log data: start with simple counts per context, never touching
-   authority, always explainable ("Why here?") and reversible.
+None of this is decided by this page. Each row that changes behaviour is its own decision, and the layer-1 and
+layer-2 rows need an ADR and a second reviewer.
 
-## Decisions for you
+## 8. Everything planned, and where it goes in v3
 
-1. **Which leads**: adaptive presentation (recommended) or the operator roadmap?
-2. **The measure**: 5 days out of 7 for 4 weeks, with the two guard rails? Or a different target?
-3. **The out list**: anything you want back in?
-4. **The freeze**: until step 4 is merged, no findings work below high, no new owner checks except the core path, no
-   new explorations.
-5. **The push rule (T10)**: `CLAUDE.md` says never push, but `origin/main` was up to date. Either allow pushing to
-   your own remote as a backup, or stop and rely on bundles.
+Everything v2 planned (product-direction §8, the handoff §4, the ADRs), mapped onto the modules. **Out** means out
+until the date or trigger given; nothing is dropped, and every design stays in `docs/`.
 
-## Appendix: the core-path campaign
+| Planned | Status | In v3 it becomes | When | Why not now |
+|---|---|---|---|---|
+| Run records, memory store, `WorkerTask`, step grant | Built | Modules 2, 6 and A's base | Now | — |
+| Halo, the Deck, pins, History, B4 layouts | Built | Module 5 surfaces and module 4 shapes | Now, re-driven by module 3 | — |
+| `session.py` split | Not built | Happens through module 3: presentation decisions move out first | With step 5 | It's the same work, so do it once |
+| Settings in Swift's own store, settings by voice | Not built | Module 2 (your preferences, with provenance) | With step 5 | Needed by module 3, so not out |
+| Quiet modes, call detection (ADR-014 L3) | Partly (`calls.py`, off) | Module 1 signals plus module 3 rules | With step 5 | Not out: these are the first context signals |
+| The interaction layer's nine decisions | Waiting | Module 3 and 5 design | Before step 5 | Not out: they're the design for step 5 |
+| One screen snapshot (review item g), table of lifetimes (h) | Half built | Module 5's acknowledgement for module 3 | With step 5 | Only if module 3 needs them |
+| Notifications at rest, "while you were away" | Not built | Module 3's timing: "at a break" and "digest" | After step 5 | Needs the engine to decide timing, or it's another hard-coded place |
+| **Watchers v1** (boss emails, tech news) | Not built | Content for module 3: a watcher's result is a facet | After 2026-03-01, or once module 3 runs | Watchers start runs you didn't ask for, the most interrupt-heavy feature there is. Without an engine to decide when to show them, they'd add the noise the guard rails measure |
+| **Recipes from runs** ("every Friday") | Not built | Content; recipes run through module A unchanged | After watchers | Same reason, and a recipe is only worth making from something you already use daily |
+| **The Swift window** (Activity, What Swift knows, What Swift may do) | Not built | Module 6's report and module 2's "What Swift knows", on a module 5 surface | Partly in step 5 (the report), the rest after | The report is needed early; a full settings window isn't |
+| **File tools (W2)** and the authorised-scope ADR | Not built | Content; new action kinds in module A | After 2026-03-01, or when a daily task needs one | New action kinds mean layer-2 work and a second reviewer, slowing the loop. The scope ADR waits for W2 by your 29 Nov decision |
+| **C9 screen awareness** | Design on a branch | Module 1's richest signal | After step 6, with I8 generalised | Highest privacy risk. Windows Recall's 2024 backlash shows the bar: off by default, behind Windows Hello, encrypted, private windows excluded, and still distrusted. Module 3 must first work on the cheap signals (presence, app kind, calls, `SHQueryUserNotificationState`), or there's nothing to use the screen for |
+| **Calls work** beyond the design; the two parked `agents/` branches | Design merged; branches parked | Module 1 (detecting) and module 3 (holding, quiet) | With step 5 | They hard-code call holds in another place; module 3 should own that decision, then they're rebased onto it |
+| **Context-aware speech** step 2 (monitor), step 3 (model) | Step 1 built | Module 5 (speech in), better with module 1's context | After step 5 | Speech already works well enough for daily use; a better model doesn't help if Swift isn't used |
+| **Camera, pen, touch** | Not built | Module 5 modes, module 1 sensing | Camera after C9; pen and touch any time cheap | Camera needs I8 generalised and a design review for what it can prove |
+| **Learned adaptation** (counts, Bayes, a bandit) | Not built | Module 2 and 3, learned | After about a month of log data | Nothing to learn from until module 6 logs; learning on no data is guessing |
+| Cheap web lane, second worker, suggestions from patterns (L1), Gmail extension | "Later, on a trigger" | Workers behind module A; L1 is module 2 | Unchanged: on their triggers | Their triggers haven't appeared |
+| Phone, voice ID, offline, smart home, messaging, connector host, Apple Calendar, parity, cross-platform | Deferred in v2 | Modes, sensing or workers | After v3 is on `main` | Each widens Swift; v3 needs depth first. Cross-platform can't start while the platform layer is still moving |
+| New explorations and direction documents | — | — | After adoption, only for v3 modules | Every earlier direction added breadth; this one has to finish first |
+| New owner checks | — | Module 6 replaces most | Only the core path, and one per layer-1 or layer-2 change | 217 were never run; adding more doesn't make them run |
+| Findings below high | 127 open in all | — | When they stop daily use, or on v3's paths | The register grows faster than it closes |
+
+## 9. The order, and where the work lives
+
+**Branches:**
+
+- `main` stays **today's Swift (v2)**: what you use daily. It only gets fixes found by the core-path campaign. It's
+  pushed to GitHub as the backup of v2.
+- A long-lived **`v3`** branch, cut from `main`, pushed to GitHub. Each piece of v3 work is its own branch, opened
+  as a pull request into `v3` and reviewed there. Fixes on `main` are merged into `v3` regularly.
+- **`v3` becomes `main`** when it does everything the core path does and the measure holds on it. You decide when.
+
+**Order:**
+
+1. **Adopt this page** (you), and the push rule in `CLAUDE.md`.
+2. **Core-path campaign on `main`**: the 22 checks in the appendix, in one or two sittings, with `/campaign`.
+3. **Fix what it finds on `main`**: critical and high only, one finding per commit.
+4. **Design module 3** (a few days): decide the interaction layer's nine questions, the facets, the first plain
+   rules, and the adaptation-decision class (§7). This is the one new design document allowed.
+5. **On `v3`, build modules 3 and 6** (2 to 3 weeks):
+   - One presentation-policy owner, outside `session.py`: facet, urgency and context in; mode, weight, timing and
+     place out. `TAKES_FRONT`, the shrink, due timing, call holds and the anchor move into it. It should delete more
+     code than it adds.
+   - `intake.approves` asks it "shown and present?" instead of taking `in_front=` (layer 1 and 2 work: a failing
+     test first, a second reviewer).
+   - The adaptation log and a weekly report.
+6. **Use `v3` daily** as soon as step 5 runs, and watch the measure. If you aren't reaching for Swift, finding out
+   why comes first.
+7. **Modules 1 and 2:** the context snapshot, activity with confidence, presentation preferences from overrides.
+   Then the modes grow (§4).
+8. **Learn within bounds** after about a month of log data: counts per context first, always explainable and
+   reversible, never touching module A.
+9. **Then content:** watchers, recipes, file tools, C9, in the order the log shows you need them.
+
+## 10. Decisions for you
+
+1. **What Swift is** (§2) and **what leads** (§5): the adaptation loop, or the operator roadmap?
+2. **Modes** (§4): voice-native, not voice-only, with Swift choosing its output mode?
+3. **The measure** (§6): 5 of 7 days for 4 weeks, with the two guard rails?
+4. **The rules** (§7): generalise I8 to all sensing; add the adaptation-decision class; let presentation preferences
+   be learned from overrides. Each needs its own ADR before it's built.
+5. **The out list** (§8): anything you want back in sooner?
+6. **The freeze** until step 5 is merged: no findings work below high, no new owner checks except the core path, no
+   new explorations except module 3's design.
+
+Already decided (2026-12-03): **pushing is allowed to any branch except `main`**; `main` changes only through a
+reviewed merge. `CLAUDE.md` is updated to match.
+
+## Appendix: the core-path campaign (on `main`)
 
 Only what you'd use every day. Setup for each is at its section in
-[`owner-checks.md`](../testing/owner-checks.md).
+[`owner-checks.md`](../testing/owner-checks.md). Chosen from each check's title and first step.
 
 | Area | Checks | What it proves |
 |---|---|---|
@@ -110,4 +290,38 @@ Only what you'd use every day. Setup for each is at its section in
 | You're away | [12](../testing/owner-checks.md#check-12), [13](../testing/owner-checks.md#check-13), [61](../testing/owner-checks.md#check-61), [485](../testing/owner-checks.md#check-485) | Locking, coming back, a timer due while locked, a yes said as the screen locks (RV-15) |
 | Just merged | [484](../testing/owner-checks.md#check-484) | Clearing kept answers (REV-KEPT-1, REV-KEPT-2) |
 
-The other ~310 checks are archived, not deleted. One comes back only when step 5 touches its path.
+The other ~310 checks are archived, not deleted. One comes back only when v3 work touches its path.
+
+## Sources
+
+Besides Swift's own documents and the ChatGPT report *Beyond Static Interfaces*:
+
+- Horvitz, [Principles of Mixed-Initiative User Interfaces](https://erichorvitz.com/chi99horvitz.pdf), CHI 1999.
+- Horvitz et al., [The Lumiere Project](https://arxiv.org/abs/1301.7385), UAI 1998, and Horvitz's
+  [Lumiere page](https://www.erichorvitz.com/lum.htm).
+- Adamczyk and Bailey, [If Not Now, When?](https://hci.rwth-aachen.de/materials/conferences/CHI2004/1p271.pdf),
+  CHI 2004; Iqbal and Bailey, [breakpoint detection](https://experts.illinois.edu/en/publications/understanding-and-developing-models-for-detecting-and-differentia/),
+  CHI 2007, and the [OASIS framework](https://ideals.illinois.edu/items/83111).
+- Gajos et al., [Predictability and Accuracy in Adaptive User Interfaces](https://kgajos.seas.harvard.edu/papers/kgajos-chi08-predictability.pdf),
+  CHI 2008, and [Exploring the Design Space for Adaptive GUIs](https://kgajos.seas.harvard.edu/papers/kgajos-avi06.pdf),
+  AVI 2006; Findlater et al., [Ephemeral Adaptation](https://www.cs.ubc.ca/labs/edapt/papers/findlater2009.pdf), CHI 2009.
+- Weiser and Brown, [Designing Calm Technology](https://www.johnseelybrown.com/calmtech), 1995.
+- Amershi et al., [Guidelines for Human-AI Interaction](https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/),
+  CHI 2019.
+- Pu et al., [Assistance or Disruption?](https://arxiv.org/abs/2502.18658), CHI 2025; the
+  [proactive agents field map](https://github.com/tao-hpu/awesome-proactive-agents).
+- Oviatt, [Ten Myths of Multimodal Interaction](https://cacm.acm.org/research/ten-myths-of-multimodal-interaction),
+  CACM 1999.
+- Studies of voice assistants in public: [smartphone assistants and social acceptability](https://informahealthcare.com/doi/abs/10.1080/10447318.2014.986642),
+  [a survey of virtual personal assistants](https://ar5iv.arxiv.org/html/1807.04606).
+- Gaze and gesture: [EyeTAP and the Midas touch](https://ar5iv.arxiv.org/html/2002.08455),
+  [gaze and hand fatigue](https://arxiv.org/abs/2603.15991), [EyePointing](https://www.medien.ifi.lmu.de/pubdb/publications/pub/schweigert2019eyepointinga/schweigert2019eyepointinga.pdf).
+- Google Research, [Generative UI](https://research.google/blog/generative-ui-a-rich-custom-visual-interactive-user-experience-for-any-prompt/), 2025.
+- Wobbrock et al., [Ability-Based Design](https://makeabilitylab.cs.washington.edu/media/publications/Wobbrock_AbilityBasedDesignConceptPrinciplesAndExamples_TACCESS2011.pdf),
+  TACCESS 2011.
+- Windows Recall's changes after the backlash: [IT Pro](https://www.itpro.com/uk/security/microsoft-backtracks-on-windows-recall-feature-amid-industry-outcry),
+  [TechTarget](https://www.techtarget.com/searchsecurity/news/366588749/Microsofts-Recall-changes-may-be-too-little-too-late).
+- Microsoft, [SHQueryUserNotificationState](https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate).
+
+Most findings were read from abstracts and summaries, not the full papers. Figures not confirmed in a primary source
+are left out.

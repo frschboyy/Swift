@@ -114,7 +114,9 @@ Many of these sources are old. Each older finding was checked against 2024-2026 
   - Triggering on events, not idleness.
   - Gaze as the *referent* for a spoken "this", never the trigger.
 - **Two have never been re-tested with LLM assistants:** waiting for breaks, and talking or calls as the busy
-  signal. They're still the best evidence there is.
+  signal. A second pass (2026-12-03) found newer direct evidence for both ideas outside LLM assistants: delivery at
+  a break beat immediate delivery in a 2024 lab study and a 2017 field trial with about 680,000 phone users, and
+  keyboard, mouse and app-switch activity predicted interruptibility in real offices (about 75%).
 
 Three things are new since 2024 and matter for Swift:
 
@@ -124,6 +126,9 @@ Three things are new since 2024 and matter for Swift:
 | **Show background work ambiently; don't trust a green check.** A colour-plus-one-line status, which paused the agent after repeated errors, helped people supervise without hurting their own work. Detailed process traces made people more confident even when the result was wrong | Sidekick, UIST 2026 (n = 30); agent-trace studies, 2026 | The orb and glimpse carry a running task's state. A "done" card says what was checked and what wasn't, never just a tick |
 | **An LLM's guess at your interruptibility isn't better than random; passive help is often preferred.** LLM-chosen timing showed no difference from random timing (N = 21, 2026); its estimates matched users' only at r = .13. A proactive assistant doubled discoveries, yet 15 of 24 preferred the passive one (2024) | Desktop timing study, 2026; ArticulatePro, 2024 (from Francis's report) | Module 3's timing is plain rules plus your reactions, never the agent's judgement. Better outcomes don't justify proactivity on their own: the guard rails count as much as the measure |
 | **AI summaries mislead, and an "AI" label doesn't help.** 65% of AI summaries got a central detail wrong; a misleading one cut correct recall from 83.6% to 44.8%, labelled or not | Summary-and-memory experiment, 2026 (from Francis's report) | A digest is a view, never the record: the source is one click away, and nothing is acted on from a summary alone |
+| **Wait for a break, judged against your own activity, and don't drop what expires.** Delivery at a task boundary lowered workload and made resuming easier (N = 26, 2024) and cut response time by half in the field (about 680,000 users, 2017); deferred alerts were sometimes missed (2019). A status light that called you busy in the top 9% of *your own* keyboard and mouse activity halved interruptions over months (449 workers, 2017). Offers that expired too fast annoyed people (122 people, 30 days, 2025) | Lenz 2024; Okoshi 2017; Blecker 2019; FlowLight 2017; MiWaves 2025 (second pass) | Module 1's busy signal is relative to your own history, smoothed. Each held offer has a maximum wait set by when it stops being useful, and an expired offer goes to a missed list, not the bin |
+| **Adapting over months saves effort but doesn't win people over, and wrong guesses compound.** In an 18-month trial (2,616 users), adaptation cut manual steps but didn't keep people; with poor predictions, effort rose over time, and screen-reader users had more work. A copied shortcut was fastest when right and slower than no adaptation when wrong | Romero 2020; Bouzit 2016 (second pass) | Judge adaptation over weeks, not days. A suggestion costs no more than the normal path when it's wrong. No adaptation that adds steps for keyboard or Narrator users |
+| **Approve what will happen, not what was asked.** Running an agent's command in a snapshot first and approving the observed effect cut harmful outcomes to 6.7%, against at least 14.8% for six other approvers. Still no user study of tiered approval | Caper, 2026 (benchmark; second pass) | Where an effect can be previewed safely, the card shows it. Level 2 stays rare so its cards get read |
 | **Refusals must be enforced in code, and AI summaries labelled.** Companion apps that kept refusals only in the model's prompt didn't reliably honour them. Apple paused AI news-notification summaries after false headlines, then marked summaries and added a per-app off switch | "A Life of Its Own", 2026; Apple, Jan 2025 (press) | Back-off after "no" lives in module 3's code, not in a prompt. Any digest Swift writes is marked as Swift's summary and can be switched off per source |
 
 ### How you tell Swift it got it wrong
@@ -135,7 +140,7 @@ action. Every reaction works in any mode: a word, a click, a key, later a gestur
 
 | You | It means | Swift does |
 |---|---|---|
-| Ignore it | Weak signal: maybe not now | Lets it fade at its timeout; doesn't repeat it until the context changes (Lumiere); raises the bar for the next offer (Pu et al.) |
+| Ignore it | Weak signal: maybe not now | Lets it fade at its timeout into a missed list you can open; doesn't repeat it until the context changes (Lumiere); raises the bar for the next offer (Pu et al.) |
 | "Not now", or snooze it | Right thing, wrong time | Holds it until a break or the time you pick ("in an hour", "this evening"); no follow-up prompt (Weber et al.) |
 | Dismiss it, or "no" | Not wanted | Drops it, and backs off that kind of thing in that context for a while; counts toward the interruption guard rail |
 | "Stop" | End what's running | Cancels that run or speech at once (exists today) |
@@ -305,10 +310,10 @@ until the date or trigger given; nothing is dropped, and every design stays in `
    - `intake.approves` asks it "shown and present?" instead of taking `in_front=` (layer 1 and 2 work: a failing
      test first, a second reviewer).
    - The adaptation log and a weekly report.
-   - Built-in comparisons: for low-stakes items, Swift can vary the timing (now, at a break, at a break with a
-     deadline) while keeping content and mode the same, and the log shows which one you respond to better. No
-     published study has tested this for LLM assistants (see the research notes), so this is where Swift learns what
-     research hasn't.
+   - Built-in comparisons: waiting for a break is now the default (the second pass found direct evidence for it).
+     For low-stakes items, Swift varies only what research hasn't tested: whether a held offer has a deadline, and
+     how long it lives, keeping content and mode the same. The log shows which one you respond to better (see the
+     research notes).
 6. **Use `v3` daily** as soon as step 5 runs, and watch the measure. If you aren't reaching for Swift, finding out
    why comes first.
 7. **Modules 1 and 2:** the context snapshot, activity with confidence, presentation preferences from overrides.
@@ -390,6 +395,10 @@ Besides Swift's own documents and the ChatGPT report *Beyond Static Interfaces*:
   Gonzalez, Abbott et al., [a notification bandit in a field trial](https://arxiv.org/abs/2511.08719), 2025;
   [When2Talk](https://arxiv.org/html/2609.12503), 2026;
   Microsoft, [Recall's security and privacy architecture](https://blogs.windows.com/windowsexperience/2024/09/27/update-on-recall-security-and-privacy-architecture/).
+
+- The two research reports Francis ran: [`vision-v3-literature-review.md`](vision-v3-literature-review.md) (17
+  items) and [`vision-v3-literature-review-2.md`](vision-v3-literature-review-2.md) (the ten gaps; numbers are the
+  report's, not re-read here).
 
 **How these were read:** the papers above, and those listed earlier on this page, were read from their full text
 (extracted from the PDFs on the PC), except: Oviatt 1999 (the publisher refused the fetch), Weiser and Brown 1995,

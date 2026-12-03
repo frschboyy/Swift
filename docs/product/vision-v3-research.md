@@ -344,3 +344,47 @@ Francis's own research tool read the items this page couldn't. Its report is kep
 break-plus-deadline delivery for an LLM assistant. None has tested maximum waits, or presentation that changes over
 weeks, in a real field deployment. Swift's adaptation log can run exactly those comparisons on one owner, with the
 content, mode and action held constant.
+
+## Second pass: the gaps (Francis's SciSpace report, 2026-12-03)
+
+Francis ran a second, targeted pass on the ten gaps the first report left. It's kept as
+[`vision-v3-literature-review-2.md`](vision-v3-literature-review-2.md). The run stopped when the tool's credits ran
+out, so the report was put together from the tool's tables: 828 papers, 424 relevant, 30 read in full. Two key
+papers (Okoshi 2017, Züger 2018) come from search-index copies of the full text, not a download. **I haven't re-read
+any of these papers**: the numbers below are the report's, and it marks which ones it read in full.
+
+**What changed, gap by gap:**
+
+| Gap | Before | Now | Strongest evidence | For Swift |
+|---|---|---|---|---|
+| Q1 Now vs at a break | Partly supported | **Direct** for now vs break; nothing on adding a deadline | Lenz 2024 (N = 26, mixed reality): break delivery lowered workload and frustration, made resuming easier, and people felt more in control. Okoshi 2017 (about 680,000 phone users, 21 days): break delivery cut response time 49.7% and raised engagement | Hold non-urgent offers for a break by default. The deadline is still a design assumption, but two studies say why it's needed: deferred alerts got missed (Blecker 2019) and late prompts lost value (Piersigilli 2026) |
+| Q2 Copy vs move | 2006-2009 only | **Indirect**, newer, same direction | Bouzit 2016: a copied shortcut was fastest when right (1.8 s vs 14.7 s) but slower than no adaptation when wrong (20.9 s); Ji 2025: keeping positions beat reflowing; Majrashi 2019: duplicated beat moved; Norrie 2016: the further items moved, the slower people got | Copy, don't move. And a suggestion must cost no more than the normal path when it's wrong |
+| Q3 Busy from PC signals, in the field | One couldn't beat guessing | **Direct** | Züger 2018 (13 developers, 2 weeks): keyboard and mouse features predicted interruptibility at 74.8%. FlowLight 2017 (449 workers, 4 weeks to 13 months): busy = the top 9% of *your own* activity, smoothed over 3 minutes; interruptions fell from 4.1 to 2.2 a day; 78% kept it. Meyer 2020: task switches detected at 84%, within 1.6 minutes | Module 1 can use keyboard, mouse and app-switch activity, measured against your own history, not a fixed bar. Good enough to rank moments, not to trust blindly. Mostly developers, so check it on you |
+| Q4 Ambient status in daily life | Lab only | **Indirect** (none for agents) | FlowLight: an automatic status light tolerated for months. Jakobi 2018 (12 homes, 2 years): people wanted detail at first, then "tell me only when something's wrong" | The orb uses a few states (idle, working, needs you, done, failed), never needs reading, and opens a card for detail. Expect your use to move toward exceptions |
+| Q5 Presentation adapting over weeks | Nothing over 5 days | **Direct**, mixed | Romero 2020 (2,616 transit-app users, 18 months): adaptation cut manual effort (0.39 vs 0.93 selections a session) but didn't keep people; when predictions were poor, effort *rose* over time; screen-reader users had more effort. Mikusz 2021: 40% still used personalisation after three weeks | Adapt slowly and reversibly; judge it over 3-4 weeks, not the first week (the measure's 4 weeks fits). Accessibility users get no adaptation that adds steps |
+| Q6 Summaries of personal messages | No study on personal messages | **Direct**, small | Chen 2025 (79 users, a week): people wanted three disclosure levels per source (that something came / the gist / all of it). Chen 2026 (pilot, 3 people): went back to the source for 43% of items. Genes 2025: 6% of clinical handoff summaries had safety errors, from missing context | Matches "a digest is a view". Add: summarise a thread, not each message; the disclosure level is set per source; a spoken summary says where and when each item came from |
+| Q7 A maximum wait | Open | **Indirect** | NotiModes 2020 (4 weeks): people chose holds of 0 to 421 minutes and wanted per-app and per-person exceptions. MiWaves 2025 (122 people, 30 days): people complained items expired too fast | Each offer's maximum wait comes from when it stops being useful (the meeting starts, the file closes). An expired offer goes to a list you can look at, not the bin |
+| Q8 Voice vs card by activity | Never compared | **Direct**, mostly driving | Reicherts 2022: during visual analysis, a voice agent got 78% more questions and fewer ignored prompts than a screen agent. Rajan 2016: any notification distracts; holding for low load helped visual ones only | Supports voice during visual work. Timing still matters whichever mode is used |
+| Q9 Gaze as referent, not approval | Design principle | **Direct** for referent plus a separate confirm | Severitt 2025 (N = 52): dwell to confirm gave the most wrong selections (171 vs 21), yet was rated least frustrating. Lystbæk 2022: gaze sped selection but raised errors (2.7-6.6% vs 0.8%). Only one study (driving, abstract only) used gaze as approval | Unchanged and stronger: gaze says *which*, a separate act approves. What people prefer here isn't what's safe |
+| Q10 Approval by risk level | Best supported, no taxonomy | **Indirect**: frameworks and benchmarks, no user study | Caper 2026: run the command in a snapshot first and approve the *observed effect*; harmful outcomes 6.7% vs at least 14.8% for six other approvers. It cites a 93% approval rate for one product's permission prompts (secondhand) | Where an effect can be previewed safely, the card should show what *will* happen, not what was asked. Keep level 2 rare so its cards are read |
+
+**Contradictions the report found.** Deferring helps but deferred things get forgotten (fix: a deadline plus the
+missed list). People want longer expiry windows, while short deadlines get *user* tasks done (different things: one
+is Swift's offer, the other your own task). The fastest adaptation is the one that hurts most when wrong. People
+prefer the confirmation that makes the most mistakes.
+
+**Where Swift's seven rules stand now:**
+
+| Rule | Before | Now |
+|---|---|---|
+| Volunteer only at task boundaries | Partly supported | **Supported** (Lenz, Okoshi); the deadline is still untested |
+| Every offer has a maximum wait | Open | **Indirectly supported**: the length is open, but needed (Blecker, MiWaves) |
+| Copy, don't move | Older studies only | **Supported** by newer, indirect studies |
+| Learn mostly from your own reactions | Partly supported | Partly supported; FlowLight's per-person thresholds add to it |
+| Voice during visual work, a card during reading, writing or talking | Partly supported | **Supported** for the voice half (Reicherts); the card half rests on Wickens |
+| Gaze only as referent | Design evidence | **Supported** by experiments |
+| Approval by risk level | Best supported | Best supported in principle; **still no user study** of tiered approval |
+
+**What's still untested anywhere:** adding a deadline to break delivery; how long an offer should live; an ambient
+display of *agent* status in daily use; presentation adapting over weeks on a desktop assistant; and tiered approval
+with real users. These are what Swift's own log can answer.

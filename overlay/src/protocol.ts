@@ -102,7 +102,8 @@ export type CalendarEventData = {
   before?: Omit<CalendarEventData, "before" | "changes">; changes?: string[]; removing?: boolean;
 };
 export type Artifact = { run_id: string; thread_id?: string; id: string; phase: Phase; version: number; title: string; agent?: Agent | null } & (
-  | { kind: "email_draft"; data: { to: Person[]; subject: string; body: string } }
+  // gmail: false when the email app isn't Gmail (no Open in Gmail on the send card).
+  | { kind: "email_draft"; data: { to: Person[]; subject: string; body: string; gmail?: boolean } }
   | { kind: "recipient"; data: { query: string; candidates: (Person & { source: string; detail?: string })[]; chosen: number | null } }
   | { kind: "send_status"; data: { state: SendState; draft_id?: string; message_id?: string; reason?: string; app?: string } }
   | { kind: "calendar_event"; data: CalendarEventData }

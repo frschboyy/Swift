@@ -422,7 +422,7 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
     else:
         draft = Draft(f"draft-{next(scope.ids)}", tuple(recipients), subject, body)
     scope.drafts[draft.id] = draft
-    await scope.publish(draft.id, "email_draft", "drafting", _draft_title(draft), _draft_data(draft))
+    await scope.publish(draft.id, "email_draft", "drafting", _draft_title(draft), _draft_data(draft, gmail_offered(host, scope)))
     return ToolResult(True, "Draft ready, with the owner's greeting and sign-off added. Send it with send_email; "
                       "Swift will ask the owner first.", {"draft_id": draft.id, "version": draft.version})
 
@@ -513,6 +513,9 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
             from swift.workflows.desktop_tools import fill_in_email
 
             d = current()
+            if not gmail_offered(host, scope):  # the card offered no Open in Gmail
+                return ToolResult(False, "The email app isn't Gmail, so it wasn't opened there, and nothing was sent.",
+                                  expected=True)
             if d is None or d.digest() != outcome.receipt:  # revised while the card was up: not the version shown
                 return ToolResult(False, "The draft changed after the owner saw the card, so it wasn't opened in Gmail "
                                   "and nothing was sent. Show them the new version with send_email.", expected=True)
@@ -671,10 +674,21 @@ def _draft_title(draft: Draft) -> str:
     return "Email to " + ", ".join(c.name for c in draft.to)
 
 
-def _draft_data(draft: Draft) -> dict[str, Any]:
+def gmail_offered(host: ToolHost, scope: RunScope) -> bool:
+    """Whether the send card offers Open in Gmail: the email app is Gmail (the workflow's ``app`` setting), and the
+    owner's own words don't name Outlook (PR #2 review, finding 5)."""
+    package = host.library.packages.get(scope.grant.workflow) if host.library is not None and scope.grant else None
+    spec = package.settings.get("app") if package is not None else None
+    if spec is not None and str(spec.default).lower() != "gmail":
+        return False
+    return not re.search(r"\boutlook\b", " ".join((scope.said, *scope.answers)), re.IGNORECASE)
+
+
+def _draft_data(draft: Draft, gmail: bool = True) -> dict[str, Any]:
     body = draft.body if len(draft.body) <= SHOWN_BODY else draft.body[:SHOWN_BODY] + "…"
     to = [{"name": c.name, "email": c.email, **({"said": True} if c.source == SAID else {})} for c in draft.to]
-    return {"to": to, "subject": draft.subject, "body": body}
+    # "gmail": false: the send card offers no Open in Gmail (cardtext.sendCard).
+    return {"to": to, "subject": draft.subject, "body": body, **({} if gmail else {"gmail": False})}
 
 
 async def read_workflow(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> ToolResult:

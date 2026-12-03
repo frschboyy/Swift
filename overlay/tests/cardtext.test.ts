@@ -48,3 +48,9 @@ test("the send card shows the To line with its mark, the subject and the whole b
   assert.equal(card.openInGmail, true);
   assert.equal(sendCard("undo_last_action", draft).openInGmail, false);
 });
+
+test("Open in Gmail isn't offered when Swift says the email app isn't Gmail (PR #2 review 5)", () => {
+  const draft = { to: [{ name: "Ada", email: "ada@example.edu" }], subject: "x", body: "y" };
+  assert.equal(sendCard("send_email", { ...draft, gmail: false }).openInGmail, false);
+  assert.equal(sendCard("send_email", draft).openInGmail, true);
+});

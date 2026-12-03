@@ -68,6 +68,7 @@ export function recipientText(p: Person): string {
 // offers "Open in Gmail": the owner's own choice to send it from Gmail's compose window instead.
 export type SendCard = { to: string; subject: string; body: string; openInGmail: boolean };
 
-export function sendCard(tool: string, draft: { to: Person[]; subject: string; body: string }): SendCard {
-  return { to: draft.to.map(recipientText).join(", "), subject: draft.subject, body: draft.body, openInGmail: tool === "send_email" };
+export function sendCard(tool: string, draft: { to: Person[]; subject: string; body: string; gmail?: boolean }): SendCard {
+  // Swift sends gmail: false when the email app isn't Gmail (an Outlook request or setting).
+  return { to: draft.to.map(recipientText).join(", "), subject: draft.subject, body: draft.body, openInGmail: tool === "send_email" && draft.gmail !== false };
 }

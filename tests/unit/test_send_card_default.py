@@ -239,3 +239,15 @@ async def test_compose_on_another_swift_card_is_a_reject_in_the_session() -> Non
     await until(lambda: "swift:1" in session._swift_pending)
     await session.handle(Message("confirm.reply", {"request_id": "swift:1", "decision": "compose"}))
     assert await card == "reject" and session._swift_declined == "Add Lunch to your calendar"
+
+
+async def test_open_in_gmail_isnt_offered_when_the_email_app_isnt_gmail() -> None:
+    """Review of PR #2, finding 5: with Outlook (the owner's words, or the app setting), the card has no Open in Gmail."""
+    host, mail, desktop, owner = make(decision="compose", said="email my lecturer in Outlook that I'll miss Thursday")
+    draft_id = await drafted(host)
+    assert owner.artifacts[-1].data.get("gmail") is False  # the card draws no Open in Gmail (cardtext.sendCard)
+    result = await host.call("send_email", {"draft_id": draft_id})
+    assert not result.ok and desktop.filled == [] and mail.sent == []
+    host, _, _, owner = make()
+    await drafted(host)
+    assert "gmail" not in owner.artifacts[-1].data  # Gmail: offered

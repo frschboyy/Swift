@@ -380,8 +380,13 @@ class _GmailScreen:
             root = self.uia.automation.ElementFromHandle(hwnd)
         except Exception:  # noqa: BLE001 - the window closed while being read
             return {}
-        found = {key: self.uia.find(root, names) for key, names in GMAIL_FIELDS.items()}
-        return {key: element for key, element in found.items() if element}
+        # Subject first: every compose has one, and each search walks the whole window. Five searches in each
+        # window without Gmail made one poll outlast the wait (CAMP1-01: 13 Chrome windows, the front read once).
+        subject = self.uia.find(root, GMAIL_FIELDS["subject"])
+        if not subject:
+            return {}
+        found = {key: self.uia.find(root, names) for key, names in GMAIL_FIELDS.items() if key != "subject"}
+        return {"subject": subject} | {key: element for key, element in found.items() if element}
 
     def open_to(self, hwnd: int) -> bool:
         """Put the keyboard on Gmail's collapsed To row, which opens the To box; False if there is none."""
@@ -897,13 +902,15 @@ class WindowsDesktop:
         started = time.monotonic()
         waiting: gmail_fill.Waiting | None = None
         opened: set[int] = set()  # To rows this fill opened: each once (gmail_fill.find_compose)
+        polls = 0
         while time.monotonic() - started < GMAIL_WAIT_S:
             await asyncio.sleep(0.5)
+            polls += 1
             found = await self._run(self._fill_gmail, to, subject, body, opened)
             if isinstance(found, str):
                 return found
             waiting = found
-        raise gmail_fill.gave_up(waiting, time.monotonic() - started)
+        raise gmail_fill.gave_up(waiting, time.monotonic() - started, polls)
 
     def _fill_gmail(self, to: list[str], subject: str, body: str, opened: set[int]) -> str | gmail_fill.Waiting:
         """Fill the compose window once its fields exist; ``Waiting`` (why not yet) while they don't."""

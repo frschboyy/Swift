@@ -5585,16 +5585,27 @@
   area: actions
   severity: high
   product_rule: false
-  status: open
+  status: partial
   confidence: confirmed
   evidence: 'Check 310, 07:32-07:38 (evidence 310-20261203-0732.txt): the first run, with the Claude app in front,
     opened Edge and filled the draft. All three tries started from another Edge tab failed with gmail_not_loaded
     (07:35, 07:36, 07:38), which WAIT_CODES gives when a browser is in front but not all three fields are found in
-    it. Also fails check 252''s report line. Cause unproven: which window or tab was in front when the fields were
-    looked for was not logged.'
-  test: null
-  note: 'Sending email is the core path, and a browser already open is the everyday case. Prove first which window
-    the field search looked at (a seam replay with Edge already in front). Likely related to CAMP1-02.'
+    it. Also fails check 252''s report line. Cause (2026-12-04): each poll reads every visible browser window, and
+    _GmailScreen.fields ran five whole-tree name searches in each one (To x2, Subject, Body x2). A read-only probe
+    on the owner''s PC (timings only) found 14 browser windows (13 Chrome, 9 minimized; Edge, the default browser,
+    one) at 0.1-0.7 s a search, so one poll took about 15-45 s, longer than GMAIL_WAIT_S (20 s). With Edge in front,
+    the front window was read once, 0.5 s after the URL opened, before Gmail had loaded; the poll then walked the
+    Chrome windows past the deadline and gave up with the front''s found=[] (logged waits 47.0, 31.0 and 23.6 s,
+    each over the 20 s budget). With the Claude app in front the Edge window was reached late in that same long poll,
+    after Gmail had loaded, so it filled. Same signature at 22:49 (Chrome) and 22:55 (Edge) the same day. Fix,
+    partial: Subject is searched first and a window without it costs one search (a fifth of a poll); gave_up now
+    logs polls, so a slow poll shows as few polls in a long wait.'
+  test: tests/unit/test_gmail_fill.py::test_a_window_without_gmail_costs_one_search_and_the_log_counts_polls
+  note: 'Sending email is the core path, and a browser already open is the everyday case. Partial: a poll''s cost
+    still grows with each browser window open (about 13 x 0.1-0.7 s on the owner''s PC now); a root fix would read
+    the front window on every poll however long the windows behind take, or search only the default browser''s
+    windows. Owner check: re-run check 310 from another Edge tab; if it fails, the log''s polls= says whether the
+    reads were still slow. The slow first compose in CAMP1-02 is likely the same long poll.'
 - id: CAMP1-02
   title: The first Gmail compose is very slow (25 s, then gmail_not_loaded), a second compose window opens, and moving
     the mouse while Swift composes makes the fill fail.
@@ -5611,7 +5622,8 @@
     unproven; the fill clicks into fields (CLICK_SPOTS), so a moved pointer or focus change is a suspect.'
   test: null
   note: 'Owner: "a big limitation". Fix with or after CAMP1-01. Check 37''s step 1 needs updating to the current
-    send flow.'
+    send flow. CAMP1-01''s cause (one poll over all browser windows outlasting the 20 s wait) fits the slow first
+    compose and the gave-up-then-retry second window; the mouse part is separate (unproven).'
 - id: CAMP1-03
   title: A spoken address ("test at example.com") is taken as a contact name and refused; it works only typed.
   source: owner, core-path campaign campaign-1, check 395 (FAIL), 2026-12-03

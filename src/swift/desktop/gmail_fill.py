@@ -139,10 +139,13 @@ def _fields(screen: ComposeScreen, hwnd: int, opened: set[int], clock: Clock) ->
     return fields
 
 
-def gave_up(waiting: Waiting | None, waited_s: float) -> DesktopError:
-    """The error when the compose window was never ready, after logging why (content-free)."""
+def gave_up(waiting: Waiting | None, waited_s: float, polls: int = 0) -> DesktopError:
+    """The error when the compose window was never ready, after logging why (content-free).
+
+    ``polls``: how many times the windows were read; few in a long wait means each read was slow (CAMP1-01).
+    """
     reason = waiting.reason if waiting else "not_browser"
-    logger.warning("gmail compose not filled", waited_s=round(waited_s, 1), reason=reason,
+    logger.warning("gmail compose not filled", waited_s=round(waited_s, 1), polls=polls, reason=reason,
                    front=waiting.front if waiting else "", found=list(waiting.found) if waiting else [])
     code = WAIT_CODES.get(reason, "gmail_not_in_front")
     if reason == "behind":

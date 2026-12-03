@@ -457,3 +457,32 @@ def test_two_composes_in_one_window_hand_the_fill_fields_from_one_compose() -> N
     screen = _GmailScreen(Uia(), never_read=None)  # type: ignore[arg-type]
     fields = screen.fields(1)
     assert {key: e.owner for key, e in fields.items()} == {"to": "swift", "subject": "swift", "body": "swift"}
+
+
+def test_a_window_without_gmail_costs_one_search_and_the_log_counts_polls() -> None:
+    """CAMP1-01 (check 310, 2026-12-03): each poll read every browser window (13 Chrome windows on the owner's PC)
+    with five whole-tree name searches each, so one poll outlasted the 20 s wait and the Edge window in front was
+    read once, before Gmail had loaded (gave up after 23-47 s, found=[]). A window without a Subject isn't a
+    compose window: one search. Fake UIA; the real cost was measured on the owner's PC (0.1-0.7 s a search)."""
+    from types import SimpleNamespace
+
+    from swift.desktop.windows import _GmailScreen
+
+    searches: list[tuple[str, ...]] = []
+
+    class Uia:
+        automation = SimpleNamespace(ElementFromHandle=lambda hwnd: hwnd)
+
+        def find(self, root: Any, names: tuple[str, ...]) -> Any:
+            searches.append(names)
+            return names[0] if root == COMPOSE else None
+
+    screen = _GmailScreen(Uia(), never_read=None)  # type: ignore[arg-type]
+    assert screen.fields(OTHER_BROWSER) == {} and len(searches) == 1
+    assert set(screen.fields(COMPOSE)) == set(gmail_fill.FIELDS)
+    sink = _captured()
+    try:
+        gmail_fill.gave_up(gmail_fill.Waiting("not_loaded", "Edge"), 47.0, polls=1)
+    finally:
+        logger.remove()
+    assert "polls=1" in sink.getvalue(), sink.getvalue()

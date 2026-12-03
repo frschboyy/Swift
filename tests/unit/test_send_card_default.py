@@ -223,3 +223,19 @@ async def test_gmail_as_the_topic_of_the_email_isnt_choosing_it() -> None:
     for said in ("email my lecturer in Gmail that I'll miss it", "open it in gmail", "use Gmail for this"):
         host, _, desktop, _ = make(said=said)
         assert (await host.call("fill_in_email", {"draft_id": await drafted(host)})).ok, said
+
+
+async def test_compose_on_another_swift_card_is_a_reject_in_the_session() -> None:
+    """Review of PR #2, finding 4: "compose" is a decision only on a send card; anywhere else it's a no, recorded as declined."""
+    import asyncio
+
+    from test_runs import make as session_make
+    from test_runs import until
+
+    from swift.ipc.protocol import Message
+
+    session, _out, _records, _agent, _stt = session_make()
+    card = asyncio.ensure_future(session._swift_confirm("Add Lunch to your calendar", "", "create_calendar_event", None))
+    await until(lambda: "swift:1" in session._swift_pending)
+    await session.handle(Message("confirm.reply", {"request_id": "swift:1", "decision": "compose"}))
+    assert await card == "reject" and session._swift_declined == "Add Lunch to your calendar"

@@ -4234,7 +4234,7 @@ class Session:
                 # Behind another card: its countdown starts when it's on screen (ADR-013 §5.2).
                 await asyncio.wait({future, asyncio.ensure_future(shown.wait())}, return_when=asyncio.FIRST_COMPLETED)
             answer = await wait_answer(self.attention, request_id, future, self.confirm_timeout_s)
-            decision = "compose" if answer is COMPOSE else "revise" if isinstance(answer, str) else "approve" if answer is True else "reject"
+            decision = ("compose" if answer is COMPOSE and tool == "send_email" else "revise" if isinstance(answer, str) else "approve" if answer is True else "reject")  # compose elsewhere: a no
             if decision == "revise" and self._scope is not None:
                 self._scope.feedback = answer
         except TimeoutError:

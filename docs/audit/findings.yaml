@@ -5561,9 +5561,16 @@
     themes; the pane fade-in (43af99a7) excludes .history; pane.ts draws a "history" view with V.historyPanel and asks
     for its view on "ready". Candidates, none proven - (1) the window opens on the monitor under the cursor, not the
     overlay''s (area_at(main, cursor_pos)); (2) the window is created but its first view never draws, leaving a
-    transparent window; (3) its slide-in (history-in, translateX(100%)) never runs to the end in a pane window.'
+    transparent window; (3) its slide-in (history-in, translateX(100%)) never runs to the end in a pane window.
+    Owner, 2026-12-03 - on clicking History the stack moves left (so open_pane ran and push_stack fired) and everything
+    right of it stops taking clicks, with nothing visible. So the window opens on the right monitor and edge and takes
+    the pointer, but nothing in it paints: (1) is ruled out. Leading suspect (3): .history is the only pane content
+    whose entry animation is permanent (styles.css:1049-1050); every other pane''s is tied to .pane-first, which a
+    timer removes after 320 ms. If the new window''s animation clock doesn''t run, the panel sits at translateX(100%),
+    outside its own window. Not proven: the ready handshake (main.ts "ready", panes.ts:313) looks sound for (2), but
+    wasn''t seen working on this PC.'
   test: null
-  note: 'To prove first - what the owner sees when clicking History (does the stack move left, which push_stack does
-    on open; does clicking where it should be do anything; one monitor or more), and the overlay terminal''s lines
-    from that moment. Recorded during the campaign; worked on after it, under the v3 freeze (medium waits unless it
+  note: 'To prove first - with Windows Animation effects off (prefers-reduced-motion removes every animation), does
+    History show? If it does, (3) is the cause and the fix is to tie its slide-in to .pane-first like the workspace''s;
+    if not, (2). Recorded during the campaign; worked on after it, under the v3 freeze (medium waits unless it
     blocks daily use).'

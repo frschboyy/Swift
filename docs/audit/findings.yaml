@@ -485,7 +485,7 @@
     Fixed 2026-12-04 (claude/send-card-default-e406b7, symptom fix, with the send card becoming the default). The
     stage mail-body is up to 5 lines and then scrolls (styles.css), with "More below" until its end (moreBelow);
     the To line, its mark and the subject come from cardtext.sendCard, which the seam replay checks. The CSS
-    itself isn't covered by a test (no DOM); owner check send-card-default-e406b7-2.
+    itself isn't covered by a test (no DOM); owner check 487.
 - id: RA-02
   title: 'C2: the overlay can decline a frame and the backend is never told, so ordinary answers can vanish without
     trace.'

@@ -5545,3 +5545,25 @@
     one. Likely fix (root) - count only entries for which waits() is true, and call one an OK only when it is an OK
     card (the stack's own test for that, not a second list of kinds); add a glance test with past, pinned and timer
     entries. Recorded during the campaign; fixed after it, under the v3 freeze (medium waits unless it blocks daily use).
+- id: HIST-01
+  title: Clicking History opens an invisible sidebar on the owner's PC.
+  source: owner, 2026-12-03 (during the core-path campaign)
+  module: overlay/src-tauri/src/lib.rs (open_pane), overlay/src/pane.ts, overlay/src/styles.css
+  area: screen
+  severity: medium
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Not reproduced: History is its own pane window (open_pane, PaneKind::History, panes::edge_rect on the
+    right edge of the monitor under the cursor), and the dev harness has no pane windows, so it draws History inline
+    instead. The overlay''s own messages go to the terminal running npm run tauri dev, not swift.log, and that
+    terminal wasn''t readable from the session. Read and ruled out at ca6e7542 - --panel-solid is defined in both
+    themes; the pane fade-in (43af99a7) excludes .history; pane.ts draws a "history" view with V.historyPanel and asks
+    for its view on "ready". Candidates, none proven - (1) the window opens on the monitor under the cursor, not the
+    overlay''s (area_at(main, cursor_pos)); (2) the window is created but its first view never draws, leaving a
+    transparent window; (3) its slide-in (history-in, translateX(100%)) never runs to the end in a pane window.'
+  test: null
+  note: 'To prove first - what the owner sees when clicking History (does the stack move left, which push_stack does
+    on open; does clicking where it should be do anything; one monitor or more), and the overlay terminal''s lines
+    from that moment. Recorded during the campaign; worked on after it, under the v3 freeze (medium waits unless it
+    blocks daily use).'

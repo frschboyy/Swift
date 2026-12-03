@@ -512,7 +512,11 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
             # "Open in Gmail" on the card: the owner's own choice, so the compose window is filled for this draft.
             from swift.workflows.desktop_tools import fill_in_email
 
-            scope.compose_chosen.add(draft_id)
+            d = current()
+            if d is None or d.digest() != outcome.receipt:  # revised while the card was up: not the version shown
+                return ToolResult(False, "The draft changed after the owner saw the card, so it wasn't opened in Gmail "
+                                  "and nothing was sent. Show them the new version with send_email.", expected=True)
+            scope.compose_chosen.add(outcome.receipt)
             filled = await fill_in_email(host, scope, {"draft_id": draft_id, "app": "gmail"})
             return replace(filled, text="The owner chose Open in Gmail on the send card, so Swift didn't send it. "
                            + filled.text + " Don't call send_email for it again.", expected=True)

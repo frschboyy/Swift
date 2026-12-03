@@ -91,8 +91,9 @@ class RunScope:
     closed: bool = False
     # What the owner said to change on the last confirm card answered "revise".
     feedback: str = ""
-    # Drafts the owner chose to open in Gmail's compose window ("Open in Gmail" on the send card): only these, or
-    # a request whose own words ask for Gmail, are filled in there (ADR-012 Q3, amended 2026-12-04).
+    # The digests of draft versions the owner chose to open in Gmail's compose window ("Open in Gmail" on the send
+    # card, which showed that version): only these, or a request whose own words ask for Gmail, are filled in there
+    # (ADR-012 Q3, amended 2026-12-04). A revision is a new digest, so the choice doesn't carry over.
     compose_chosen: set[str] = field(default_factory=set)
     # None: not a workflow run, every tool is available (ADR-010 behaviour).
     grant: Grant | None = None

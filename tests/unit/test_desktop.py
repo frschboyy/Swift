@@ -300,7 +300,7 @@ async def test_fill_in_email_never_sends_and_only_to_contacts() -> None:
 
     assert host.scope is not None
     host.scope.resolved.clear()
-    host.scope.compose_chosen.add(draft.data["draft_id"])  # "Open in Gmail" on the card (ADR-012 Q3)
+    host.scope.compose_chosen.add(host.scope.drafts[draft.data["draft_id"]].digest())  # "Open in Gmail" (ADR-012 Q3)
     again = await host.call("fill_in_email", {"draft_id": draft.data["draft_id"]})
     assert not again.ok and "isn't one of the owner's contacts" in again.text
 

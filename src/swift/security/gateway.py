@@ -245,7 +245,7 @@ class ActionGateway:
             if decision == "compose" and action.tool == "send_email":
                 # Not an approval: nothing is sent; the owner sends it themselves from Gmail (ADR-012 Q3).
                 logger.info("owner chose the compose window", tool=action.tool)
-                return Outcome("compose", "The owner chose to open it in Gmail")
+                return Outcome("compose", "The owner chose to open it in Gmail", approved_digest)  # the version shown
             if decision != "approve":
                 await status("rejected")
                 why = "The owner didn't answer in time" if decision == "no_answer" else "The owner rejected it"

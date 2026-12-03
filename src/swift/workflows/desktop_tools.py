@@ -9,7 +9,7 @@
 
 **Gmail's compose window is the owner's choice, never the default** (ADR-012 Q3, amended 2026-12-04): email goes
 from Swift's own send card (``send_email``). ``fill_in_email`` fills Gmail only for a draft the owner opened with
-"Open in Gmail" on the card (``RunScope.compose_chosen``), or when their own words for this request ask for Gmail or
+"Open in Gmail" on the card (``RunScope.compose_chosen``, that version only), or when their own words for this request ask for Gmail or
 to send it themselves; and, when Swift can't send email itself, after asking them (a level 1 question). An Outlook
 draft is unchanged: Outlook has no API connector.
 
@@ -488,7 +488,7 @@ async def fill_in_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
     if draft is None:
         return ToolResult(False, f"There is no draft {draft_id}. Write one with draft_email first.")
     shown = "Gmail" if app == "gmail" else "Outlook"
-    chosen = draft_id in scope.compose_chosen  # "Open in Gmail" clicked on the send card for this draft
+    chosen = draft.digest() in scope.compose_chosen  # "Open in Gmail" clicked on the send card for this version
     asked = scope.grant is None and not owner_asked_for_email(scope.said) and not chosen
     # The owner's own words: the request, their answers, and a change said or typed on the send card ("feedback").
     if app == "gmail" and not chosen and not any(_COMPOSE_WORDS.search(w) for w in (scope.said, *scope.answers, scope.feedback)):
@@ -509,7 +509,7 @@ async def fill_in_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
 
     async def perform() -> str:
         d = scope.drafts[draft_id]
-        if asked and d is not draft:  # revised after the question: the owner didn't see this one
+        if (asked or chosen) and d is not draft:  # revised after the question or the card: the owner didn't see this one
             raise DesktopError("The draft changed after Swift asked. Nothing was filled in.", "")
         async with _one_writer(host, scope, shown):
             return await desktop.fill_in_email(app, [c.email for c in d.to], d.subject, d.body)

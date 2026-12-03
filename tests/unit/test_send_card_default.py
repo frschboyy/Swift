@@ -190,3 +190,26 @@ async def test_the_session_takes_open_in_gmail_from_a_click_on_its_send_card() -
     await finish_all(session, agent)
     entry = next(c for r in records for c in r["approvals"] if c["request_id"] == request_id)
     assert entry["decision"] == "compose" and entry["source"] == "click"
+
+
+async def test_open_in_gmail_fills_only_the_version_the_card_showed() -> None:
+    """Review of PR #2, finding 1: a revision while the card is up isn't what Open in Gmail fills."""
+    host, mail, desktop, owner = make(decision="compose")
+    draft_id = await drafted(host)
+
+    async def edited_meanwhile() -> None:
+        await host.call("draft_email", {"draft_id": draft_id, "message": "Something the card never showed."})
+
+    owner.on_ask = edited_meanwhile
+    result = await host.call("send_email", {"draft_id": draft_id})
+    assert not result.ok and "changed" in result.text and desktop.filled == [] and mail.sent == []
+
+
+async def test_the_open_in_gmail_choice_is_for_that_version_only() -> None:
+    """Review of PR #2, finding 2: after Open in Gmail, a later revision isn't filled in without the owner."""
+    host, _, desktop, owner = make(decision="compose")
+    draft_id = await drafted(host)
+    assert (await host.call("send_email", {"draft_id": draft_id})).expected and len(desktop.filled) == 1
+    await host.call("draft_email", {"draft_id": draft_id, "message": "A later rewrite."})
+    again = await host.call("fill_in_email", {"draft_id": draft_id, "app": "gmail"})
+    assert not again.ok and len(desktop.filled) == 1 and len(owner.asked) == 1

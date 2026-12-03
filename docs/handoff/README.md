@@ -170,8 +170,11 @@ replaces the v2 order of 2026-11-06 (product-direction §8). Every item that ord
 
 1. **Adopt the vision and the push rule:** done 2026-12-03.
 2. **Core-path campaign on `main`:** the 22 checks in `vision-v3.md`'s appendix, in one or two sittings, with
-   `/campaign`. **This is next.**
-3. **Fix what it finds on `main`:** critical and high only, one finding per commit. Merge those fixes into `v3`.
+   `/campaign`. Done 2026-12-03 (campaign-1: 21 checks, 15 passed, 2 rough, 3 failed, 1 blocked).
+3. **Fix what it finds on `main`:** critical and high only, one finding per commit. Merge those fixes into `v3`. **This is next.** The campaign's
+   high findings, in order: CAMP1-01 and CAMP1-02 (Gmail compose doesn't fill from another Edge tab, slow, breaks
+   when the mouse moves), then FD-01 (a held "yes" doesn't answer Swift's question; raised to high). Its medium and
+   low findings (CAMP1-03 to 09, GLANCE-01, HIST-01) wait, or go if v3 replaces those surfaces.
 4. **Design module 3** (a few days): the interaction layer's nine decisions
    ([`interaction-layer.md`](../explorations/interaction-layer.md)), the facets, the first plain rules, and the
    adaptation-decision class. Also the ADRs for decisions 4a-4c (I8 for all sensing, the adaptation class, learning
@@ -295,7 +298,6 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 |---|---|---|
 | `v3` | Long-lived branch for Vision v3, cut from `main` at `174cf692` on 2026-12-03; on GitHub | v3 work branches off it and merges back by pull request |
 | `backup/v2-2026-12-03` | Today's v2, backed up on GitHub (same commit as `v3`'s start) | Keep; never change it |
-| `claude/glance-counts-history` | Findings only: GLANCE-01 (the orb glance counts History, pins and timers as OK cards) and HIST-01 (History opens invisible; unproven, with a test to tell its two causes apart) | Recorded 2026-12-03 during the campaign. Merge after it; fix later, or drop if v3 replaces those surfaces (owner) |
 | `claude/c9-screen-awareness-design` | C9 screen-awareness design, `docs/design/c9-screen-awareness.md` only (from `3fa5c2eb`, its stale handoff edits dropped); worktree `Swift.worktrees/c9-design-privacy-scope-swift` | Docs only. Not reviewed, not merged |
 | `agents/step-0-fix-rcs07-probe-issue` | RCS-07: the call probe retries after a timeout and compares the call stream with the app's start (`calls.py`) | Not reviewed. Parked by the owner (2026-12-01 audit). Under v3, call holds move into module 3 (step 5); rebase onto it then |
 | `agents/implement-overlay-capture-exclusion-step1` | Capture-exclusion status passed into call holds; changes the protocol (`ipc`, frames fixture) | Not reviewed. Parked as above; rebase after RCS-07, and it needs a seam check |

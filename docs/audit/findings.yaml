@@ -4088,7 +4088,7 @@
   source: foundation decisions 1, 3 and 10 (claude/modest-mcclintock-090934), 2026-11-15
   module: src/swift/session.py
   area: actions
-  severity: medium
+  severity: high
   product_rule: true
   status: open
   confidence: confirmed
@@ -4101,7 +4101,10 @@
     question to route through approves. Needs a decision on whether the hotkey answers a question on screen or
     starts a request. Clicking Yes and saying yes hands-free both work.
     Rechecked 2026-11-28, not replayed today; whether _hold_voice (session.py:3456) now routes a held yes to
-    Swift''s own lane question needs a seam replay; left open.'
+    Swift''s own lane question needs a seam replay; left open.
+    Raised to high 2026-12-03: the core-path campaign (check 393, FAIL) saw it on the real PC - held hotkey and
+    "yes" on "Turn off Wi-Fi?" opened a card saying nothing is waiting for approval, with the question still on
+    screen. A gesture the product rules promise (decision 3) doesn''t work; it fails safe.'
 - id: FD-08
   title: '"Undo that" after the owner quit Word ends in "Something went wrong in Swift": undo and show get Word
     with _word(create=False), which re-raises the raw COM error, not a DesktopError, so session.py''s
@@ -5574,3 +5577,136 @@
     History show? If it does, (3) is the cause and the fix is to tie its slide-in to .pane-first like the workspace''s;
     if not, (2). Recorded during the campaign; worked on after it, under the v3 freeze (medium waits unless it
     blocks daily use).'
+- id: CAMP1-01
+  title: Gmail's compose window doesn't fill when the request comes from another Edge tab; the email is drafted but
+    nothing is filled in or sent (gmail_not_loaded).
+  source: owner, core-path campaign campaign-1, check 310 (FAIL), 2026-12-03
+  module: src/swift/desktop/gmail_fill.py
+  area: actions
+  severity: high
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 310, 07:32-07:38 (evidence 310-20261203-0732.txt): the first run, with the Claude app in front,
+    opened Edge and filled the draft. All three tries started from another Edge tab failed with gmail_not_loaded
+    (07:35, 07:36, 07:38), which WAIT_CODES gives when a browser is in front but not all three fields are found in
+    it. Also fails check 252''s report line. Cause unproven: which window or tab was in front when the fields were
+    looked for was not logged.'
+  test: null
+  note: 'Sending email is the core path, and a browser already open is the everyday case. Prove first which window
+    the field search looked at (a seam replay with Edge already in front). Likely related to CAMP1-02.'
+- id: CAMP1-02
+  title: The first Gmail compose is very slow (25 s, then gmail_not_loaded), a second compose window opens, and moving
+    the mouse while Swift composes makes the fill fail.
+  source: owner, core-path campaign campaign-1, check 37 (ROUGH), 2026-12-03
+  module: src/swift/desktop/gmail_fill.py
+  area: actions
+  severity: high
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 37: undo of a sent email was refused correctly, but the first compose didn''t fill
+    (gmail_not_loaded after 25 s) and a second one opened. The owner saw the fill fail whenever the mouse moved
+    during it. There was no Approve button until "just send it"; the check''s step 1 looks out of date. Cause
+    unproven; the fill clicks into fields (CLICK_SPOTS), so a moved pointer or focus change is a suspect.'
+  test: null
+  note: 'Owner: "a big limitation". Fix with or after CAMP1-01. Check 37''s step 1 needs updating to the current
+    send flow.'
+- id: CAMP1-03
+  title: A spoken address ("test at example.com") is taken as a contact name and refused; it works only typed.
+  source: owner, core-path campaign campaign-1, check 395 (FAIL), 2026-12-03
+  module: src/swift/workflows
+  area: actions
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 395: spoken, the address was heard as "test at example.com"; Swift looked it up as a contact,
+    said it isn''t in the contacts and that the address has to be in the same request. Typed test@example.com
+    composed correctly and "just send it" opened the card (rejected). The owner didn''t see the To line or its
+    "(from your words, not in your contacts)" mark on the card.'
+  test: null
+  note: 'Recipients from the owner''s own words are allowed (foundation decision 5), so spoken "at"/"dot" should
+    become an address in the owner''s words. Also check the card shows the To line and its mark (may be O-04''s
+    short card).'
+- id: CAMP1-04
+  title: A follow-up's answer card is missing its time line, and background speech ("Mm yeah") in the follow-up
+    window was taken as a follow-up and ended as an error.
+  source: owner, core-path campaign campaign-1, check 2 (FAIL), 2026-12-03
+  module: src/swift/session.py
+  area: speech
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 2, 16:45: the follow-up was understood and answered on the same card, but the time answer had no
+    dim line above the date, both times. "Mm yeah" at 16:43:21 was taken as a follow-up and ended as an error.'
+  test: null
+  note: Two problems; split when fixing. The noise part belongs with RV-10 and NV-01.
+- id: CAMP1-05
+  title: A lightly mumbled request goes to the agent as misheard words instead of "I didn't catch that".
+  source: owner, core-path campaign campaign-1, check 112 (ROUGH), 2026-12-03
+  module: src/swift/session.py
+  area: speech
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 112: saving the mumbled clip and giving it words from the repeat worked; a heavy mumble was
+    caught. A lighter one was taken to the agent; it took several tries to get "I didn''t catch that".'
+  test: null
+  note: Part of RV-10 (speech acceptance tuned incident by incident); score on the owner's saved clips, not by moving
+    a bar.
+- id: CAMP1-06
+  title: The suggestion "Put it in Word" appears after unrelated requests such as "what time is it".
+  source: owner, core-path campaign campaign-1, note at check 1, 2026-12-03
+  module: src/swift/hints.py
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Owner: "I keep seeing this suggestion button that says put it in word ... if i ask what time is it ...
+    it does it for a lot of requests." Not reproduced; the hint text is in hints.py and main.ts.'
+  test: null
+  note: Module 3 (presentation policy) may own when suggestions show; fix or drop then.
+- id: CAMP1-07
+  title: Pressing the hotkey to type sometimes doesn't show the typing bar; it takes a second press.
+  source: owner, core-path campaign campaign-1, note at check 100, 2026-12-03
+  module: overlay/src/main.ts
+  area: screen
+  severity: low
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Owner: "sometimes when press hotkey for type, the typing bar doesn''t shows, i need to repress it." Not
+    reproduced; how often is unknown.'
+  test: null
+  note: null
+- id: CAMP1-08
+  title: Left-clicking Swift in the tray sometimes does nothing or freezes.
+  source: owner, core-path campaign campaign-1, note at check 484, 2026-12-03
+  module: overlay/src-tauri/src/lib.rs
+  area: screen
+  severity: medium
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Owner: "for some reason when i leftclick swift in the tray nothin happens, it just freezes sometimes."
+    Not reproduced; "freezes" may be the tray or the whole overlay.'
+  test: null
+  note: The tray is the way back when the overlay is lost (see OV-01), so a freeze there matters more than its size.
+- id: CAMP1-09
+  title: The hotkey pressed right after Win + L doesn't reach Swift, so a held "yes" on the lock screen can't be
+    tried.
+  source: owner, core-path campaign campaign-1, check 485 (BLOCKED), 2026-12-03
+  module: src/swift/session.py
+  area: actions
+  severity: low
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Check 485 inconclusive: Windows kept the key right after Win + L. Probably Windows, not Swift; not
+    shown either way.'
+  test: null
+  note: Re-run check 485 with a pause after locking before calling it a Swift bug.

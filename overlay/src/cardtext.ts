@@ -62,3 +62,13 @@ export function recipientText(p: Person): string {
   const who = p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email;
   return p.said ? `${who} (${SAID_MARK})` : who;
 }
+
+// ADR-012 Q3 (amended 2026-12-04): Swift's own send card is the default way an email goes. It shows the To line
+// (each recipient's mark), the subject and the whole body, which scrolls (O-04); never a cut. Only that card
+// offers "Open in Gmail": the owner's own choice to send it from Gmail's compose window instead.
+export type SendCard = { to: string; subject: string; body: string; openInGmail: boolean };
+
+export function sendCard(tool: string, draft: { to: Person[]; subject: string; body: string; gmail?: boolean }): SendCard {
+  // Swift sends gmail: false when the email app isn't Gmail (an Outlook request or setting).
+  return { to: draft.to.map(recipientText).join(", "), subject: draft.subject, body: draft.body, openInGmail: tool === "send_email" && draft.gmail !== false };
+}

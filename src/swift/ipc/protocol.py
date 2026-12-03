@@ -72,7 +72,8 @@ _INBOUND: dict[str, dict[str, tuple[type, tuple[str, ...] | None]]] = {
     "cancel": {},
     # "Try again" on an error card: re-run the request that failed (ADR-009).
     "retry": {},
-    "confirm.reply": {"request_id": (str, None), "decision": (str, ("approve", "reject"))},
+    # "compose": "Open in Gmail" on Swift's send card (ADR-012 Q3); never an approval.
+    "confirm.reply": {"request_id": (str, None), "decision": (str, ("approve", "reject", "compose"))},
     "debug.run": {"scenario": (str, SCENARIOS)},
     # Debug mode only: send typed text through the real executor, skipping mic and STT.
     "debug.ask": {"text": (str, None)},

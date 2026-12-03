@@ -33,7 +33,7 @@ import * as C from "./capsule";
 import * as Card from "./card";
 import { el, hotkeyParts, icon, keepScroll, keys, paintToggle, toggleButton, withKeys } from "./dom";
 import { describeBackendProblem } from "./engine";
-import { cardLines, commandFolded, commandParts, hasMarkedLines, planView, quoteLines, recipientText, stepCommands } from "./cardtext";
+import { cardLines, commandFolded, commandParts, hasMarkedLines, planView, quoteLines, recipientText, sendCard, stepCommands } from "./cardtext";
 import * as D from "./deck";
 import { DeckDraw } from "./deckdraw";
 import { BackendClient, type ConnectionStatus } from "./ipc";
@@ -1762,14 +1762,17 @@ function confirmFacts(data: Extract<Inbound, { type: "confirm.request" }>["data"
     );
   }
   if (shown?.kind === "email_draft") {
-    const d = shown.data;
+    const d = sendCard(data.tool, shown.data);
     const long = d.body.split("\n").length > DRAFT_LINES;
+    // O-04: the whole body, in a box that scrolls, saying so until its end has been read.
+    const mail = el("div", { class: `mail-body${fullDraft ? " mail-body--full" : ""}`, tabindex: "0", role: "document", "aria-label": "The email" }, d.body);
     return el(
       "dl",
       { class: "facts" },
-      el("dt", {}, "To"), el("dd", { class: "key" }, d.to.map(recipientText).join(", ")),
+      el("dt", {}, "To"), el("dd", { class: "key" }, d.to),
       el("dt", {}, "Subject"), el("dd", {}, d.subject),
-      el("div", { class: `mail-body${fullDraft ? " mail-body--full" : ""}`, tabindex: "0", role: "document", "aria-label": "The email" }, d.body),
+      mail,
+      moreBelow(mail),
       long ? el("button", { class: "link link--quiet wide", "aria-expanded": String(fullDraft), onclick: () => askView(fullDraft ? "hide" : "show") }, fullDraft ? "Show less" : "Show the whole email") : null,
     );
   }
@@ -1841,7 +1844,7 @@ function moreBelow(box: HTMLElement): HTMLElement {
 }
 
 function renderConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data"]): void {
-  const reply = (decision: "approve" | "reject") => () => {
+  const reply = (decision: "approve" | "reject" | "compose") => () => {
     // A stray click just as the card appears isn't an answer (ADR-017: 400 ms).
     if (decision === "approve" && !P.approveReady(pres, Date.now())) return;
     client.send({ type: "confirm.reply", data: { request_id: data.request_id, decision } });
@@ -1860,6 +1863,7 @@ function renderConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data
   // Swift's own card (send_email, calendar) shows what it will do (ADR-010 §4).
   const shown = data.artifact_id ? artifacts.get(data.artifact_id) : undefined;
   const email = shown?.kind === "email_draft";
+  const gmail = email && sendCard(data.tool, shown.data).openInGmail;
   const plan = data.facts?.plan;
   // Tab from the text box reaches Approve first, then Reject (decision 2).
   const approve = el("button", { class: "btn btn--warn btn--big", "data-key": `${data.request_id}:approve`, "data-tab": "0", onclick: reply("approve") }, icon("check"), plan ? planView(plan).go : email ? "Send" : "Approve");
@@ -1883,6 +1887,8 @@ function renderConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data
         el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:reject`, "data-tab": "1", onclick: reply("reject") }, icon("x"), plan ? "Stop" : "Reject"),
         // "Change" opens the text box, where Enter sends a change; typing never approves.
         el("button", { class: "btn btn--ghost btn--big", title: "Type what to change (typing never approves)", onclick: () => { if (!typing) toggleTyping(); } }, icon("edit"), "Change"),
+        // ADR-012 Q3: not sent by Swift; it opens in Gmail's compose window for the owner to send there.
+        gmail ? el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:compose`, title: "Swift won't send it: you send it from Gmail", onclick: reply("compose") }, "Open in Gmail") : null,
         el("span", { class: "foot-gap" }),
         approve,
       ),

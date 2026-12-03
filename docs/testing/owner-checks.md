@@ -331,7 +331,9 @@ You should see: a card "Undo: change back: Swift check" with "When: … 15:00 �
 The report checks: an undo of a change.
 
 <a id="check-37"></a>**Check 37**
-1. Say "Hey Swift, email Test Me that the meeting is off". Click **Approve** on the send card.
+1. Say "Hey Swift, email Test Me that the meeting is off". Click **Send** on the send card. *(Step 1 was out of date
+   on 2026-12-03, campaign-1: email then filled Gmail's compose window, with no card until "just send it". Since
+   2026-12-04 the send card is the default again, and its button says **Send**.)*
 2. Say "Hey Swift, undo that".
 
 You should see: "…can't be undone (a sent email can't be unsent)", and **no** card that removes a calendar event instead.
@@ -3633,3 +3635,51 @@ there. The exact moment of the lock is covered by a unit test, not by this check
 You should see, when Swift did react: the Wi-Fi stays on (the yes came as the screen locked, so it approves
 nothing), and Swift says nothing about it; after unlocking the question waits in the stack and **No** leaves the
 Wi-Fi as it is; the OK card in step 4 works as before.
+
+### Email from Swift's own send card (claude/send-card-default-e406b7, 2026-12-04)
+
+About 6 minutes. Each email goes to **Test Me** (your own address in your contacts), and you send at most two. Check
+first that Swift is signed in to Google (it finds your contacts); if not, sign in yourself:
+`uv run --group spikes python -m swift.connectors.gmail signin`.
+
+<a id="check-send-card-default-e406b7-1"></a>**Check send-card-default-e406b7-1. "Email …" shows the send card, and Send sends it**
+1. Say "Hey Swift, email Test Me that the meeting is off".
+2. Read the card, then click **Send**.
+
+You should see: no browser and no Gmail compose window open. The card says "Needs your OK" and shows **To** (Test
+Me and the address), **Subject** and the whole email, with the greeting and your name. It offers **Reject**,
+**Change**, **Open in Gmail** and **Send**. After **Send**, the email arrives in Test Me's inbox (check Gmail's Sent
+folder).
+
+<a id="check-send-card-default-e406b7-2"></a>**Check send-card-default-e406b7-2. A long email can be read to its end on the card (O-04)**
+1. Say "Hey Swift, email Test Me a long note about my week, at least four paragraphs".
+2. Scroll the email box on the card to the end, with the mouse wheel or by Tab to the box and the arrow keys.
+3. Click **Reject**.
+
+You should see: the box says "More below: scroll to read all of it" until you reach the end, and every paragraph
+and your name are there. Nothing is cut. After **Reject**, nothing is sent.
+
+<a id="check-send-card-default-e406b7-3"></a>**Check send-card-default-e406b7-3. A change makes a new card; typing never sends**
+1. Say "Hey Swift, email Test Me that lunch is at one".
+2. On the card, click **Change**, type "change the subject to Lunch moved" and press Enter.
+3. On the new card, type "approve" in the text box and press Enter.
+4. Click **Reject**.
+
+You should see: after step 2, a new card with the subject "Lunch moved" and the same email. After step 3, the card
+stays and says typing doesn't approve; nothing is sent. After step 4, nothing is sent.
+
+<a id="check-send-card-default-e406b7-4"></a>**Check send-card-default-e406b7-4. "Open in Gmail" fills the compose window, and Swift sends nothing**
+1. Say "Hey Swift, email Test Me that the call is moved to Friday".
+2. Click **Open in Gmail** on the card.
+3. Don't touch the mouse while Swift fills it in. Then close the compose window without sending.
+
+You should see: a Gmail compose window in your browser with To, Subject and the email filled in, and nothing sent
+(not in Sent). If it fails, say what the card said (for example "couldn't place the cursor in the message body",
+RA-19).
+
+<a id="check-send-card-default-e406b7-5"></a>**Check send-card-default-e406b7-5. A recipient you said is marked on the card**
+1. Type: "email test@example.com that this is a test".
+2. Read the card's **To** line, then click **Reject**.
+
+You should see: "test@example.com (from your words, not in your contacts)" on the To line. Nothing is sent.
+

@@ -295,6 +295,7 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 |---|---|---|
 | `v3` | Long-lived branch for Vision v3, cut from `main` at `174cf692` on 2026-12-03; on GitHub | v3 work branches off it and merges back by pull request |
 | `backup/v2-2026-12-03` | Today's v2, backed up on GitHub (same commit as `v3`'s start) | Keep; never change it |
+| `claude/glance-counts-history` | Findings only: GLANCE-01 (the orb glance counts History, pins and timers as OK cards) and HIST-01 (History opens invisible; unproven, with a test to tell its two causes apart) | Recorded 2026-12-03 during the campaign. Merge after it; fix later, or drop if v3 replaces those surfaces (owner) |
 | `claude/c9-screen-awareness-design` | C9 screen-awareness design, `docs/design/c9-screen-awareness.md` only (from `3fa5c2eb`, its stale handoff edits dropped); worktree `Swift.worktrees/c9-design-privacy-scope-swift` | Docs only. Not reviewed, not merged |
 | `agents/step-0-fix-rcs07-probe-issue` | RCS-07: the call probe retries after a timeout and compares the call stream with the app's start (`calls.py`) | Not reviewed. Parked by the owner (2026-12-01 audit). Under v3, call holds move into module 3 (step 5); rebase onto it then |
 | `agents/implement-overlay-capture-exclusion-step1` | Capture-exclusion status passed into call holds; changes the protocol (`ipc`, frames fixture) | Not reviewed. Parked as above; rebase after RCS-07, and it needs a seam check |

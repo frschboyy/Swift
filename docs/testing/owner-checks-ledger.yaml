@@ -436,3 +436,150 @@ runs:
   evidence: 120-20261130-0846.txt
   checks:
     PASS: ['120']
+- date: 2026-12-03 07:32
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  window: 2026-12-03 07:32 to 07:38
+  evidence: 310-20261203-0732.txt
+  note: 'First run (Claude app in front) worked: Edge opened and Gmail''s draft was filled in. All 3 tries from another Edge tab failed: the email was drafted but Gmail''s compose window didn''t open, so nothing was filled in or sent (log: gmail_not_loaded at 07:35, 07:36, 07:38; also fails check 252''s report line). The Notepad step wasn''t run exactly.'
+  checks:
+    FAIL: ['310']
+- date: 2026-12-03 16:36
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  window: 2026-12-03 16:36 to 16:39
+  evidence: 1-20261203-1636.txt
+  checks:
+    PASS: ['1']
+- date: 2026-12-03 16:45
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'The follow-up was understood and answered on the same card, but the time answer was missing both times: no dim line above the date. Also, background noise was taken as a follow-up (''Mm yeah'', 16:43:21) and ended as an error.'
+  checks:
+    FAIL: ['2']
+- date: 2026-12-03 16:47
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['44']
+- date: 2026-12-03 16:50
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: [16b]
+- date: 2026-12-03 17:01
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Saving the mumbled clip and giving it words from the repeat worked. But a less heavy mumble wasn''t caught: Swift took what it misheard to the agent instead of saying it didn''t hear me (it took several tries to get ''I didn''t catch that'').'
+  checks:
+    ROUGH: ['112']
+- date: 2026-12-03 17:02
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['71']
+- date: 2026-12-03 17:04
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Owner saw the question and answered it; the report logged NOT SEEN (0 questions).
+  checks:
+    PASS: ['100']
+- date: 2026-12-03 17:08
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Held the hotkey and said ''yes'' on ''Turn off Wi-Fi?'': it opened another card saying there''s nothing waiting for approval, instead of approving. The Wi-Fi question was still there and I clicked No. Same as finding FD-01.'
+  checks:
+    FAIL: ['393']
+- date: 2026-12-03 17:14
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['19']
+- date: 2026-12-03 17:15
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['17']
+- date: 2026-12-03 17:17
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Calendar looked up with no approval card (report PASS). The owner's calendar had nothing on it for the day.
+  checks:
+    PASS: ['29']
+- date: 2026-12-03 17:19
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['4']
+- date: 2026-12-03 22:32
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['34']
+- date: 2026-12-03 22:48
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Removal rejected, then approved. Several mishearings along the way; the owner puts the retries down to save_audio having been false, and has turned it back on.
+  checks:
+    PASS: ['36']
+- date: 2026-12-03 22:58
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Undo of a sent email was correctly refused. But the first compose was very slow and didn't fill (gmail_not_loaded after 25 s), and a second one opened. There was no Approve button until I said 'just send it'; the check's step 1 looks out of date. If I move the mouse while Swift is composing, the compose fails, which is a big limitation.
+  checks:
+    ROUGH: ['37']
+- date: 2026-12-03 23:05
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Spoken, the address was heard as ''test at example.com'' and refused: Swift treated it as a contact name and said it isn''t in my contacts and the address has to be in the same request. I had to type test@example.com; then the compose was correct and ''just send it'' opened the card, which I rejected. I didn''t see the To line or its ''(from your words, not in your contacts)'' mark on the card.'
+  checks:
+    FAIL: ['395']
+- date: 2026-12-03 23:07
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['12']
+- date: 2026-12-03 23:09
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Owner: it answered right away. Report FAIL overridden by the owner: unlock to listening was 4327 ms (limit 2000); first wake after unlock transcribed in 1021 ms. No ''what time is it'' appears in the requests since 23:03.'
+  checks:
+    PASS: ['13']
+- date: 2026-12-03 23:14
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['61']
+- date: 2026-12-03 23:20
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Inconclusive: Swift didn''t react to the hotkey pressed right after Win + L (Windows kept the key), so the held ''yes'' couldn''t be tried.'
+  checks:
+    BLOCKED: ['485']
+- date: 2026-12-03 23:31
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['484']

@@ -1,7 +1,7 @@
 # Swift: Vision v3 (draft 3, 2026-12-03)
 
-**Status: Francis accepted the six decisions in §10 on 2026-12-03. Not yet merged into `main`**, so the handoff
-§4 still shows the v2 order until it is. Draft 1 (2026-12-01) said "adaptive presentation"
+**Status: Francis accepted the six decisions in §10 on 2026-12-03, and this page was merged into `main` that day.**
+The handoff §4 still shows the v2 order until it's updated. Draft 1 (2026-12-01) said "adaptive presentation"
 and stopped there. Draft 2 answers Francis's questions of 2026-12-03: what "adaptive" really means, whether speech
 should be the only way in, why each thing is out, the measure, whether the rules still fit, and how everything
 planned connects back. Sources: the audit of 2026-12-01, the ChatGPT report *Beyond Static Interfaces* (Francis's
@@ -341,7 +341,7 @@ Francis went through each decision on 2026-12-03 and accepted every recommendati
 Decisions 4a-4c each need an ADR and a second reviewer before they're built (§9 step 4).
 
 Also decided on 2026-12-03: **pushing is allowed to any branch except `main`**; `main` changes only through a
-reviewed merge. The `CLAUDE.md` change is on branch `claude/push-rule`, not yet merged.
+reviewed merge. `CLAUDE.md` says so (merged 2026-12-03).
 
 ## Appendix: the core-path campaign (on `main`)
 

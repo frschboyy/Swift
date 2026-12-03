@@ -238,7 +238,7 @@ summary, so their numbers are marked *(partly verified)* and need checking befor
 | Your reaction history predicts best (Pielot 2017) | **Holds, strengthened** | Coco (2026), a local desktop observer, learned when help was welcome from engagement and dismissals: over a week with 10 people, its accuracy rose from 0.199 to 0.515 (macro F1). Personas work (2026) adapted on the device from accept, reject and ignore, and treated *ignore* as ambiguous, weighted low. Neither compared against a plain per-user acceptance rate |
 | Talking and calls are the strongest busy signal (Fogarty 2005) | **Probably holds; context changed** | No recent replication found. Today calls are mostly on the PC (Teams, Zoom), which makes the signal easier to read (microphone in use, call apps) than in 2005. Recent work moved to screen content, with ProAgentBench using 1 Hz screenshots *(partly verified)*: richer, but far more invasive |
 | Copy, don't move; adapt rarely (Gajos 2006, 2008; Findlater 2009) | **Holds; not superseded** | 2025-26 LLM personalisation papers report systems, not controlled comparisons of moving against copying. Nothing found contradicts the older results. Generative UI (2025) makes layouts *possible* to generate, not shown to be *better* in the moment |
-| Speech competes with verbal work (Wickens 2008) | **Holds (a theory of attention, not of technology)** | Voice-plus-highlight was the dominant pattern in an LLM dashboard assistant, and participants found typed chat slow (Hey Dashboard, CHI 2026, n = 12) *(partly verified)*. Voice works best when paired with something shown |
+| Speech competes with verbal work (Wickens 2008) | **Holds (a theory of attention, not of technology)** | In an LLM dashboard assistant, voice was valued for speed, chat for step-by-step guidance and highlighting for orientation (Hey Dashboard, CHI 2026, six participants used it). Voice works best when paired with something shown |
 | People mix modes; gaze isn't choosing (Oviatt 1999; gaze research) | **Holds, and LLMs change the use** | With an LLM resolving "this", all 12 people in GazePointAR (CHI 2024) used gaze with speech, and none pointed; gaze served as the *referent*, never the trigger, which avoids the Midas touch. Apple's gaze-and-pinch works the same way: eyes say which, a pinch acts. Adding hand demonstrations to speech raised task completion from 47% to 89% ("Just Like This", 2026, n = 12) *(partly verified)* |
 | Snooze follows the day (Weber 2018) | **Holds** | Companion apps now space out offers after a refusal, but many enforce it only in the model's prompt, where it's advisory, not in code ("A Life of Its Own", 2026) |
 | Generated UI is good but slow (Leviathan 2025) | **Current** | Published as a preprint in Feb 2026; still "a minute or more" |
@@ -248,8 +248,9 @@ summary, so their numbers are marked *(partly verified)* and need checking befor
 
 - **Approvals for agents.** Four oversight designs for computer-use agents were compared with 48 people (2026)
   *(partly verified)*:
-  - Plan-level review reduced exposure to bad actions (odds ratio 0.25).
-  - Once a bad action was visible, users corrected it only 9-26% of the time.
+  - Plan-level review reduced exposure to bad actions (odds ratio 0.24, v2 of the paper).
+  - Once a bad action was visible, users corrected it only 7-26% of the time.
+  - Of 109 failures, 56% involved late or no approval, and 53% of the failures under risk-gating followed an earlier "Approve Similar".
   - Repeated approvals led to rubber-stamping, and people were unsure what "approve similar" covered.
 
   A separate study (n = 450) found that asking only for risky items, rather than every time, lowered privacy concern
@@ -270,3 +271,76 @@ summary, so their numbers are marked *(partly verified)* and need checking befor
 **Not read:** Pfeuffer et al.'s gaze-and-pinch principles (the link returned 404); the HAIPS 2025 memory study (403);
 a 2025 study of breakdowns with LLM voice assistants. The search found no 2023-26 replication of the interruptibility
 or breakpoint studies with LLM assistants. That's a real gap, and one Swift's adaptation log could help fill.
+
+## Cross-check with Francis's research report (2026-12-03)
+
+Francis's own research tool read the items this page couldn't. Its report is kept as
+[`vision-v3-literature-review.md`](vision-v3-literature-review.md). It read the full text of the partly verified
+2026 papers, so its numbers replace the ones above where they differ. The corrections are already made above.
+
+**What it confirms:**
+- Coco's figures: macro F1 from about 0.18 to 0.48. It also shows Coco's adapted observer still had a false-alarm
+  rate of 0.52: precision 0.78, but recall only 0.25.
+- Sidekick, the trace studies and "Just Like This" match the earlier reading.
+
+**What it adds that changes the design:**
+
+1. **An LLM judging your interruptibility wasn't better than random.** In a 2026 desktop study (N = 21), timing
+   chosen by an LLM showed no difference from random timing in reaction time, score, annoyance or concentration. The
+   LLM's estimates correlated with users' own only at r = .13. A 2026 office study (N = 39) found self-rated
+   interruptibility didn't match measured disruption, and individual differences dominated.
+   - *For Swift:* don't hand the timing decision to the agent. Module 3 decides with plain rules first, and learns
+     per person from reactions.
+2. **Proactive help can work better and still be disliked.** A proactive voice-and-chart assistant produced twice
+   the discoveries of a passive one, yet 15 of 24 people preferred the passive one, calling it disruptive,
+   irrelevant and "too fast" (ArticulatePro 2024).
+   - *For Swift:* outcomes alone don't justify proactivity. The guard rails (interruptions, overrides) carry equal
+     weight.
+3. **AI summaries mislead, and labels don't help.** In a 2026 experiment, 65% of AI summaries got at least one
+   central detail wrong. After a misleading summary, correct recall fell from 83.6% to 44.8%. Labelling it as AI made
+   no difference (46.3% against 43.4%), and trust didn't predict being right. In a related study, people agreed with
+   wrong answers 68-83% of the time, and clicked the sources only 22-28% of the time.
+   - *For Swift:* a digest is a view, never the record. The source stays one click away, and nothing is acted on from
+     a summary alone.
+4. **Oviatt in full.**
+   - Only 19% of commands were multimodal, even when people preferred multimodal input. It was mostly for spatial
+     commands (51-77%), almost never for general actions.
+   - When modes came one after another, the gap averaged 1.4 s, and all were within 4 s.
+   - The modes complement each other (the pen gave locations, speech gave the verb and subject) rather than repeat.
+   - Each person had a stable integration style that showed early.
+   - The 41% error-reduction figure comes from a later summary, not the 1999 article.
+   - *For Swift:* fuse "this" with what's on screen within a few seconds, and learn each person's style.
+5. **Lee & See (2004):** design for *appropriate* trust, not more trust. Show past performance and intermediate
+   results, and make capability specific to function and context.
+   - *For Swift:* "how well Swift does this" belongs on cards and in "What Swift knows" (Amershi G2 again).
+6. **Pfeuffer & Gellersen (2024):** eyes select, hands confirm. Turn gaze on at the moment of the pinch, and never
+   treat gaze as approval.
+7. **LLM memory (HAIPS 2025, n = 18):**
+   - People want consent at the moment something is remembered, a review step before it's kept, edit and delete,
+     incognito contexts, and to see which memory shaped a response.
+   - They doubt that deleting really deletes.
+   - *For Swift:* this matches Swift's rule that memory comes only from the owner's words or an approved card. Add
+     "which memory shaped this answer".
+8. **LLM voice assistants (Mahmood 2025, n = 20):**
+   - 38% of turns had an underlying error and 11% broke down, most often from transcription.
+   - Users recovered mainly by repeating themselves.
+   - Waits over 2 s called for a filler.
+9. **Others nearby:** people trusted a physical mute more than a software one, and wanted a non-voice path for
+   personal, health, account and purchase requests.
+
+**Where the evidence stands on Swift's seven rules** (the report's synthesis, which this page agrees with):
+
+| Rule | Evidence |
+|---|---|
+| Volunteer help only at task boundaries, never on idle | Partly supported; never directly tested against immediate help with LLM assistants |
+| Every offer has a maximum wait | Open: design precedents only (Oasis's windows, Coco's expiring offers) |
+| Copy, don't move, when adapting the layout | Supported by the 2006-2009 studies; no recent test |
+| Learn mostly from the user's own reactions | Partly supported (Coco, Pielot), with the caveat that trust is shaped by more than reactions |
+| Voice during visual work, a card during reading, writing or talking | Partly supported by modality fit (Wickens, Oviatt, Hey Dashboard); never tested directly |
+| Gaze or pointing only as the referent, never approval | Supported by design evidence (Pfeuffer, GazePointAR, "Just Like This") |
+| Approval by risk level, not every action | **Best supported** (Lee & See, the oversight studies, the autonomy study, Anthropic) |
+
+**The gaps are Swift's opportunity.** No study has randomised immediate against break-timed against
+break-plus-deadline delivery for an LLM assistant. None has tested maximum waits, or presentation that changes over
+weeks, in a real field deployment. Swift's adaptation log can run exactly those comparisons on one owner, with the
+content, mode and action held constant.

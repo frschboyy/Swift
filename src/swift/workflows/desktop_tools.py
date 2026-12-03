@@ -105,8 +105,10 @@ _QUESTION = re.compile(
 )
 # The owner's words asking for Gmail's compose window rather than Swift's send card ("open it in Gmail", "I'll send it").
 _COMPOSE_WORDS = re.compile(
-    # Never the "gmail" of an address: ada@gmail.com, "ada at gmail dot com".
-    r"(?<![@.\w])gmail\b(?!\s*(?:\.|dot\b))|\bcompose window\b|\b(?:i'?ll|i will|let me) (?:send it|press send)\b",
+    # Gmail as where to do it ("in Gmail", "use Gmail"), never as the email's topic ("my Gmail is full") or an
+    # address (ada@gmail.com, "ada at gmail dot com").
+    r"\b(?:in|on|with|through|via|using|use)\s+(?:my\s+)?gmail\b(?!\s*(?:\.|dot\b))"
+    r"|\bcompose window\b|\b(?:i'?ll|i will|let me) (?:send it|press send)\b",
     re.IGNORECASE,
 )
 _EMAIL_WORDS = re.compile(r"\b(?:e-?mail|mail|gmail|outlook|draft|fill (?:it|this|that) in)\b", re.IGNORECASE)

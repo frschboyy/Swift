@@ -213,3 +213,13 @@ async def test_the_open_in_gmail_choice_is_for_that_version_only() -> None:
     await host.call("draft_email", {"draft_id": draft_id, "message": "A later rewrite."})
     again = await host.call("fill_in_email", {"draft_id": draft_id, "app": "gmail"})
     assert not again.ok and len(desktop.filled) == 1 and len(owner.asked) == 1
+
+
+async def test_gmail_as_the_topic_of_the_email_isnt_choosing_it() -> None:
+    """Review of PR #2, finding 3: only words asking to use Gmail for this email choose the compose window."""
+    for said in ("email my lecturer that my Gmail is full", "email IT saying Gmail keeps logging me out"):
+        host, _, desktop, _ = make(said=said)
+        assert not (await host.call("fill_in_email", {"draft_id": await drafted(host)})).ok and desktop.filled == []
+    for said in ("email my lecturer in Gmail that I'll miss it", "open it in gmail", "use Gmail for this"):
+        host, _, desktop, _ = make(said=said)
+        assert (await host.call("fill_in_email", {"draft_id": await drafted(host)})).ok, said

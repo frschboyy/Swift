@@ -2267,3 +2267,37 @@ async def test_ex01_a_change_said_while_the_run_closes_restarts_it_and_the_old_a
     assert screen["answerSummary"] == "Done a-2."
     shown = [m.data.get("summary") for m in out.messages if m.type == "result"]
     assert "Done a-1." not in shown, shown
+
+
+async def test_the_send_card_shows_the_whole_email_and_offers_open_in_gmail() -> None:
+    """O-04 and ADR-012 Q3 (amended 2026-12-04): Swift's own send card, the default way an email goes, holds the
+    To line, the subject and every line of a long body (it scrolls, never cut), and offers Open in Gmail."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    long = "\n\n".join(f"Paragraph {i}: I wanted to let you know about Thursday, in some detail." for i in range(1, 13))
+
+    class LongEmail(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                found = await self.tools.call("find_contact", {"query": "lecturer"}, run=run_id)
+                draft = await self.tools.call("draft_email", {"to": [found.data["candidates"][0]["email"]],
+                                                              "subject": "Thursday", "message": long}, run=run_id)
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    from swift.executors.base import ExecResult
+
+    session, out, _records, agent, stt = session_make(LongEmail)
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    screen = agree(session, out)
+    card = screen["sendCard"]
+    assert card is not None and card["openInGmail"] is True
+    assert card["to"].startswith("Dr Ada Lovelace <") and card["subject"] == "Thursday"
+    assert long in card["body"] and card["body"].startswith("Hello Dr Lovelace,")  # every paragraph reaches the card
+    await finish_all(session, agent)

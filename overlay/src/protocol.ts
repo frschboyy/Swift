@@ -253,7 +253,8 @@ export type Outbound =
   | { type: "ptt"; data: { state: "down" | "up" } }
   | { type: "cancel"; data: Record<string, never> }
   | { type: "retry"; data: { from_step?: number } }
-  | { type: "confirm.reply"; data: { request_id: string; decision: "approve" | "reject" } }
+  // "compose": "Open in Gmail" on Swift's send card (ADR-012 Q3); never an approval.
+  | { type: "confirm.reply"; data: { request_id: string; decision: "approve" | "reject" | "compose" } }
   | { type: "debug.run"; data: { scenario: Scenario } }
   | { type: "debug.ask"; data: { text: string } }
   | { type: "debug.say"; data: { text: string } }

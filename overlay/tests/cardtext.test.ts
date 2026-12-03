@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardLines, hasMarkedLines, quoteLines, recipientText } from "../src/cardtext.ts";
+import { cardLines, hasMarkedLines, quoteLines, recipientText, sendCard } from "../src/cardtext.ts";
 
 test("marked lines are the agent's, and lose only the mark", () => {
   assert.deepEqual(cardLines("In:\n│ C:\\p\\a.py\nreplace:\n│     indented\n│ \nwith:\n(nothing)"), [
@@ -36,4 +36,15 @@ test("a question's quote is every line of what it would write, each marked as th
   assert.equal(lines.map((l) => l.text).join("\n"), text);  // nothing clipped or left out
   assert.ok(lines.every((l) => l.agent));
   assert.deepEqual(quoteLines(""), []);
+});
+
+test("the send card shows the To line with its mark, the subject and the whole body; only it offers Open in Gmail (O-04, ADR-012 Q3)", () => {
+  const body = ["Hello Ada,", "", ...Array.from({ length: 30 }, (_, i) => `Line ${i + 1} of a long email.`), "", "Regards,", "Francis"].join(String.fromCharCode(10));
+  const draft = { to: [{ name: "Ada Lovelace", email: "ada@example.edu" }, { name: "bo@example.com", email: "bo@example.com", said: true }], subject: "Thursday", body };
+  const card = sendCard("send_email", draft);
+  assert.equal(card.to, "Ada Lovelace <ada@example.edu>, bo@example.com (from your words, not in your contacts)");
+  assert.equal(card.subject, "Thursday");
+  assert.equal(card.body, body);  // every line, never cut: the box scrolls
+  assert.equal(card.openInGmail, true);
+  assert.equal(sendCard("undo_last_action", draft).openInGmail, false);
 });

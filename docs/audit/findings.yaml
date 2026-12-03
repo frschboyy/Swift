@@ -181,16 +181,105 @@
   area: privacy
   severity: critical
   product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'intake step 1 now decides presence once: intake.present (approval: unlocked this instant, not away; a
+    click needs no check) and intake.hears (the open microphone: not locked, not paused). intake.approves takes a
+    required present= argument, as it takes in_front, so every approval door states it (cards, Swift''s question,
+    a restatement, the correction offer, a refused click). onscreen.present / onscreen.locked gather the facts;
+    session._deaf asks intake.hears. Deleted: onscreen.card''s own lock check, _deaf''s own expression, and the bare
+    listening_paused check after the open microphone''s transcription (now _deaf).'
+  test: tests/unit/test_rv15_presence.py::test_a_hotkey_yes_to_swifts_question_needs_the_screen_unlocked
+  note: 'Places found (2026-12-01): onscreen.present (not away, locked_now; no pause), onscreen.card (the same again),
+    session._deaf (paused, hands_free_blocked, locked_now; no away), bare listening_paused checks (session
+    hear_wake after transcribing, _ask_owner, _listen_for), and none at all on Swift''s question (_take_answer,
+    restated: in_front was only the drawn question). Proven disagreement: a hotkey yes to "Turn off Wi-Fi?" said
+    after the lock, before the 2 s poll, turned the Wi-Fi off, while the same yes on a confirm card was refused
+    (the named test failed before the fix). Fix label: root. Left as they are: the audio-thread hints (wants_short,
+    wants_peek, hear_wake''s entry) read listening_paused only to skip work, and _deaf gates every place heard speech
+    acts; _ask_owner and _listen_for read listening_paused to decide whether a question shows and its window
+    listens, not whether anything approves (with the open microphone off, the window must still start, so a
+    paused question reopens its answer recording on resume: test_front_rules.py); session._away is the hold state (away, a call, watching), an input to intake.present. Rule and code
+    differ on one point, an owner question: CLAUDE.md says nothing approves while listening is paused, but the
+    tray''s pause closes only the open microphone (ADR-017), so a hotkey yes still approves while paused (no
+    hands-free yes can arrive): REV-RV15-5. Owner check 485. Product rule: needs a review by someone other
+    than its author. Not run live.'
+- id: REV-RV15-1
+  title: The restatement door (saying the request again approves Swift's question) had no presence test; forcing
+    its present= to True passed every test.
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: src/swift/session.py
+  area: tests
+  severity: medium
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'test_rv15_presence.py: "turn off the wifi" said again with the hotkey while "Turn off Wi-Fi?" is on
+    screen and Windows says locked approves nothing; unlocked, it does. With restated''s present= forced to True the
+    locked case fails (checked 2026-12-01).'
+  test: tests/unit/test_rv15_presence.py::test_the_request_said_again_with_the_hotkey_needs_the_screen_unlocked
+  note: 'Fix label: root (test gap). Part of RV-15: needs a review by someone other than its author.'
+- id: REV-RV15-2
+  title: intake.approves gave "not present" the reason "not in front", so a yes refused on a locked PC brought Swift's
+    question back and said "Still waiting…" aloud in the moment before the hold, and swift.log couldn't tell them apart.
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: src/swift/intake.py, src/swift/refused.py
+  area: privacy
+  severity: low
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'intake.approves returns its own reason, "not_present", checked before in_front. refused.question logs it
+    and returns: no re-ask, no speech, nothing brought to the front. A card and the correction offer show the same
+    "not shown" hint as before (text on a card the lock hides, not spoken).'
+  test: tests/unit/test_rv15_presence.py::test_a_yes_refused_on_a_locked_screen_says_nothing_and_brings_nothing_back
+  note: 'Fix label: root. The test fails without the quiet branch (checked 2026-12-01). Part of RV-15: needs a review
+    by someone other than its author.'
+- id: REV-RV15-3
+  title: Owner check 485 could pass without testing the fix, since a hotkey that never reached
+    Swift also leaves the Wi-Fi on.
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: docs/testing/owner-checks.md
+  area: tests
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'The check asks first whether Swift reacted to the hotkey at all; if not, the result is inconclusive.
+    The timing is left to tests/unit/test_rv15_presence.py. The report line asks the same.'
+  test: tests/unit/test_owner_plan.py
+  note: 'Fix label: root (docs). The check has not been run.'
+- id: REV-RV15-4
+  title: ownership.md §12 said presence had no second owners, but session._ask_owner and session._listen_for still
+    decide "self._away or self.listening_paused" themselves (they approve nothing).
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: docs/architecture/ownership.md
+  area: process
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'ownership.md §12 names both, and says they decide whether a question shows and listens, not whether
+    anything approves.'
+  test:
+  note: 'Fix label: root (docs). Review severity: nit.'
+- id: REV-RV15-5
+  title: 'Open question for Francis: intake.present ignores a paused microphone, but CLAUDE.md says nothing approves
+    unless "listening not paused".'
+  source: independent review of a9abc520 (RV-15), 2026-12-01
+  module: src/swift/intake.py
+  area: privacy
+  severity: low
+  product_rule: true
   status: open
   confidence: design-concern
-  evidence: intake.py:10 presence step exists; session.py still has 29 'locked' references and its own _deaf() checks
-    (session.py:2458)
-  test: tests/unit/test_seam_replay.py::test_a_request_said_just_after_the_lock_before_the_next_poll_starts_nothing
-  note: 'Recent commits (5008544, 29a48dc) added more lock checks, which is the pattern warned about. Raised from
-    medium: breaks a product rule.
-    Rechecked 2026-11-28, still applies, the named test passes but covers one door only (a request said after
-    the lock, before the poll); session.py still has 30 locked references and 15 _deaf() calls, and intake.py:10
-    presence is a label, not the one place the rule is checked.'
+  evidence: 'intake.present checks only locked and away. The tray''s Pause listening closes the open microphone only
+    (docs/decisions/ADR-017-capsule-overlay.md §8, and "push-to-talk while paused" deferred in §5), so no hands-free
+    yes can arrive while paused (intake.hears), but a hotkey yes still approves.'
+  test:
+  note: 'Not changed on purpose: the owner decides. Either the rule means the open microphone (CLAUDE.md''s wording
+    should then say so), or a gesture other than a click should be refused while paused too (intake.present takes
+    paused). Left open by the RV-15 review.'
 - id: HA-HEAR-01
   title: Typing "Swift, yes" answers Swift's own reversible question ("Turn off Wi-Fi?") and does the change, though
     typing never approves.
@@ -383,16 +472,20 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: styles.css:579-592 .mail-body height 66px, overflow hidden; main.ts:1202 expander only when newlines
     > DRAFT_LINES
-  test: null
+  test: tests/unit/test_seam_replay.py::test_the_send_card_shows_the_whole_email_and_offers_open_in_gmail
   note: ab09f51 made the card scroll, not the draft box. The handoff's "confirm with check 137" is optimistic; the
     code still clips a long two-paragraph body.
     Rechecked 2026-11-28, still reproduces, styles.css:1617-1619 the stage mail-body is 3 lines high and
     main.ts:1762 offers Show the whole email only past DRAFT_LINES (8) newlines (main.ts:156), so a long
     two-paragraph body stays clipped.
+    Fixed 2026-12-04 (claude/send-card-default-e406b7, symptom fix, with the send card becoming the default). The
+    stage mail-body is up to 5 lines and then scrolls (styles.css), with "More below" until its end (moreBelow);
+    the To line, its mark and the subject come from cardtext.sendCard, which the seam replay checks. The CSS
+    itself isn't covered by a test (no DOM); owner check send-card-default-e406b7-2.
 - id: RA-02
   title: 'C2: the overlay can decline a frame and the backend is never told, so ordinary answers can vanish without
     trace.'
@@ -2611,6 +2704,10 @@
   test: null
   note: Not rechecked.
     Rechecked 2026-11-28, can't tell without the real PC, why Gmail's focus fails is still unproven.
+    On 2026-12-04 seen again on the owner's re-run of check 310 after CAMP1-01's fix (compose window found, then
+    "couldn't place the cursor in the message body"). Still unproven. Since 2026-12-04 the default send no longer
+    depends on the fill. Email goes from Swift's own send card and the Gmail API (ADR-012 Q3, amended); the fill
+    runs only when the owner picks Open in Gmail. Severity unchanged for that option.
 - id: II-05
   title: 'Check 194: ''Hey Swift'' during a request takes the front, and the first request''s answer arrives behind,
     unseen.'
@@ -3999,7 +4096,7 @@
   source: foundation decisions 1, 3 and 10 (claude/modest-mcclintock-090934), 2026-11-15
   module: src/swift/session.py
   area: actions
-  severity: medium
+  severity: high
   product_rule: true
   status: open
   confidence: confirmed
@@ -4012,7 +4109,10 @@
     question to route through approves. Needs a decision on whether the hotkey answers a question on screen or
     starts a request. Clicking Yes and saying yes hands-free both work.
     Rechecked 2026-11-28, not replayed today; whether _hold_voice (session.py:3456) now routes a held yes to
-    Swift''s own lane question needs a seam replay; left open.'
+    Swift''s own lane question needs a seam replay; left open.
+    Raised to high 2026-12-03: the core-path campaign (check 393, FAIL) saw it on the real PC - held hotkey and
+    "yes" on "Turn off Wi-Fi?" opened a card saying nothing is waiting for approval, with the question still on
+    screen. A gesture the product rules promise (decision 3) doesn''t work; it fails safe.'
 - id: FD-08
   title: '"Undo that" after the owner quit Word ends in "Something went wrong in Swift": undo and show get Word
     with _word(create=False), which re-raises the raw COM error, not a DesktopError, so session.py''s
@@ -4182,7 +4282,7 @@
     (a_raise_judges_from_the_home_smart_placement_chose_not_the_owners_anchor), never run on main. Not reproduced on
     the real PC.'
   test: null
-  note: The WIP and the refactor it builds on are in .claude/stale-wip/2026-11-15/ (festive-colden-b068a2.patch on
+  note: The WIP and the refactor it builds on are in docs/handoff/saved-wip/ (festive-colden-b068a2.patch on
     top of festive-colden-b068a2-base-8fe61d5.patch). Main's own A10 work kept only a safeguard test (6c53326).
     Rechecked 2026-11-28, still present as read, lib.rs:169 Place::Raise if p.uncovered starts from the owner's
     anchor; not reproduced on the real PC.
@@ -5376,7 +5476,7 @@
   area: privacy
   severity: low
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: recent.clear drops the cleared runs from Gone.kept, the pins and session._runs, but not from the Gone deque
     itself (session._gone, the last few that ended and are no longer shown). Session._find with gone=True reads that
@@ -5389,6 +5489,11 @@
     cleared runs from the Gone deque in recent.clear (or skipping gone.forgotten in _find and _exchanges) would close
     it. A product-rule fix (what Clear forgets) needs a reviewer other than its author.
     Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
+    FIXED (root, claude/kept-answers-finish-9541dc, 2026-12-01) - recent.clear drops the cleared runs from the Gone
+    deque too, and Gone.append skips a forgotten run (the one in front during the Clear, leaving the front later).
+    "Stop the tea one" after the Clear names nothing, so it goes on as a request, as any unknown name does. Tests are
+    the review test (xfail removed) and test_clear_answers.py::test_the_answer_in_front_is_forgotten_... (each fails
+    without its line). Product rule - needs review by someone other than its author.
 - id: REV-KEPT-2
   title: The Clear kept answers card deletes the set-aside answers.json.bad without showing it or binding the approval to it.
   source: independent review of kept answers (ADR-022, ANS-01 to ANS-03), 2026-11-28
@@ -5396,7 +5501,7 @@
   area: actions
   severity: low
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: KeptAnswers.delete unlinks answers.json.bad, a file set aside because it couldn't be read, which can hold
     every answer of an earlier file. The card counts only the entries Swift could read (recent.clearable) and says
@@ -5408,3 +5513,232 @@
     words (a line that a file Swift couldn't read goes too) and its presence in the digest, not keeping the file. Owner
     may instead accept the current wording. A product-rule fix needs a reviewer other than its author.
     Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.
+    FIXED (root, claude/kept-answers-finish-9541dc, 2026-12-01) - the side the note recommends, still open to the
+    owner's decision (they may accept the old wording instead). Clearable.set_aside says whether answers.json.bad
+    exists, the card then says "It also deletes a file of earlier answers that couldn't be read", and recent.state
+    (the digest) carries whether that file exists, so one set aside or gone while the card waits voids the approval.
+    Tests are the review test (xfail removed) and test_a_file_set_aside_while_the_clear_card_waits_voids_it (fails
+    without the digest line). Product rule - needs review by someone other than its author.
+- id: REVKF-3
+  title: Clear kept answers also deletes answers.json.tmp, which its card doesn't name.
+  source: independent review of claude/kept-answers-finish-9541dc, 2026-12-01
+  module: src/swift/kept_answers.py
+  area: actions
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: KeptAnswers.delete unlinks self.tmp along with the set-aside file and the file itself (kept_answers.py,
+    the loop in delete). The card names the answers it counts and, since REV-KEPT-2, the set-aside file, but not a
+    half-written answers.json.tmp, and recent.state does not cover it. There before this branch.
+  test: null
+  note: Nit. A .tmp is a write that never finished, which tidy deletes at the next start anyway, so what it holds is
+    likely a copy of what the file held (unproven). Recorded only, not fixed. A product-rule fix needs a reviewer other
+    than its author.
+- id: GLANCE-01
+  title: The orb glance says "N waiting · N need your OK" when nothing waits; it counts finished History items, pins and
+    timers as OK cards.
+  source: owner, 2026-12-03 (seen on hover over the orb during the core-path campaign)
+  module: overlay/src/main.ts, overlay/src/glance.ts
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: main.ts:1623 passes stack.items to glanceLines, and that list also holds "past" (History), "pinned" and
+    "timer" entries, which stack.ts's waits() excludes. glance.ts:20 then counts every entry except "parked" and "due"
+    as needing the owner's OK. Reproduced at ca6e7542 with node on glance.ts alone, two "past" entries and one
+    "pinned" give [{"text":"3 waiting · 3 need your OK","warn":true}]. tests/glance.test.ts covers only "parked" and
+    "waiting" entries; History and pins came after the glance (5e1e7ccb, e3b5404b).
+  test: null
+  note: Display only, behind explore.orb_glance (off by default); nothing can be approved from the glance, so no
+    product rule is broken, but an amber "needs your OK" that is usually false teaches the owner to ignore the real
+    one. Likely fix (root) - count only entries for which waits() is true, and call one an OK only when it is an OK
+    card (the stack's own test for that, not a second list of kinds); add a glance test with past, pinned and timer
+    entries. Recorded during the campaign; fixed after it, under the v3 freeze (medium waits unless it blocks daily use).
+- id: HIST-01
+  title: Clicking History opens an invisible sidebar on the owner's PC.
+  source: owner, 2026-12-03 (during the core-path campaign)
+  module: overlay/src-tauri/src/lib.rs (open_pane), overlay/src/pane.ts, overlay/src/styles.css
+  area: screen
+  severity: medium
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Not reproduced: History is its own pane window (open_pane, PaneKind::History, panes::edge_rect on the
+    right edge of the monitor under the cursor), and the dev harness has no pane windows, so it draws History inline
+    instead. The overlay''s own messages go to the terminal running npm run tauri dev, not swift.log, and that
+    terminal wasn''t readable from the session. Read and ruled out at ca6e7542 - --panel-solid is defined in both
+    themes; the pane fade-in (43af99a7) excludes .history; pane.ts draws a "history" view with V.historyPanel and asks
+    for its view on "ready". Candidates, none proven - (1) the window opens on the monitor under the cursor, not the
+    overlay''s (area_at(main, cursor_pos)); (2) the window is created but its first view never draws, leaving a
+    transparent window; (3) its slide-in (history-in, translateX(100%)) never runs to the end in a pane window.
+    Owner, 2026-12-03 - on clicking History the stack moves left (so open_pane ran and push_stack fired) and everything
+    right of it stops taking clicks, with nothing visible. So the window opens on the right monitor and edge and takes
+    the pointer, but nothing in it paints: (1) is ruled out. Leading suspect (3): .history is the only pane content
+    whose entry animation is permanent (styles.css:1049-1050); every other pane''s is tied to .pane-first, which a
+    timer removes after 320 ms. If the new window''s animation clock doesn''t run, the panel sits at translateX(100%),
+    outside its own window. Not proven: the ready handshake (main.ts "ready", panes.ts:313) looks sound for (2), but
+    wasn''t seen working on this PC.'
+  test: null
+  note: 'To prove first - with Windows Animation effects off (prefers-reduced-motion removes every animation), does
+    History show? If it does, (3) is the cause and the fix is to tie its slide-in to .pane-first like the workspace''s;
+    if not, (2). Recorded during the campaign; worked on after it, under the v3 freeze (medium waits unless it
+    blocks daily use).'
+- id: CAMP1-01
+  title: Gmail's compose window doesn't fill when the request comes from another Edge tab; the email is drafted but
+    nothing is filled in or sent (gmail_not_loaded).
+  source: owner, core-path campaign campaign-1, check 310 (FAIL), 2026-12-03
+  module: src/swift/desktop/gmail_fill.py
+  area: actions
+  severity: high
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'Check 310, 07:32-07:38 (evidence 310-20261203-0732.txt): the first run, with the Claude app in front,
+    opened Edge and filled the draft. All three tries started from another Edge tab failed with gmail_not_loaded
+    (07:35, 07:36, 07:38), which WAIT_CODES gives when a browser is in front but not all three fields are found in
+    it. Also fails check 252''s report line. Cause (2026-12-04): each poll reads every visible browser window, and
+    _GmailScreen.fields ran five whole-tree name searches in each one (To x2, Subject, Body x2). A read-only probe
+    on the owner''s PC (timings only) found 14 browser windows (13 Chrome, 9 minimized; Edge, the default browser,
+    one) at 0.1-0.7 s a search, so one poll took about 15-45 s, longer than GMAIL_WAIT_S (20 s). With Edge in front,
+    the front window was read once, 0.5 s after the URL opened, before Gmail had loaded; the poll then walked the
+    Chrome windows past the deadline and gave up with the front''s found=[] (logged waits 47.0, 31.0 and 23.6 s,
+    each over the 20 s budget). With the Claude app in front the Edge window was reached late in that same long poll,
+    after Gmail had loaded, so it filled. Same signature at 22:49 (Chrome) and 22:55 (Edge) the same day. Fix 1,
+    partial: Subject is searched first and a window without it costs one search (a fifth of a poll); gave_up now
+    logs polls, so a slow poll shows as few polls in a long wait. Fix 2, root (owner approved, 2026-12-04): each
+    poll reads the window in front, then windows behind for gmail_fill.BEHIND_S (1 s) at most, and the next poll
+    goes on where it stopped, so seeing Gmail ready in front no longer waits on the windows behind; and only the
+    default browser''s windows are read behind (the URL opens there; any browser if its ProgId is unknown). On the
+    owner''s PC that leaves one Edge window behind instead of 13 Chrome windows.'
+  test: tests/unit/test_gmail_fill.py::test_the_window_in_front_is_read_every_poll_however_many_windows_are_behind
+  note: 'Sending email is the core path, and a browser already open is the everyday case. Also tested:
+    test_a_window_without_gmail_costs_one_search_and_the_log_counts_polls, test_a_compose_window_behind_is_still_found_across_polls,
+    test_the_default_browsers_progid_names_its_executable. Not verified on the PC: owner check is re-running check
+    310 from another Edge tab (with the usual Chrome windows open); if it fails, the log''s polls= and found= say
+    whether the reads were slow or the fields missing. Re-run 2026-12-04 (owner, check 310 after 341295a5 and
+    d0938cef): the compose window was found, so the timing fix held, then the fill stopped with "couldn''t place
+    the cursor in the message body" (RA-19). The owner then made the send card the default (ADR-012 Q3, amended
+    2026-12-04), so the fill is an option, Open in Gmail.'
+- id: CAMP1-02
+  title: The first Gmail compose is very slow (25 s, then gmail_not_loaded), a second compose window opens, and moving
+    the mouse while Swift composes makes the fill fail.
+  source: owner, core-path campaign campaign-1, check 37 (ROUGH), 2026-12-03
+  module: src/swift/desktop/gmail_fill.py
+  area: actions
+  severity: high
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 37: undo of a sent email was refused correctly, but the first compose didn''t fill
+    (gmail_not_loaded after 25 s) and a second one opened. The owner saw the fill fail whenever the mouse moved
+    during it. There was no Approve button until "just send it"; the check''s step 1 looks out of date. Cause
+    unproven; the fill clicks into fields (CLICK_SPOTS), so a moved pointer or focus change is a suspect.'
+  test: null
+  note: 'Owner: "a big limitation". Fix with or after CAMP1-01. Check 37''s step 1 needs updating to the current
+    send flow. CAMP1-01''s cause (one poll over all browser windows outlasting the 20 s wait) fits the slow first
+    compose (gmail_not_loaded after 25 s: over the 20 s wait, so one long poll) and the second window (a retry
+    after it gave up, which opens the URL again); CAMP1-01''s root fix (2026-12-04) should cover both, unproven
+    until check 37 is re-run. The mouse part is separate (unproven). 2026-12-04: the default send no longer
+    depends on the fill (ADR-012 Q3, amended: Swift''s own send card and the Gmail API); the fill, and this
+    finding, apply only when the owner picks Open in Gmail. Check 37''s step 1 matches the default again (it
+    says Send).'
+- id: CAMP1-03
+  title: A spoken address ("test at example.com") is taken as a contact name and refused; it works only typed.
+  source: owner, core-path campaign campaign-1, check 395 (FAIL), 2026-12-03
+  module: src/swift/workflows
+  area: actions
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 395: spoken, the address was heard as "test at example.com"; Swift looked it up as a contact,
+    said it isn''t in the contacts and that the address has to be in the same request. Typed test@example.com
+    composed correctly and "just send it" opened the card (rejected). The owner didn''t see the To line or its
+    "(from your words, not in your contacts)" mark on the card.'
+  test: null
+  note: 'Recipients from the owner''s own words are allowed (foundation decision 5), so spoken "at"/"dot" should
+    become an address in the owner''s words. Also check the card shows the To line and its mark (may be O-04''s
+    short card).'
+- id: CAMP1-04
+  title: A follow-up's answer card is missing its time line, and background speech ("Mm yeah") in the follow-up
+    window was taken as a follow-up and ended as an error.
+  source: owner, core-path campaign campaign-1, check 2 (FAIL), 2026-12-03
+  module: src/swift/session.py
+  area: speech
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 2, 16:45: the follow-up was understood and answered on the same card, but the time answer had no
+    dim line above the date, both times. "Mm yeah" at 16:43:21 was taken as a follow-up and ended as an error.'
+  test: null
+  note: Two problems; split when fixing. The noise part belongs with RV-10 and NV-01.
+- id: CAMP1-05
+  title: A lightly mumbled request goes to the agent as misheard words instead of "I didn't catch that".
+  source: owner, core-path campaign campaign-1, check 112 (ROUGH), 2026-12-03
+  module: src/swift/session.py
+  area: speech
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 112: saving the mumbled clip and giving it words from the repeat worked; a heavy mumble was
+    caught. A lighter one was taken to the agent; it took several tries to get "I didn''t catch that".'
+  test: null
+  note: Part of RV-10 (speech acceptance tuned incident by incident); score on the owner's saved clips, not by moving
+    a bar.
+- id: CAMP1-06
+  title: The suggestion "Put it in Word" appears after unrelated requests such as "what time is it".
+  source: owner, core-path campaign campaign-1, note at check 1, 2026-12-03
+  module: src/swift/hints.py
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Owner: "I keep seeing this suggestion button that says put it in word ... if i ask what time is it ...
+    it does it for a lot of requests." Not reproduced; the hint text is in hints.py and main.ts.'
+  test: null
+  note: Module 3 (presentation policy) may own when suggestions show; fix or drop then.
+- id: CAMP1-07
+  title: Pressing the hotkey to type sometimes doesn't show the typing bar; it takes a second press.
+  source: owner, core-path campaign campaign-1, note at check 100, 2026-12-03
+  module: overlay/src/main.ts
+  area: screen
+  severity: low
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Owner: "sometimes when press hotkey for type, the typing bar doesn''t shows, i need to repress it." Not
+    reproduced; how often is unknown.'
+  test: null
+  note: null
+- id: CAMP1-08
+  title: Left-clicking Swift in the tray sometimes does nothing or freezes.
+  source: owner, core-path campaign campaign-1, note at check 484, 2026-12-03
+  module: overlay/src-tauri/src/lib.rs
+  area: screen
+  severity: medium
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Owner: "for some reason when i leftclick swift in the tray nothin happens, it just freezes sometimes."
+    Not reproduced; "freezes" may be the tray or the whole overlay.'
+  test: null
+  note: The tray is the way back when the overlay is lost (see OV-01), so a freeze there matters more than its size.
+- id: CAMP1-09
+  title: The hotkey pressed right after Win + L doesn't reach Swift, so a held "yes" on the lock screen can't be
+    tried.
+  source: owner, core-path campaign campaign-1, check 485 (BLOCKED), 2026-12-03
+  module: src/swift/session.py
+  area: actions
+  severity: low
+  product_rule: false
+  status: unproven
+  confidence: suspected
+  evidence: 'Check 485 inconclusive: Windows kept the key right after Win + L. Probably Windows, not Swift; not
+    shown either way.'
+  test: null
+  note: Re-run check 485 with a pause after locking before calling it a Swift bug.

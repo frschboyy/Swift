@@ -1,0 +1,76 @@
+diff --git a/overlay/src-tauri/src/lib.rs b/overlay/src-tauri/src/lib.rs
+index a64dd53..e740d6e 100644
+--- a/overlay/src-tauri/src/lib.rs
++++ b/overlay/src-tauri/src/lib.rs
+@@ -76,6 +76,8 @@ struct PlacementState {
+     /// Where it is now: `prefs.anchor`, its flip when smart placement moved it, or another anchor
+     /// while a window Swift can't come in front of covers its home (A10).
+     current: Anchor,
++    /// Where it goes when nothing covers it: `prefs.anchor`, or its flip off the text caret.
++    home: Anchor,
+     /// `current` was chosen to get out from under such a window: the next raise looks again and
+     /// goes home if nothing covers it any more.
+     uncovered: bool,
+@@ -122,7 +124,7 @@ fn decide(
+ ) -> Option<(Anchor, placement::Rect, bool, bool)> {
+     let home = match how {
+         Place::Exact(anchor) => anchor,
+-        Place::Smart | Place::Raise if p.uncovered => p.prefs.anchor,
++        Place::Smart | Place::Raise if p.uncovered && (p.busy || matches!(how, Place::Raise)) => p.home,
+         Place::Smart if p.busy => p.current,
+         Place::Smart if p.prefs.smart => placement::choose_anchor(area, scale, p.prefs.anchor, &caret()),
+         Place::Smart => p.prefs.anchor,
+@@ -147,6 +149,7 @@ fn decide(
+         return None;
+     }
+     p.current = anchor;
++    p.home = home;
+     p.uncovered = uncovered;
+     Some((anchor, rect, anchor != p.prefs.anchor, uncovered))
+ }
+@@ -894,7 +897,7 @@ pub fn run() {
+         .manage(Bottoms::default())
+         .manage(Placement(Mutex::new({
+             let prefs = prefs::load();
+-            PlacementState { prefs, current: prefs.anchor, ..Default::default() }
++            PlacementState { prefs, current: prefs.anchor, home: prefs.anchor, ..Default::default() }
+         })))
+         .manage(started)
+         .manage(TrayClick::default())
+@@ -1050,13 +1053,35 @@ mod tests {
+ 
+     fn at_home() -> PlacementState {
+         let prefs = Prefs { anchor: BC, dropped: None, smart: false, ..Default::default() };
+-        PlacementState { prefs, current: BC, ..Default::default() }
++        PlacementState { prefs, current: BC, home: BC, ..Default::default() }
+     }
+ 
+     fn place(p: &mut PlacementState, how: Place, covers: &[placement::Rect]) -> Option<Anchor> {
+         decide(p, how, FHD, 1.0, covers, Vec::new).map(|(anchor, ..)| anchor)
+     }
+ 
++    #[test]
++    fn a_raise_judges_from_the_home_smart_placement_chose_not_the_owners_anchor() {
++        // Review of A10, follow-up 2: the caret is under bottom centre's cards, so smart placement
++        // flips to top centre; Task Manager covers that, so the cards go to the nearest free anchor
++        // (bottom centre: settle doesn't know the caret). The next raise judged from bottom centre,
++        // found it uncovered and forgot the cards were out from under: once Task Manager closed,
++        // they stayed over the caret instead of going to top centre.
++        let mut p = at_home();
++        p.prefs.smart = true;
++        let (zx, zy, zw, zh) = placement::card_zone_in(placement::overlay_rect(FHD, 1.0, BC), 1.0, BC);
++        let caret = vec![(zx + zw / 2, zy + zh / 2)];
++        let over_top = (545, 0, 830, 620);
++        let (moved, ..) = decide(&mut p, Place::Smart, FHD, 1.0, &[over_top], || caret.clone()).unwrap();
++        assert!(p.uncovered && moved != Anchor::TopCenter, "{moved:?}");
++        assert_eq!(place(&mut p, Place::Raise, &[over_top]), None, "the raise moved the cards again");
++        // A hotkey while still covered looks at the caret again, and lands where the raise left it.
++        let again = decide(&mut p, Place::Smart, FHD, 1.0, &[over_top], || caret.clone()).map(|(a, ..)| a);
++        assert_eq!(again, Some(moved));
++        // Task Manager closes: home is top centre, off the caret.
++        assert_eq!(place(&mut p, Place::Raise, &[]), Some(Anchor::TopCenter));
++    }
++
+     #[test]
+     fn a_hotkey_during_an_interaction_never_takes_swift_home_under_the_owners_eyes() {
+         // Review of A10, follow-up 1: Task Manager moved Swift; it closed; a hotkey mid-interaction.

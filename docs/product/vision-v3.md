@@ -1,6 +1,7 @@
-# Swift: Vision v3 (draft 2, 2026-12-03)
+# Swift: Vision v3 (draft 3, 2026-12-03)
 
-**Status: draft for Francis to cut and correct. Not adopted.** Draft 1 (2026-12-01) said "adaptive presentation"
+**Status: Francis accepted the six decisions in §10 on 2026-12-03. Not yet merged into `main`**, so the handoff
+§4 still shows the v2 order until it is. Draft 1 (2026-12-01) said "adaptive presentation"
 and stopped there. Draft 2 answers Francis's questions of 2026-12-03: what "adaptive" really means, whether speech
 should be the only way in, why each thing is out, the measure, whether the rules still fit, and how everything
 planned connects back. Sources: the audit of 2026-12-01, the ChatGPT report *Beyond Static Interfaces* (Francis's
@@ -208,8 +209,7 @@ Rules for coexistence, so the modes work together seamlessly:
 needs them. The operator roadmap (watchers, recipes, file tools) comes back as *content* the loop presents: a watcher
 result is a facet like any other.
 
-*Recommended, and yours to decide.* If you'd rather Swift do your recurring work first, the operator roadmap leads
-and §9 changes.
+*Decided 2026-12-03 (§10, decision 1).*
 
 ## 6. The measure, explained
 
@@ -252,7 +252,8 @@ into four layers (`action-authority.md` §0). That sorting is what makes them po
 | **Memory and learning** | Memory written only from your words or an approved card; a learned example can only make Swift ask, never act | **Split in two. Your decision.** | For *actions*, keep it exactly. For *presentation*, v3 has to learn from your behaviour, or it isn't adaptive. Proposal: presentation preferences may be learned from overrides without a card, if they stay in layer 3, are listed in "What Swift knows", can be reset, and never touch module A. This loosens `interaction-layer.md` decision 6 ("learned placements only from your Yes") |
 | **The process** | Owner checks for everything; every finding a register entry; a second reviewer for any product-rule change; S1-S3 | **Slim it down.** | ~330 hand checks don't scale. v3: module 6 measures instead; owner checks only for the core path and for each layer-1 or layer-2 change; findings below high wait; a second reviewer only for layers 1 and 2, design review for layer 3 (as decided 29 Nov) |
 
-None of this is decided by this page. Each row that changes behaviour is its own decision, and the layer-1 and
+Francis accepted the I8, adaptation-class and learning-from-overrides changes on 2026-12-03 (§10, decision 4),
+but none is in force until its ADR is written and reviewed. Each row that changes behaviour is its own decision, and the layer-1 and
 layer-2 rows need an ADR and a second reviewer.
 
 ## 8. Everything planned, and where it goes in v3
@@ -270,10 +271,10 @@ until the date or trigger given; nothing is dropped, and every design stays in `
 | The interaction layer's nine decisions | Waiting | Module 3 and 5 design | Before step 5 | Not out: they're the design for step 5 |
 | One screen snapshot (review item g), table of lifetimes (h) | Half built | Module 5's acknowledgement for module 3 | With step 5 | Only if module 3 needs them |
 | Notifications at rest, "while you were away" | Not built | Module 3's timing: "at a break" and "digest" | After step 5 | Needs the engine to decide timing, or it's another hard-coded place |
-| **Watchers v1** (boss emails, tech news) | Not built | Content for module 3: a watcher's result is a facet | After 2026-03-01, or once module 3 runs | Watchers start runs you didn't ask for, the most interrupt-heavy feature there is. Without an engine to decide when to show them, they'd add the noise the guard rails measure |
+| **Watchers v1** (boss emails, tech news) | Not built | Content for module 3: a watcher's result is a facet | After 2027-03-01, or once module 3 runs | Watchers start runs you didn't ask for, the most interrupt-heavy feature there is. Without an engine to decide when to show them, they'd add the noise the guard rails measure |
 | **Recipes from runs** ("every Friday") | Not built | Content; recipes run through module A unchanged | After watchers | Same reason, and a recipe is only worth making from something you already use daily |
 | **The Swift window** (Activity, What Swift knows, What Swift may do) | Not built | Module 6's report and module 2's "What Swift knows", on a module 5 surface | Partly in step 5 (the report), the rest after | The report is needed early; a full settings window isn't |
-| **File tools (W2)** and the authorised-scope ADR | Not built | Content; new action kinds in module A | After 2026-03-01, or when a daily task needs one | New action kinds mean layer-2 work and a second reviewer, slowing the loop. The scope ADR waits for W2 by your 29 Nov decision |
+| **File tools (W2)** and the authorised-scope ADR | Not built | Content; new action kinds in module A | After 2027-03-01, or when a daily task needs one | New action kinds mean layer-2 work and a second reviewer, slowing the loop. The scope ADR waits for W2 by your 29 Nov decision |
 | **C9 screen awareness** | Design on a branch | Module 1's richest signal | After step 6, with I8 generalised | Highest privacy risk. Windows Recall's 2024 backlash shows the bar: off by default, behind Windows Hello, encrypted, private windows excluded, and still distrusted. Module 3 must first work on the cheap signals (presence, app kind, calls, `SHQueryUserNotificationState`), or there's nothing to use the screen for |
 | **Calls work** beyond the design; the two parked `agents/` branches | Design merged; branches parked | Module 1 (detecting) and module 3 (holding, quiet) | With step 5 | They hard-code call holds in another place; module 3 should own that decision, then they're rebased onto it |
 | **Context-aware speech** step 2 (monitor), step 3 (model) | Step 1 built | Module 5 (speech in), better with module 1's context | After step 5 | Speech already works well enough for daily use; a better model doesn't help if Swift isn't used |
@@ -322,19 +323,25 @@ until the date or trigger given; nothing is dropped, and every design stays in `
    reversible, never touching module A.
 9. **Then content:** watchers, recipes, file tools, C9, in the order the log shows you need them.
 
-## 10. Decisions for you
+## 10. Decisions (accepted 2026-12-03)
 
-1. **What Swift is** (§2) and **what leads** (§5): the adaptation loop, or the operator roadmap?
-2. **Modes** (§4): voice-native, not voice-only, with Swift choosing its output mode?
-3. **The measure** (§6): 5 of 7 days for 4 weeks, with the two guard rails?
-4. **The rules** (§7): generalise I8 to all sensing; add the adaptation-decision class; let presentation preferences
-   be learned from overrides. Each needs its own ADR before it's built.
-5. **The out list** (§8): anything you want back in sooner?
-6. **The freeze** until step 5 is merged: no findings work below high, no new owner checks except the core path, no
-   new explorations except module 3's design.
+Francis went through each decision on 2026-12-03 and accepted every recommendation.
 
-Already decided (2026-12-03): **pushing is allowed to any branch except `main`**; `main` changes only through a
-reviewed merge. `CLAUDE.md` is updated to match.
+| # | Decision | Answer |
+|---|---|---|
+| 1 | **What Swift is** (§2) and **what leads** (§5) | The definition in §2 as written. **The adaptation loop leads**: modules 3 and 6 first; the operator roadmap comes back as content |
+| 2 | **Modes** (§4) | **Voice-native, not voice-only**, as written: every mode a peer, Swift chooses its output mode, voice the default, typed words and the camera never approve. The camera stays an example, not a commitment |
+| 3 | **The measure** (§6) | **5 of 7 days for 4 weeks**, with the two guard rails once the adaptation log exists. No numeric target for the guard rails |
+| 4a | **I8** (§7) | **Generalise to all raw sensing** (audio, screen, camera) |
+| 4b | **Adaptation decisions** (§7) | **Their own class**, needing no approval, with hard limits: never hide, shrink away or delay an approval past its expiry; never speak a level-3 action's details where others may hear; never add steps for keyboard or Narrator users |
+| 4c | **Learning presentation** (§7) | **Learn from overrides without a card**: listed in "What Swift knows", resettable, only after repeats, never touching module A. Action memory unchanged. Loosens `interaction-layer.md` decision 6 |
+| 5 | **The out list** (§8) | **Accepted as written**; nothing brought forward. (The two "after 2026-03-01" dates were a typo for 2027-03-01, now corrected) |
+| 6 | **The freeze** | **Accepted**: until step 5 is merged into `v3`, no findings work below high (blockers to daily use still fixed), no new owner checks except the core path, no new explorations except module 3's design |
+
+Decisions 4a-4c each need an ADR and a second reviewer before they're built (§9 step 4).
+
+Also decided on 2026-12-03: **pushing is allowed to any branch except `main`**; `main` changes only through a
+reviewed merge. The `CLAUDE.md` change is on branch `claude/push-rule`, not yet merged.
 
 ## Appendix: the core-path campaign (on `main`)
 

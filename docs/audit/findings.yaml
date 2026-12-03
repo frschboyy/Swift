@@ -472,16 +472,20 @@
   area: screen
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: styles.css:579-592 .mail-body height 66px, overflow hidden; main.ts:1202 expander only when newlines
     > DRAFT_LINES
-  test: null
+  test: tests/unit/test_seam_replay.py::test_the_send_card_shows_the_whole_email_and_offers_open_in_gmail
   note: ab09f51 made the card scroll, not the draft box. The handoff's "confirm with check 137" is optimistic; the
     code still clips a long two-paragraph body.
     Rechecked 2026-11-28, still reproduces, styles.css:1617-1619 the stage mail-body is 3 lines high and
     main.ts:1762 offers Show the whole email only past DRAFT_LINES (8) newlines (main.ts:156), so a long
     two-paragraph body stays clipped.
+    Fixed 2026-12-04 (claude/send-card-default-e406b7, symptom fix, with the send card becoming the default). The
+    stage mail-body is up to 5 lines and then scrolls (styles.css), with "More below" until its end (moreBelow);
+    the To line, its mark and the subject come from cardtext.sendCard, which the seam replay checks. The CSS
+    itself isn't covered by a test (no DOM); owner check send-card-default-e406b7-2.
 - id: RA-02
   title: 'C2: the overlay can decline a frame and the backend is never told, so ordinary answers can vanish without
     trace.'
@@ -2700,6 +2704,10 @@
   test: null
   note: Not rechecked.
     Rechecked 2026-11-28, can't tell without the real PC, why Gmail's focus fails is still unproven.
+    On 2026-12-04 seen again on the owner's re-run of check 310 after CAMP1-01's fix (compose window found, then
+    "couldn't place the cursor in the message body"). Still unproven. Since 2026-12-04 the default send no longer
+    depends on the fill. Email goes from Swift's own send card and the Gmail API (ADR-012 Q3, amended); the fill
+    runs only when the owner picks Open in Gmail. Severity unchanged for that option.
 - id: II-05
   title: 'Check 194: ''Hey Swift'' during a request takes the front, and the first request''s answer arrives behind,
     unseen.'
@@ -5609,7 +5617,10 @@
     test_a_window_without_gmail_costs_one_search_and_the_log_counts_polls, test_a_compose_window_behind_is_still_found_across_polls,
     test_the_default_browsers_progid_names_its_executable. Not verified on the PC: owner check is re-running check
     310 from another Edge tab (with the usual Chrome windows open); if it fails, the log''s polls= and found= say
-    whether the reads were slow or the fields missing.'
+    whether the reads were slow or the fields missing. Re-run 2026-12-04 (owner, check 310 after 341295a5 and
+    d0938cef): the compose window was found, so the timing fix held, then the fill stopped with "couldn''t place
+    the cursor in the message body" (RA-19). The owner then made the send card the default (ADR-012 Q3, amended
+    2026-12-04), so the fill is an option, Open in Gmail.'
 - id: CAMP1-02
   title: The first Gmail compose is very slow (25 s, then gmail_not_loaded), a second compose window opens, and moving
     the mouse while Swift composes makes the fill fail.
@@ -5629,7 +5640,10 @@
     send flow. CAMP1-01''s cause (one poll over all browser windows outlasting the 20 s wait) fits the slow first
     compose (gmail_not_loaded after 25 s: over the 20 s wait, so one long poll) and the second window (a retry
     after it gave up, which opens the URL again); CAMP1-01''s root fix (2026-12-04) should cover both, unproven
-    until check 37 is re-run. The mouse part is separate (unproven).'
+    until check 37 is re-run. The mouse part is separate (unproven). 2026-12-04: the default send no longer
+    depends on the fill (ADR-012 Q3, amended: Swift''s own send card and the Gmail API); the fill, and this
+    finding, apply only when the owner picks Open in Gmail. Check 37''s step 1 matches the default again (it
+    says Send).'
 - id: CAMP1-03
   title: A spoken address ("test at example.com") is taken as a contact name and refused; it works only typed.
   source: owner, core-path campaign campaign-1, check 395 (FAIL), 2026-12-03

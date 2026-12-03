@@ -24,6 +24,8 @@ FIELDS = ("to", "body", "subject")
 FOCUS_WAIT_S = 1.0
 # How long a To row Swift opened has to show its To box (it took 0.2 s on this PC, 2026-11-14).
 TO_OPEN_WAIT_S = 0.6
+# How long one poll reads windows behind the one in front before the next poll reads the front again.
+BEHIND_S = 1.0
 # Where the keyboard was when a field wouldn't take it: the only words about it the log gets.
 FOCUS_PLACES = ("to", "body", "subject", "page", "other_window", "none")
 # What lay under the point a click in the field aims at, when the field wouldn't take the cursor: the field
@@ -78,15 +80,19 @@ class Clock:
     sleep: Callable[[float], None] = time.sleep
 
 
-def find_compose(screen: ComposeScreen, opened: set[int] | None = None,
-                 clock: Clock | None = None) -> tuple[int, dict[str, Any]] | Waiting:
+def find_compose(screen: ComposeScreen, opened: set[int] | None = None, clock: Clock | None = None,
+                 behind: list[int] | None = None) -> tuple[int, dict[str, Any]] | Waiting:
     """The compose window to fill: the one in front, or one found behind and brought forward.
 
     ``opened``: the windows whose To row this fill already opened, kept by the caller across its polls,
     so a row is opened once per fill (opening another window's row takes the keyboard from the first,
     which collapses its row again: the two opened in turn on every poll).
+    ``behind``: the windows behind not read yet this round, kept by the caller across its polls. A poll reads
+    them for ``BEHIND_S`` at most and the next goes on from there, so the window in front is read on every
+    poll however many windows are open behind it (CAMP1-01: 13 of them made one poll outlast the wait).
     """
     opened = set() if opened is None else opened
+    behind = [] if behind is None else behind
     clock = clock or Clock()
     front = screen.front()
     label = screen.front_label(front)
@@ -106,7 +112,11 @@ def find_compose(screen: ComposeScreen, opened: set[int] | None = None,
         waiting = Waiting("not_browser", label)
     # Windows keeps the foreground for the app the owner is in, so the compose window Swift asked the
     # browser for can open behind it. Find it there and bring it forward; never a window with a subject.
-    for hwnd in screen.browser_windows():
+    if not behind:
+        behind.extend(screen.browser_windows())
+    deadline = clock.now() + BEHIND_S
+    while behind and clock.now() < deadline:  # at least one window a poll
+        hwnd = behind.pop(0)
         if hwnd == front or screen.private(hwnd):
             continue
         fields = _fields(screen, hwnd, opened, clock)

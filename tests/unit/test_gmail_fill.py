@@ -486,3 +486,61 @@ def test_a_window_without_gmail_costs_one_search_and_the_log_counts_polls() -> N
     finally:
         logger.remove()
     assert "polls=1" in sink.getvalue(), sink.getvalue()
+
+
+def test_the_window_in_front_is_read_every_poll_however_many_windows_are_behind() -> None:
+    """CAMP1-01, root (check 310): with Edge in front and 13 slow browser windows behind, Gmail's compose loading
+    in front 2 s after the URL opened is filled on the next poll, within the wait. Before, one poll read every
+    window behind, so the front was read once, before Gmail loaded, and the wait ran out (found=[])."""
+    from swift.desktop.windows import GMAIL_WAIT_S
+
+    t = [0.0]
+    clock = gmail_fill.Clock(now=lambda: t[0], sleep=lambda s: t.__setitem__(0, t[0] + s))
+    slow = range(100, 113)
+
+    @dataclass
+    class SlowScreen(FakeScreen):
+        def fields(self, hwnd: int) -> dict[str, Any]:
+            if hwnd in slow:
+                t[0] += 1.5  # one window's read on the owner's PC, at its slowest (five searches, 2026-12-03)
+                return {}
+            return super().fields(hwnd) if t[0] >= 2.0 else {}
+
+    screen = SlowScreen({COMPOSE: Window(label="Edge"), **{h: Window() for h in slow}})
+    opened: set[int] = set()
+    behind: list[int] = []
+    found: Any = None
+    while t[0] < GMAIL_WAIT_S:  # windows.WindowsDesktop.fill_in_email's loop
+        clock.sleep(0.5)
+        found = gmail_fill.find_compose(screen, opened, clock, behind)
+        if not isinstance(found, gmail_fill.Waiting):
+            break
+    assert not isinstance(found, gmail_fill.Waiting) and found[0] == COMPOSE, found
+    assert t[0] <= 2.0 + 0.5 + gmail_fill.BEHIND_S + 1.5, t[0]  # the first poll after it loaded
+
+
+def test_a_compose_window_behind_is_still_found_across_polls() -> None:
+    """The windows behind are read a few a poll, in turn: one at the end of the list is still brought forward."""
+    t = [0.0]
+    clock = gmail_fill.Clock(now=lambda: t[0], sleep=lambda s: t.__setitem__(0, t[0] + s))
+
+    @dataclass
+    class SlowScreen(FakeScreen):
+        def fields(self, hwnd: int) -> dict[str, Any]:
+            t[0] += 0.6
+            return super().fields(hwnd)
+
+    windows = {WORD: Window(browser=False, label="Word"), **{h: Window(fields=()) for h in range(100, 105)},
+               COMPOSE: Window()}
+    screen = SlowScreen(windows, front_hwnd=WORD)
+    behind: list[int] = []
+    results = [gmail_fill.find_compose(screen, set(), clock, behind) for _ in range(4)]
+    assert isinstance(results[0], gmail_fill.Waiting), results  # not reached on the first poll
+    assert results[-1][0] == COMPOSE and screen.front_hwnd == COMPOSE, results
+
+
+def test_the_default_browsers_progid_names_its_executable() -> None:
+    from swift.desktop.windows import browser_of
+
+    assert browser_of("MSEdgeHTM") == "msedge.exe" and browser_of("ChromeHTML") == "chrome.exe"
+    assert browser_of("FirefoxURL-308046B0AF4A39CB") == "firefox.exe" and browser_of("OperaStable") is None

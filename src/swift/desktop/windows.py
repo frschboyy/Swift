@@ -51,6 +51,10 @@ T = TypeVar("T")
 
 GMAIL_COMPOSE_URL = "https://mail.google.com/mail/?view=cm&fs=1"
 GMAIL_WAIT_S = 20.0
+# The compose URL opens in the default browser: its ProgId (UserChoice) -> its executable. Another ProgId: every browser.
+DEFAULT_BROWSER_PROGIDS = {"MSEdgeHTM": "msedge.exe", "ChromeHTML": "chrome.exe", "BraveHTML": "brave.exe",
+                           "FirefoxURL": "firefox.exe"}
+URL_CHOICE_KEY = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice"
 # Gmail's compose fields as UI Automation names them (its aria-labels).
 GMAIL_FIELDS = {"to": ("To recipients", "To"), "subject": ("Subject",), "body": ("Message Body", "Message body")}
 # The collapsed To row's text, when the compose window opened without the cursor in it; its row is a
@@ -339,6 +343,22 @@ class _Uia:
             return False
 
 
+def _default_browser() -> str | None:
+    """The default browser's executable, lower case; None if it isn't one Swift knows."""
+    import winreg  # Windows only, like user32
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, URL_CHOICE_KEY) as key:
+            prog_id = str(winreg.QueryValueEx(key, "ProgId")[0])
+    except OSError:
+        return None
+    return browser_of(prog_id)
+
+
+def browser_of(prog_id: str) -> str | None:
+    """A ProgId's browser executable (Firefox's ends in a per-install hash), else None."""
+    return next((exe for prefix, exe in DEFAULT_BROWSER_PROGIDS.items() if prog_id.startswith(prefix)), None)
+
+
 class _GmailScreen:
     """Gmail's compose window as Win32 and UI Automation see it (``gmail_fill.ComposeScreen``).
 
@@ -363,12 +383,17 @@ class _GmailScreen:
         return self.never_read.blocks(_process(hwnd)[2], _title(hwnd))
 
     def browser_windows(self) -> list[int]:
-        """Visible top-level browser windows, top of the z-order first."""
+        """Visible top-level windows of the default browser (any browser if unknown), top of the z-order first.
+
+        Swift opened the compose URL there, so a compose window behind is one of them (CAMP1-01: 13 Chrome
+        windows were read on every poll while Gmail opened in Edge's one)."""
         found: list[int] = []
+        default = _default_browser()
 
         @WNDENUMPROC
         def visit(hwnd: int, _: int) -> bool:
-            if user32.IsWindowVisible(hwnd) and not user32.GetWindow(hwnd, GW_OWNER) and self.is_browser(hwnd):
+            if (user32.IsWindowVisible(hwnd) and not user32.GetWindow(hwnd, GW_OWNER) and self.is_browser(hwnd)
+                    and default in (None, _process(hwnd)[2].lower())):
                 found.append(int(hwnd))
             return True
 
@@ -902,22 +927,24 @@ class WindowsDesktop:
         started = time.monotonic()
         waiting: gmail_fill.Waiting | None = None
         opened: set[int] = set()  # To rows this fill opened: each once (gmail_fill.find_compose)
+        behind: list[int] = []  # windows behind not read yet this round (gmail_fill.find_compose)
         polls = 0
         while time.monotonic() - started < GMAIL_WAIT_S:
             await asyncio.sleep(0.5)
             polls += 1
-            found = await self._run(self._fill_gmail, to, subject, body, opened)
+            found = await self._run(self._fill_gmail, to, subject, body, opened, behind)
             if isinstance(found, str):
                 return found
             waiting = found
         raise gmail_fill.gave_up(waiting, time.monotonic() - started, polls)
 
-    def _fill_gmail(self, to: list[str], subject: str, body: str, opened: set[int]) -> str | gmail_fill.Waiting:
+    def _fill_gmail(self, to: list[str], subject: str, body: str, opened: set[int],
+                    behind: list[int]) -> str | gmail_fill.Waiting:
         """Fill the compose window once its fields exist; ``Waiting`` (why not yet) while they don't."""
         uia = self._uia()
         assert uia is not None
         screen = _GmailScreen(uia, self.never_read)
-        found = gmail_fill.find_compose(screen, opened)
+        found = gmail_fill.find_compose(screen, opened, behind=behind)
         if isinstance(found, gmail_fill.Waiting):
             return found
         gmail_fill.fill(screen, *found, to, subject, body)

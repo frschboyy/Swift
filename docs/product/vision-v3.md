@@ -281,6 +281,8 @@ until the date or trigger given; nothing is dropped, and every design stays in `
 | **Camera, pen, touch** | Not built | Module 5 modes, module 1 sensing | Camera after C9; pen and touch any time cheap | Camera needs I8 generalised and a design review for what it can prove |
 | **Learned adaptation** (counts, Bayes, a bandit) | Not built | Module 2 and 3, learned | After about a month of log data | Nothing to learn from until module 6 logs; learning on no data is guessing |
 | Cheap web lane, second worker, suggestions from patterns (L1), Gmail extension | "Later, on a trigger" | Workers behind module A; L1 is module 2 | Unchanged: on their triggers | Their triggers haven't appeared |
+| **Operating web apps from inside the browser** (added 2026-12-04, Francis) | Not built; ADR-012 lists a Chrome extension | Workers behind module A: a Swift extension in Edge (the default browser) sets fields and clicks in the page's code, with no cursor, focus or mouse. It replaces the UI Automation fill of Gmail's compose window, which failed in the campaign (CAMP1-01, CAMP1-02, RA-19). Limited to sites the owner approves; what it reads is worker-read content and never acts by itself; sends and submits stay level 3. Alternative: Playwright on a separate Edge profile the owner signs in to | Step 9, first among content if the log shows web apps are needed often | Email already works through Swift's own send card and the Gmail API (decided 2026-12-04). A new way to act on the owner's accounts needs its own ADR and a second reviewer, which would slow the loop now. About 1 to 2 weeks plus the ADR |
+| **A desktop of Swift's own** (added 2026-12-04, Francis) | Not built | Workers behind module A: a virtual machine or second Windows session where Swift clicks and types, checking each step and retrying, while the owner uses their own desktop | With the phone entrance (campaign idea, 2026-12-03), after v3 is on `main` | Several weeks plus an ADR, and gigabytes of disk and memory with its own sign-ins and updates (Windows Sandbox is lighter but forgets everything). It's also what lets Swift do screen work while the PC stays locked, so it belongs with the phone idea |
 | Phone, voice ID, offline, smart home, messaging, connector host, Apple Calendar, parity, cross-platform | Deferred in v2 | Modes, sensing or workers | After v3 is on `main` | Each widens Swift; v3 needs depth first. Cross-platform can't start while the platform layer is still moving |
 | New explorations and direction documents | — | — | After adoption, only for v3 modules | Every earlier direction added breadth; this one has to finish first |
 | New owner checks | — | Module 6 replaces most | Only the core path, and one per layer-1 or layer-2 change | 217 were never run; adding more doesn't make them run |
@@ -321,7 +323,8 @@ until the date or trigger given; nothing is dropped, and every design stays in `
    Then the modes grow (§4).
 8. **Learn within bounds** after about a month of log data: counts per context first, always explainable and
    reversible, never touching module A.
-9. **Then content:** watchers, recipes, file tools, C9, in the order the log shows you need them.
+9. **Then content:** watchers, recipes, file tools, C9, and operating web apps from inside the browser (§8), in the
+   order the log shows you need them. A desktop of Swift's own comes later, with the phone entrance.
 
 ## 10. Decisions (accepted 2026-12-03)
 

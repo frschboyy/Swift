@@ -52,7 +52,7 @@ from swift.workflows.scope import RunScope
 
 # "revise": the owner wants a change first; ``reason`` holds their words (nothing was done).
 # "unknown": the service may have done it; Swift couldn't tell (a dropped connection). Never "failed".
-OutcomeStatus = Literal["done", "rejected", "denied", "failed", "revise", "unknown"]
+OutcomeStatus = Literal["done", "rejected", "denied", "failed", "revise", "unknown", "compose"]
 Status = Literal["waiting_approval", "sending", "sent", "failed", "rejected"]
 
 # Tool -> what it needs. Swift's table, never a connector's claim (ADR-005). There is no "auto":
@@ -242,6 +242,10 @@ class ActionGateway:
             if decision == "revise":
                 logger.info("owner asked for a change", tool=action.tool)
                 return Outcome("revise", scope.feedback)
+            if decision == "compose" and action.tool == "send_email":
+                # Not an approval: nothing is sent; the owner sends it themselves from Gmail (ADR-012 Q3).
+                logger.info("owner chose the compose window", tool=action.tool)
+                return Outcome("compose", "The owner chose to open it in Gmail")
             if decision != "approve":
                 await status("rejected")
                 why = "The owner didn't answer in time" if decision == "no_answer" else "The owner rejected it"

@@ -7,6 +7,12 @@
 | ``desktop_open(what="selection" \\| name)`` | ``desktop.open`` | reversible; a program needs the confirm card |
 | ``fill_in_email(draft_id, app?)`` | ``email.fill_in`` | reversible: a compose window or draft, never sent |
 
+**Gmail's compose window is the owner's choice, never the default** (ADR-012 Q3, amended 2026-12-04): email goes
+from Swift's own send card (``send_email``). ``fill_in_email`` fills Gmail only for a draft the owner opened with
+"Open in Gmail" on the card (``RunScope.compose_chosen``), or when their own words for this request ask for Gmail or
+to send it themselves; and, when Swift can't send email itself, after asking them (a level 1 question). An Outlook
+draft is unchanged: Outlook has no API connector.
+
 Writing is **foreground mode** (ADR-012 §6). The working card says "Swift is writing in
 Word"; the text goes in a paragraph at a time; between paragraphs Esc (cancelling the
 run) stops it, and if the owner types, clicks elsewhere in the document or brings another
@@ -65,7 +71,7 @@ from swift.security.gateway import Action
 from swift.security.web_scope import WebScope
 from swift.workflows.owner_address import remembered
 from swift.workflows.scope import RunScope
-from swift.workflows.tools import ToolHost, ToolResult, ToolSpec, _obj
+from swift.workflows.tools import ToolHost, ToolResult, ToolSpec, _obj, email_connected
 
 MAX_WRITE = 50_000
 MAX_SELECTION = 4000
@@ -95,6 +101,12 @@ _NOT_WRITING = re.compile(r"\bfill (?:me|us|them|him|her) in\b", re.IGNORECASE)
 _QUESTION = re.compile(
     r"\?\s*$|^\s*(?:(?:hey|ok|okay)\s+)?(?:swift\b[\s,.:!-]*)?(?:what|what's|which|who|whose|where|when|why|how|is|are|am"
     r"|was|were|does|do|did|has|have|can i|could i|should i|may i|shall i|will i|would i)\b",
+    re.IGNORECASE,
+)
+# The owner's words asking for Gmail's compose window rather than Swift's send card ("open it in Gmail", "I'll send it").
+_COMPOSE_WORDS = re.compile(
+    # Never the "gmail" of an address: ada@gmail.com, "ada at gmail dot com".
+    r"(?<![@.\w])gmail\b(?!\s*(?:\.|dot\b))|\bcompose window\b|\b(?:i'?ll|i will|let me) (?:send it|press send)\b",
     re.IGNORECASE,
 )
 _EMAIL_WORDS = re.compile(r"\b(?:e-?mail|mail|gmail|outlook|draft|fill (?:it|this|that) in)\b", re.IGNORECASE)
@@ -476,11 +488,23 @@ async def fill_in_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
     if draft is None:
         return ToolResult(False, f"There is no draft {draft_id}. Write one with draft_email first.")
     shown = "Gmail" if app == "gmail" else "Outlook"
-    asked = scope.grant is None and not owner_asked_for_email(scope.said)
+    chosen = draft_id in scope.compose_chosen  # "Open in Gmail" clicked on the send card for this draft
+    asked = scope.grant is None and not owner_asked_for_email(scope.said) and not chosen
+    # The owner's own words: the request, their answers, and a change said or typed on the send card ("feedback").
+    if app == "gmail" and not chosen and not any(_COMPOSE_WORDS.search(w) for w in (scope.said, *scope.answers, scope.feedback)):
+        if await email_connected(host):
+            scope.refused("fill_in_email", "send_card_default")
+            return ToolResult(False, "Swift sends email from its own send card: call send_email with this draft_id. "
+                              "Gmail's compose window is only for when the owner asks for it (Open in Gmail on the "
+                              "card, or their own words). Nothing was filled in.", expected=True)
+        # Swift can't send it itself: the compose window is offered, and filled only on the owner's yes.
+        asked, question = True, "Email isn't connected for Swift to send it. Open it in Gmail's compose window instead?"
+    else:
+        question = f"Fill in this email in {shown}?"
     if asked:
         to = ", ".join(c.email for c in draft.to)
         whole = f"To: {to}\nSubject: {draft.subject}\n\n{draft.body}"
-        if (refused := await _ask_to_write(scope, "fill_in_email", f"Fill in this email in {shown}?", whole)):
+        if (refused := await _ask_to_write(scope, "fill_in_email", question, whole)):
             return refused
 
     async def perform() -> str:
@@ -558,7 +582,8 @@ DESKTOP_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "fill_in_email",
         "Fill in a draft from draft_email where the owner can see it: Gmail's compose window in their browser, or "
-        "an Outlook draft. Nothing is sent; the owner presses Send.",
+        "an Outlook draft. Nothing is sent; the owner presses Send. Not the default for Gmail: send with send_email, "
+        "unless the owner asks for Gmail or to send it themselves, or send_email says email isn't connected.",
         _obj(["draft_id"], draft_id={"type": "string"}, app={"type": "string", "enum": list(EMAIL_APPS)}),
         "reversible", fill_in_email,
     ),

@@ -215,7 +215,7 @@ async def test_the_gateway_logs_the_desktop_s_reason_code() -> None:
     """End to end through the workflow tool: the line the owner's log had with no reason now has one."""
     from test_desktop import make
 
-    host, desktop, _, _ = make(said="email my lecturer")
+    host, desktop, _, _ = make(said="email my lecturer in Gmail")  # the owner chose Gmail (ADR-012 Q3)
     found = await host.call("find_contact", {"query": "lecturer"})
     draft = await host.call("draft_email", {"to": [found.data["candidates"][0]["email"]], "subject": SUBJECT,
                                             "message": BODY})

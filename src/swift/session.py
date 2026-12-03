@@ -209,7 +209,7 @@ from swift.system.scheduler import Item
 from swift.demo_listening import fake_listening
 from swift.workflows.artifacts import Artifact, ArtifactStore, last_proposal
 from swift.workflows.library import Library, Match, is_question, refresh_now
-from swift.workflows.scope import Decision, Grant, RunScope, note_refusal, with_system
+from swift.workflows.scope import COMPOSE, Decision, Grant, RunScope, note_refusal, with_system
 from swift.workflows.tools import CURRENT as CURRENT_SCOPE
 from swift.workflows.tools import ToolHost
 
@@ -869,7 +869,7 @@ class Session:
         # An answer that asked something, parked if nothing is said before its timer fires.
         self._question: tuple[Parked, asyncio.TimerHandle] | None = None
         self._swift_ids = count(1)
-        self._swift_pending: dict[str, asyncio.Future[bool | str]] = {}
+        self._swift_pending: dict[str, asyncio.Future[bool | str | object]] = {}
         self._hearing = False
         # An utterance that came while the last was being transcribed: it is heard next (D-09).
         self._next_heard: tuple[Any, float, bool] | None = None
@@ -1605,6 +1605,8 @@ class Session:
                     await self.on_recordings(msg.data)
             case "retry":
                 await self._start_retry(retrying.resume_from(msg.data))  # §8.3: "Try again from step N"
+            case "confirm.reply" if msg.data["decision"] == "compose":  # "Open in Gmail": never an approval
+                await self._revise(msg.data["request_id"], COMPOSE)
             case "confirm.reply":
                 await self._confirm_reply(msg.data["request_id"], msg.data["decision"] == "approve")
             case "view":
@@ -4206,7 +4208,7 @@ class Session:
     async def _swift_confirm(self, title: str, detail: str, tool: str, artifact_id: str | None, because: str = "") -> Decision:
         """The gateway's confirm card: shown, answered and timed out like a provider's."""
         request_id = f"swift:{next(self._swift_ids)}"
-        future: asyncio.Future[bool | str] = asyncio.get_running_loop().create_future()
+        future: asyncio.Future[bool | str | object] = asyncio.get_running_loop().create_future()
         self._swift_pending[request_id] = future
         self._confirm_ids.add(request_id)
         self._confirm_titles[request_id] = title
@@ -4232,23 +4234,21 @@ class Session:
                 # Behind another card: its countdown starts when it's on screen (ADR-013 §5.2).
                 await asyncio.wait({future, asyncio.ensure_future(shown.wait())}, return_when=asyncio.FIRST_COMPLETED)
             answer = await wait_answer(self.attention, request_id, future, self.confirm_timeout_s)
-            if isinstance(answer, str):
-                decision = "revise"
-                if self._scope is not None:
-                    self._scope.feedback = answer
-            else:
-                decision = "approve" if answer else "reject"
+            decision = "compose" if answer is COMPOSE else "revise" if isinstance(answer, str) else "approve" if answer is True else "reject"
+            if decision == "revise" and self._scope is not None:
+                self._scope.feedback = answer
         except TimeoutError:
             decision = "no_answer"
         finally:
             self._swift_pending.pop(request_id, None)
             self._confirm_ids.discard(request_id)
             await self._card_done(request_id)
-        if decision == "revise":
-            # The run goes on: the provider applies the change and shows a new card.
+        if decision in ("revise", "compose"):
+            # The run goes on: the provider applies the change and shows a new card, or Swift fills in Gmail.
             if self._active is not None:
                 await self._set_state("working", run_id=run_id, agent=self._agent())
-            await self._swift_step(f"Changing it: {_clip(answer, 60)}", "editing", None)  # type: ignore[arg-type]
+            if decision == "revise":
+                await self._swift_step(f"Changing it: {_clip(answer, 60)}", "editing", None)  # type: ignore[arg-type]
             return decision
         if decision != "approve":
             self._swift_declined = title
@@ -4766,18 +4766,18 @@ class Session:
 
         self._launch(record, capture, self.executor, self.executor.start, title=after.title)
 
-    async def _revise(self, request_id: str, text: str) -> None:
-        """A change asked for on Swift's own confirm card: the run goes on with the owner's words."""
+    async def _revise(self, request_id: str, text: str | object) -> None:
+        """A change asked for on Swift's own confirm card: the run goes on with the owner's words; or ``COMPOSE``,
+        "Open in Gmail" clicked on its send card (ADR-012 Q3): not sent, and the gateway hands the draft to Gmail."""
         future = self._swift_pending.get(request_id)
         if future is None or future.done():
             return
         if (owner := self._owner_of(request_id)) is not None:
             owner.confirm_ids.discard(request_id)
-        if (entry := self._approval(request_id)) is not None:
-            entry["decision"] = "revise"
+        if (entry := self._approval(request_id)) is not None:  # the words themselves are in "heard", like any voice answer
+            entry.update({"decision": "revise", "change_chars": len(text)} if isinstance(text, str) else {"decision": "compose", "source": "click"})
             entry["answered_ms"] = int((clock.now() - self._run_started) * 1000) if self._run_started else None
-            entry["change_chars"] = len(text)  # the words themselves are in "heard", like any voice answer
-        logger.info("owner asked for a change on the card")
+        logger.info("owner asked for a change on the card" if isinstance(text, str) else "owner chose Open in Gmail on the card")
         future.set_result(text)
 
     def _approval_doubt(self, heard: Transcription | None) -> str | None:

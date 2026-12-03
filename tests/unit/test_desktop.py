@@ -300,12 +300,13 @@ async def test_fill_in_email_never_sends_and_only_to_contacts() -> None:
 
     assert host.scope is not None
     host.scope.resolved.clear()
+    host.scope.compose_chosen.add(draft.data["draft_id"])  # "Open in Gmail" on the card (ADR-012 Q3)
     again = await host.call("fill_in_email", {"draft_id": draft.data["draft_id"]})
     assert not again.ok and "isn't one of the owner's contacts" in again.text
 
 
 async def test_fill_in_reports_an_unavailable_app() -> None:
-    host, desktop, _, _ = make(said="email my lecturer")
+    host, desktop, _, _ = make(said="email my lecturer in Gmail")  # the owner's choice: never the default (ADR-012 Q3)
     desktop.unavailable.add("gmail")
     found = await host.call("find_contact", {"query": "lecturer"})
     draft = await host.call("draft_email", {"to": [found.data["candidates"][0]["email"]], "subject": "x", "body": "y"})
@@ -324,7 +325,7 @@ async def test_fill_in_reports_an_unavailable_app() -> None:
 
 async def test_a_reason_with_words_in_it_reaches_swift_log_as_unlisted() -> None:
     """Safeguard (decision 8): ``reason`` is a code; a raise that passes words gets "unlisted" in the log."""
-    host, desktop, _, _ = make(said="email my lecturer")
+    host, desktop, _, _ = make(said="email my lecturer in Gmail")  # the owner's choice: never the default (ADR-012 Q3)
 
     async def leaky(app: str, to: list[str], subject: str, body: str) -> str:
         raise DesktopError("x", "", reason="C:/Users/ada/visa interview.docx")

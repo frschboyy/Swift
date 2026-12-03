@@ -102,6 +102,28 @@ several of them. Each finding was checked against the paper's full text; the det
 | **Screen capture has to earn trust.** Recall is opt-in, encrypted with keys tied to Windows Hello, filters sensitive content on the device, and lets users exclude apps, pause and delete, and it's still distrusted | Microsoft's Recall design (2024) | C9's bar: off by default, each look gated, filtered before storing, excluded apps, pause and delete |
 | **Windows already reports some context.** `SHQueryUserNotificationState` says whether a full-screen app or presentation mode is running | Microsoft Win32 documentation | A cheap, documented first signal for module 1 |
 
+### Is it still current?
+
+Many of these sources are old. Each older finding was checked against 2024-2026 work (the table is at the end of
+[`vision-v3-research.md`](vision-v3-research.md)):
+
+- **None is overturned.**
+- **Several are strengthened.**
+  - Learning from your own reactions: a 2026 local desktop agent learned when help was welcome from engagement and
+    dismissals.
+  - Triggering on events, not idleness.
+  - Gaze as the *referent* for a spoken "this", never the trigger.
+- **Two have never been re-tested with LLM assistants:** waiting for breaks, and talking or calls as the busy
+  signal. They're still the best evidence there is.
+
+Three things are new since 2024 and matter for Swift:
+
+| New finding | Source | What it changes in Swift |
+|---|---|---|
+| **Approving everything breeds rubber-stamping; risk-gating works only if it flags what you'd flag.** Plan-level review cut exposure to bad agent actions, but once a bad action was on screen people corrected it only 9-26% of the time, and were unsure what "approve similar" covered. Asking only on risky items raised trust and perceived control more than asking every time. 81% preferred checkpoints during a multi-step task to one at the end | Oversight study, 2026 (n = 48, partly verified); autonomy and personalisation study, 2026 (n = 450); Anthropic, Feb 2026; confirmation-frequency study, CHI 2026 (n = 48) | Supports Swift's levels: level 0 doesn't ask, level 3 always has its own card. A step or plan card must say exactly what it covers. Cards should say *why* this one needs you and what can't be undone |
+| **Show background work ambiently; don't trust a green check.** A colour-plus-one-line status, which paused the agent after repeated errors, helped people supervise without hurting their own work. Detailed process traces made people more confident even when the result was wrong | Sidekick, UIST 2026 (n = 30); agent-trace studies, 2026 (both partly verified) | The orb and glimpse carry a running task's state. A "done" card says what was checked and what wasn't, never just a tick |
+| **Refusals must be enforced in code, and AI summaries labelled.** Companion apps that kept refusals only in the model's prompt didn't reliably honour them. Apple paused AI news-notification summaries after false headlines, then marked summaries and added a per-app off switch | "A Life of Its Own", 2026; Apple, Jan 2025 (press) | Back-off after "no" lives in module 3's code, not in a prompt. Any digest Swift writes is marked as Swift's summary and can be switched off per source |
+
 ### How you tell Swift it got it wrong
 
 The research above agrees on one thing: how you react to Swift is the signal it learns from, and different reactions

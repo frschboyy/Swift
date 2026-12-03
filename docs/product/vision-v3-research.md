@@ -222,3 +222,51 @@ a health notification. It's a trial design, not results.
 - **Filtering:** a sensitive-content filter (passwords, ID numbers, card numbers) is on by default and runs on the
   device. Apps and sites can be excluded. Private browsing is never saved.
 - **User controls:** pause from the tray, delete by time, app or site, and set retention.
+
+## Is the older research still relevant? (checked 2026-12-03)
+
+Many of the sources above are 15-25 years old, before LLM agents, always-on screen context and today's notification
+load. Each older finding was checked against 2024-2026 work. **How the new work was read:** most recent papers were
+read from their arXiv HTML pages; for several, only the first part loaded verbatim and later sections came from a
+summary, so their numbers are marked *(partly verified)* and need checking before they're quoted elsewhere.
+
+| Older finding | Verdict | What the newer work says |
+|---|---|---|
+| Decide by expected utility: nothing, ask, act (Horvitz 1999) | **Holds, untested in new form** | No 2024-26 paper tests it directly. Recent agents use a cost-benefit prompt ("only when the benefit clearly outweighs the cost", Coco 2026) or a learned trigger. A small learned gate beat an LLM at deciding *when* (AUC 0.738 against 0.668) and ran in about 14 ms on a laptop instead of about 1.2 s *(partly verified)*. The framing stands; the machinery got cheaper |
+| Interrupt at breaks, not mid-task (Adamczyk & Bailey 2004; Iqbal & Bailey 2010) | **Holds, not re-tested** | No new experiment compares breaks with immediate delivery for LLM assistants. Recent studies still time help to task boundaries (Pu 2025) and "natural breaks" (the 1,000-personas paper, 2026), and an in-car study found that delaying speech cut perceived interruption with no loss of usefulness (When2Talk 2026). Batching notifications three times a day made people feel more attentive, productive and in control than delivery as usual, while turning them off entirely raised anxiety and fear of missing out (Fitz et al. 2019, n = 237, 2 weeks) |
+| Idle is a poor trigger (Pu 2025) | **Holds** | Recent desktop agents trigger on events, not idleness, and use idle time only for background work (Coco 2026; ProAgentBench 2026) |
+| Your reaction history predicts best (Pielot 2017) | **Holds, strengthened** | Coco (2026), a local desktop observer, learned when help was welcome from engagement and dismissals: over a week with 10 people, its accuracy rose from 0.199 to 0.515 (macro F1). Personas work (2026) adapted on the device from accept, reject and ignore, and treated *ignore* as ambiguous, weighted low. Neither compared against a plain per-user acceptance rate |
+| Talking and calls are the strongest busy signal (Fogarty 2005) | **Probably holds; context changed** | No recent replication found. Today calls are mostly on the PC (Teams, Zoom), which makes the signal easier to read (microphone in use, call apps) than in 2005. Recent work moved to screen content, with ProAgentBench using 1 Hz screenshots *(partly verified)*: richer, but far more invasive |
+| Copy, don't move; adapt rarely (Gajos 2006, 2008; Findlater 2009) | **Holds; not superseded** | 2025-26 LLM personalisation papers report systems, not controlled comparisons of moving against copying. Nothing found contradicts the older results. Generative UI (2025) makes layouts *possible* to generate, not shown to be *better* in the moment |
+| Speech competes with verbal work (Wickens 2008) | **Holds (a theory of attention, not of technology)** | Voice-plus-highlight was the dominant pattern in an LLM dashboard assistant, and participants found typed chat slow (Hey Dashboard, CHI 2026, n = 12) *(partly verified)*. Voice works best when paired with something shown |
+| People mix modes; gaze isn't choosing (Oviatt 1999; gaze research) | **Holds, and LLMs change the use** | With an LLM resolving "this", all 12 people in GazePointAR (CHI 2024) used gaze with speech, and none pointed; gaze served as the *referent*, never the trigger, which avoids the Midas touch. Apple's gaze-and-pinch works the same way: eyes say which, a pinch acts. Adding hand demonstrations to speech raised task completion from 47% to 89% ("Just Like This", 2026, n = 12) *(partly verified)* |
+| Snooze follows the day (Weber 2018) | **Holds** | Companion apps now space out offers after a refusal, but many enforce it only in the model's prompt, where it's advisory, not in code ("A Life of Its Own", 2026) |
+| Generated UI is good but slow (Leviathan 2025) | **Current** | Published as a preprint in Feb 2026; still "a minute or more" |
+| Ability-based design (Wobbrock 2011), Amershi guidelines (2019) | **Hold** | Principles, not technology claims. Amershi's most-violated guidelines (explain why, global controls) are still what recent agent studies ask for |
+
+### New since 2024, and what it adds
+
+- **Approvals for agents.** Four oversight designs for computer-use agents were compared with 48 people (2026)
+  *(partly verified)*:
+  - Plan-level review reduced exposure to bad actions (odds ratio 0.25).
+  - Once a bad action was visible, users corrected it only 9-26% of the time.
+  - Repeated approvals led to rubber-stamping, and people were unsure what "approve similar" covered.
+
+  A separate study (n = 450) found that asking only for risky items, rather than every time, lowered privacy concern
+  and raised trust and perceived control. Anthropic's data (Feb 2026) shows experienced users auto-approving more
+  (about 20% of sessions rising to over 40%) but also interrupting more, and argues that approving every action adds
+  friction without necessarily adding safety. In another study, 81% preferred checkpoints *during* multi-step tasks
+  to confirming only at the end (CHI 2026, n = 48).
+- **Watching an agent while you work.** An ambient status display (colour plus one line, with automatic pause after
+  repeated errors) raised secondary-task scores without hurting the main task ("Sidekick", UIST 2026, n = 30)
+  *(partly verified)*. Process traces made people *more confident* even when the output was wrong (g = 0.85), so a
+  green check can mislead (2026) *(partly verified)*.
+- **AI summaries of notifications can be wrong in public.** Apple paused news notification summaries in January 2025
+  after false headlines, then labelled summaries in italics and added a per-app off switch (press reports).
+- **Memory and personalisation.** Users' mental models of LLM memory are "diverse and often incomplete" (HAIPS 2025,
+  n = 18, from its abstract). Refusals and boundaries need enforcing in code, with what the assistant stored shown to
+  the user ("A Life of Its Own", 2026).
+
+**Not read:** Pfeuffer et al.'s gaze-and-pinch principles (the link returned 404); the HAIPS 2025 memory study (403);
+a 2025 study of breakdowns with LLM voice assistants. The search found no 2023-26 replication of the interruptibility
+or breakpoint studies with LLM assistants. That's a real gap, and one Swift's adaptation log could help fill.

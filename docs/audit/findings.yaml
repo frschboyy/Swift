@@ -5524,3 +5524,24 @@
   note: Nit. A .tmp is a write that never finished, which tidy deletes at the next start anyway, so what it holds is
     likely a copy of what the file held (unproven). Recorded only, not fixed. A product-rule fix needs a reviewer other
     than its author.
+- id: GLANCE-01
+  title: The orb glance says "N waiting · N need your OK" when nothing waits; it counts finished History items, pins and
+    timers as OK cards.
+  source: owner, 2026-12-03 (seen on hover over the orb during the core-path campaign)
+  module: overlay/src/main.ts, overlay/src/glance.ts
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: main.ts:1623 passes stack.items to glanceLines, and that list also holds "past" (History), "pinned" and
+    "timer" entries, which stack.ts's waits() excludes. glance.ts:20 then counts every entry except "parked" and "due"
+    as needing the owner's OK. Reproduced at ca6e7542 with node on glance.ts alone, two "past" entries and one
+    "pinned" give [{"text":"3 waiting · 3 need your OK","warn":true}]. tests/glance.test.ts covers only "parked" and
+    "waiting" entries; History and pins came after the glance (5e1e7ccb, e3b5404b).
+  test: null
+  note: Display only, behind explore.orb_glance (off by default); nothing can be approved from the glance, so no
+    product rule is broken, but an amber "needs your OK" that is usually false teaches the owner to ignore the real
+    one. Likely fix (root) - count only entries for which waits() is true, and call one an OK only when it is an OK
+    card (the stack's own test for that, not a second list of kinds); add a glance test with past, pinned and timer
+    entries. Recorded during the campaign; fixed after it, under the v3 freeze (medium waits unless it blocks daily use).

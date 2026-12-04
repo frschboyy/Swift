@@ -58,19 +58,26 @@ export const quoteLines = (quote: string): CardLine[] => (quote ? quote.split("\
 export const SAID_MARK = "from your words, not in your contacts";
 // PR3-03: an address from the owner's words earlier in the conversation, not this request's.
 export const EARLIER_MARK = "from your earlier words, not in your contacts";
+// CAMP2-03: saved with the card's Save to contacts; still from their words, so the mark stays, now true.
+export const SAVED_MARK = "from your words, saved to your contacts";
 
 /** A recipient as the card shows it: "Ada Lovelace <ada@example.edu>", or the address, with the mark if any. */
 export function recipientText(p: Person): string {
   const who = p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email;
-  return p.said ? `${who} (${p.earlier ? EARLIER_MARK : SAID_MARK})` : who;
+  return p.said ? `${who} (${p.saved ? SAVED_MARK : p.earlier ? EARLIER_MARK : SAID_MARK})` : who;
 }
+
 
 // ADR-012 Q3 (amended 2026-12-04): Swift's own send card is the default way an email goes. It shows the To line
 // (each recipient's mark), the subject and the whole body, which scrolls (O-04); never a cut. Only that card
 // offers "Open in Gmail": the owner's own choice to send it from Gmail's compose window instead.
-export type SendCard = { to: string; subject: string; body: string; openInGmail: boolean };
+// save: the addresses it offers Save to contacts for (CAMP2-03): from the owner's words, not saved yet.
+export type SendCard = { to: string; subject: string; body: string; openInGmail: boolean; save: string[] };
 
 export function sendCard(tool: string, draft: { to: Person[]; subject: string; body: string; gmail?: boolean }): SendCard {
   // Swift sends gmail: false when the email app isn't Gmail (an Outlook request or setting).
-  return { to: draft.to.map(recipientText).join(", "), subject: draft.subject, body: draft.body, openInGmail: tool === "send_email" && draft.gmail !== false };
+  return {
+    to: draft.to.map(recipientText).join(", "), subject: draft.subject, body: draft.body, openInGmail: tool === "send_email" && draft.gmail !== false,
+    save: tool === "send_email" ? draft.to.filter((p) => p.said && !p.saved).map((p) => p.email) : [],
+  };
 }

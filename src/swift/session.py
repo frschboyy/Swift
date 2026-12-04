@@ -146,16 +146,14 @@ from typing import Any
 
 from loguru import logger
 
-from swift import background, calls, captions, clock, folders, frames, memory, recent, refused, retrying, seen, stops, threadrun, timers
+from swift import background, calls, captions, clock, folders, frames, identity, intake, memory, onscreen, recent, refused, retrying, saved_contacts, seen, stops, threadrun, timers
 from swift import suggest  # P2: the tools a request's words suggest, a note only
 from swift.answer_window import AnswerWindow
 from swift.cleanup import in_turn, to_the_end  # a stop's clean-up runs to its end, even if stopped again meanwhile
-from swift import identity
 from swift.attention import Attention, wait_answer
 from swift.audio.recorder import MAX_SECONDS, SAMPLE_RATE, MicError, Recorder, save_wav
 from swift.connectors.base import ConnectorError
 from swift.desktop.base import Desktop, DesktopContext
-from swift import intake, onscreen
 from swift.dialogue import Answer, Dialogue, Question, Turn, elide, reask_text
 from swift.dialogue import resolve as resolve_answer
 from swift.drawn import Drawn
@@ -1609,6 +1607,8 @@ class Session:
                 await self._revise(msg.data["request_id"], COMPOSE)
             case "confirm.reply":
                 await self._confirm_reply(msg.data["request_id"], msg.data["decision"] == "approve")
+            case "contact.save" if (run := self._owner_of(msg.data["request_id"])) and msg.data["request_id"] in self._swift_pending:
+                await saved_contacts.save(self.memories, run.scope, msg.data["email"])  # a click on its send card: never an answer (CAMP2-03)
             case "view":
                 await self._view(msg.data["action"] == "show", source="click")
             case "debug.say":

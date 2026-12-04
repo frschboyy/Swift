@@ -235,8 +235,13 @@ code toward these rules, never away.
   addresses; `points_back` is deleted (FD-02). A remembered address is now asked about too (stricter than before).
   Owner check 330 rewritten, with 370 and 371; not run.
 - **5:** built: an address the owner said or typed in this request can be a
-  recipient, marked "(from your words, not in your contacts)" on the send card (FD-03). Not built: offering to save
-  it as a contact; calendar invites still take only contacts. Owner check 395; not run.
+  recipient, marked "(from your words, not in your contacts)" on the send card (FD-03); one from their words earlier
+  in the conversation, not this request's, is marked "(from your earlier words, …)" (PR3-03). Built on a branch
+  (CAMP2-03, claude/send-card-save-contact): the send card offers **Save to contacts** for such a recipient; a click
+  (a gesture) writes it to the memory store as an approved card's record, checked in the backend against the open
+  card's draft (`saved_contacts.py`); it never answers the card or changes the draft or its digest, and
+  "forget <address>" removes it. Calendar invites still take only contacts. Owner checks 395, 490 and
+  send-card-save-contact-12928d-1.
 - **6:** built: a write into an app (or filling in an email) the owner's words
   didn't clearly ask for is asked about, level 1 (FD-04), showing every character a yes writes, marked as the
   worker's (FD-05). `owner_asked_to_write` still decides between level 0 and 1 by pattern, but since

@@ -3666,3 +3666,16 @@ RA-19).
 
 You should see: "test@example.com (from your words, not in your contacts)" on the To line. Nothing is sent.
 
+### Save to contacts on the send card (claude/send-card-save-contact-12928d, 2026-12-04)
+
+About 2 minutes. Nothing is sent: you reject both cards.
+
+<a id="check-send-card-save-contact-12928d-1"></a>**Check send-card-save-contact-12928d-1. Save to contacts on the send card; the next email has no mark**
+1. Type: "email test@example.com that this is a test".
+2. On the send card, click **Save to contacts** under the To line, then click **Reject**.
+3. Type: "email test@example.com that this is another test".
+4. Read the card's **To** line, then click **Reject**.
+
+You should see: after step 2's click, the To line says "test@example.com (from your words, saved to your contacts)",
+the button is gone, and the card still waits for Send or Reject. In step 4 the To line is "test@example.com" with no
+mark and no Save to contacts. Nothing is sent. Afterwards you can say "forget test@example.com" to remove the contact.

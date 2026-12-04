@@ -5786,6 +5786,30 @@
   test: null
   note: A wish, not a bug. An edit on the card must make a new draft version (new digest, new card), as Change does
     now. Not before FD-01.
+- id: CAMP2-03
+  title: 'Owner''s request: "Save to contacts" on the send card for an address from the owner''s words, so the next
+    email to it has no mark.'
+  source: owner, after check 490 passed, 2026-12-04
+  module: src/swift/saved_contacts.py, src/swift/workflows/tools.py, src/swift/session.py, overlay/src/main.ts,
+    overlay/src/cardtext.ts
+  area: actions
+  severity: low
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'Asked why the card marks "(from your words, not in your contacts)", the owner kept the mark (foundation
+    decision 5) and chose to add Save to contacts: "Swift adapts to the user."'
+  test: tests/unit/test_save_contact.py::test_save_to_contacts_keeps_the_address_and_the_next_email_has_no_mark
+  note: 'Built (claude/send-card-save-contact): the card shows Save to contacts under To for each recipient from the
+    owner''s words. The click is inbound contact.save (request id, address); the session takes it only for its open
+    send card and saved_contacts.save checks the address is a said recipient of the draft that card shows. Kept in the
+    memory store (source approved, key contact-<address>), not config.yaml, which Swift never writes (ownership §14);
+    config contacts win over saved ones. Never answers the card, never touches the draft, its digest or
+    RunScope.resolved; the draft artifact is republished with "saved": true, and the To line says "(from your words,
+    saved to your contacts)". find_contact and draft_email find it as a contact next time (no mark). "forget
+    <address>" removes it; "undo that" does not (not wired: the gateway''s undo is for its own actions). The name is
+    the address: a name from the owner''s words is not taken (the owner can add contacts in config.yaml). Owner check
+    send-card-save-contact-12928d-1. Seam: test_seam_replay.py::test_save_to_contacts_on_the_send_card_marks_it_saved_and_the_card_stays.'
 - id: PR3-01
   title: After a change of mind, the correction run's transcript includes Swift's own bracket, so an address in a
     contact's display name can count as the owner's words ("said").

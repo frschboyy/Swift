@@ -162,7 +162,7 @@ async def find_contact(host: ToolHost, scope: RunScope, args: dict[str, Any]) ->
     query = _normal(raw)
     if not query:
         return ToolResult(False, "Say who to look for, e.g. 'lecturer' or 'Ada Lovelace'.")
-    found = [Contact(k.name, k.email, "config") for k in host.contacts if _matches(query, k)]
+    found = [Contact(k.name, k.email, "config") for k in host.known_contacts() if _matches(query, k)]
     problem = ""
     if host.connector is not None:
         try:
@@ -407,6 +407,17 @@ def own_addresses(scope: RunScope) -> set[str]:
     return said_addresses(scope.said, *scope.answers, *recent)
 
 
+# A contact the owner saved from a send card (swift/saved_contacts.py, CAMP2-03): a record in the memory store.
+SAVED_TEXT = "{} is in my contacts"
+_SAVED = re.compile(r"^(\S+@\S+) is in my contacts$")
+
+
+def saved_contacts(store: Any) -> list[str]:
+    """The addresses the owner saved from a send card (read only: ``ToolHost.memories``)."""
+    records = store.all("memory") if store is not None else []
+    return [m.group(1).lower() for r in records if r.source == "approved" and (m := _SAVED.match(r.text))]
+
+
 def said_source(scope: RunScope, address: str) -> str:
     """``SAID`` for an address in this request's words or the owner's answers, else ``EARLIER`` (PR3-03)."""
     return SAID if address in said_addresses(scope.said, *scope.answers) else EARLIER
@@ -438,9 +449,11 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
         contact = scope.resolved.get(key)
         if contact is None and key in own:
             # Foundation decision 5: an address the owner said or typed for this request, never one a worker read.
-            # The send card marks it as from their words, not their contacts.
-            contact = scope.resolved[key] = Contact(key, key, said_source(scope, key))
-            logger.info("recipient from the owner's words")  # never the address
+            # The send card marks it as from their words, unless it's one of their contacts (CAMP2-03).
+            known = next((k for k in host.known_contacts() if k.email.lower() == key), None)
+            contact = scope.resolved[key] = (Contact(known.name, known.email, "config") if known is not None
+                                             else Contact(key, key, said_source(scope, key)))
+            logger.info("recipient from the owner's words", contact=known is not None)  # never the address
         if contact is None:
             return ToolResult(False, f"{address} isn't a contact Swift has resolved, or an address the owner said "
                               "or typed. Use find_contact first; never type an address yourself.")
@@ -519,6 +532,7 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
         )
 
     names = ", ".join(c.name for c in draft.to) if draft else "?"
+    scope.send_card = draft_id if draft else ""  # Save to contacts checks against it while the card is up (CAMP2-03)
     action = Action(
         tool="send_email",
         targets=draft.to if draft else (),
@@ -871,6 +885,11 @@ class ToolHost:
         self.event_titles: set[str] = set()
         self._titles_at = 0.0
         self._titles_task: asyncio.Task[None] | None = None
+
+    def known_contacts(self) -> list[KnownContact]:
+        """The owner's contacts: ``config.yaml``'s, then those saved from a send card (CAMP2-03); config wins."""
+        mine = {k.email.lower() for k in self.contacts}
+        return [*self.contacts, *(KnownContact(a, a) for a in saved_contacts(self.memories) if a not in mine)]
 
     def written_by(self, scope: RunScope) -> WriteReceipt | None:
         """What ``scope``'s request is writing in an app now, else what it wrote last: "show me" brings that app forward."""

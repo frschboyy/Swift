@@ -30,9 +30,21 @@ test("a recipient from the owner's own words is marked; a contact isn't (foundat
     "ada@example.com (from your words, not in your contacts)");
 });
 
-test("an address from earlier words says so (PR3-03)", () => {
+test("an address from earlier words says so (PR3-03); a saved one says it's in the contacts now (CAMP2-03)", () => {
   assert.equal(recipientText({ name: "ada@x.com", email: "ada@x.com", said: true, earlier: true }),
     "ada@x.com (from your earlier words, not in your contacts)");
+  assert.equal(recipientText({ name: "ada@x.com", email: "ada@x.com", said: true, earlier: true, saved: true }),
+    "ada@x.com (from your words, saved to your contacts)");
+});
+
+test("Save to contacts is offered only for a recipient from the owner's words, until it's saved (CAMP2-03)", () => {
+  const to = [
+    { name: "Ada Lovelace", email: "ada@example.edu" },
+    { name: "bob@x.com", email: "bob@x.com", said: true },
+    { name: "cy@x.com", email: "cy@x.com", said: true, saved: true },
+  ];
+  assert.deepEqual(sendCard("send_email", { to, subject: "s", body: "b" }).save, ["bob@x.com"]);
+  assert.deepEqual(sendCard("calendar_event", { to, subject: "s", body: "b" }).save, []);
 });
 
 test("a question's quote is every line of what it would write, each marked as the worker's (decision 6)", () => {

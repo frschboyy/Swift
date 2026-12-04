@@ -5786,3 +5786,79 @@
   test: null
   note: A wish, not a bug. An edit on the card must make a new draft version (new digest, new card), as Change does
     now. Not before FD-01.
+- id: PR3-01
+  title: After a change of mind, the correction run's transcript includes Swift's own bracket, so an address in a
+    contact's display name can count as the owner's words ("said").
+  source: independent review of PR #3, 2026-12-04 (https://github.com/frschboyy/Swift/pull/3#issuecomment-7397703274), finding 1
+  module: src/swift/session.py
+  area: actions
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: '_fix_offer builds the correction run''s transcript from the owner''s change plus "[Already done...:
+    {title}...]"; for a send the title names the contacts (session.py:4016-4024, 4761-4767, 2728, 4160; exchange.py:86).
+    That transcript is scope.said and Exchange.owner, so RunScope.earlier carries it for 600 s. A People API "other
+    contact" whose display name holds an address passes own_addresses and is marked "from your words". Reviewer''s
+    scratch test passes. Before PR #3 only draft_email in the same run could reach it.'
+  test: null
+  note: Not a send without approval (the level 3 card shows the address), but a wrong mark. Fix - only the owner's
+    change is the transcript; Swift's bracket goes as a context note.
+- id: PR3-02
+  title: An address resolved from the owner's words carries into later runs of the thread with no time limit;
+    own_addresses' 10-minute rule doesn't apply to it.
+  source: independent review of PR #3, 2026-12-04, finding 2
+  module: src/swift/workflows/scope.py
+  area: actions
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: 'find_contact and draft_email store it in scope.resolved with source "said"; carry_from copies resolved
+    into every later run in the thread (scope.py:149), and draft_email checks resolved before own_addresses
+    (tools.py:431-433). "email ada@x.com", then an hour later on that card "email her again", is accepted and marked
+    "said". Reviewer''s scratch test passes.'
+  test: null
+  note: Owner's choice - document it (it matches how contacts carry) or leave SAID entries out of carry_from.
+- id: PR3-03
+  title: The send card's "from your words" mark looks the same for an address from this request and one from up to
+    10 minutes earlier.
+  source: independent review of PR #3, 2026-12-04, finding 3
+  module: src/swift/workflows/tools.py, overlay/src/cardtext.ts
+  area: screen
+  severity: low
+  product_rule: true
+  status: open
+  confidence: confirmed
+  evidence: '"email ada@x.com", then "email Bob" within 10 minutes; if the agent passes ada@x.com the card shows
+    "ada@x.com (from your words)" on a request that named Bob (tools.py:399-405, cardtext.ts:63). Reviewer''s
+    scratch test passes.'
+  test: null
+  note: Reviewer's recommendation - keep the level 3 card with no extra question; mark an address not in this
+    request's words as "from your earlier words". Next small fix after PR #3.
+- id: PR3-04
+  title: With Open in Gmail parked, "put it in Gmail" in the owner's words and the "email isn't connected" offer still
+    run the compose-window fill that fails on the owner's PC (RA-19).
+  source: independent review of PR #3, 2026-12-04, finding 4
+  module: src/swift/workflows/desktop_tools.py
+  area: actions
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: desktop_tools.py:494-501 still fills the compose window on those two paths; check 489 failed at body focus.
+  test: null
+  note: Park the not-connected offer too, or wait for the Edge extension (vision-v3 section 8).
+- id: PR3-05
+  title: ADR-010 and the threat model still describe recipients as find_contact-in-this-run or contacts only, without
+    the owner's-words source, its 10-minute window or carry_from.
+  source: independent review of PR #3, 2026-12-04, finding 5
+  module: docs/decisions/ADR-010-workflows-and-show-me.md
+  area: process
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: ADR-010 lines 56 and 100; docs/threat_model.md has no row for the owner's-words source.
+  test: null
+  note: Update with PR3-02's decision.

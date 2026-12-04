@@ -3642,15 +3642,6 @@ About 6 minutes. Each email goes to **Test Me** (your own address in your contac
 first that Swift is signed in to Google (it finds your contacts); if not, sign in yourself:
 `uv run --group spikes python -m swift.connectors.gmail signin`.
 
-<a id="check-486"></a>**Check 486. "Email …" shows the send card, and Send sends it**
-1. Say "Hey Swift, email Test Me that the meeting is off".
-2. Read the card, then click **Send**.
-
-You should see: no browser and no Gmail compose window open. The card says "Needs your OK" and shows **To** (Test
-Me and the address), **Subject** and the whole email, with the greeting and your name. It offers **Reject**,
-**Change**, **Open in Gmail** and **Send**. After **Send**, the email arrives in Test Me's inbox (check Gmail's Sent
-folder).
-
 <a id="check-487"></a>**Check 487. A long email can be read to its end on the card (O-04)**
 1. Say "Hey Swift, email Test Me a long note about my week, at least four paragraphs".
 2. Scroll the email box on the card to the end, with the mouse wheel or by Tab to the box and the arrow keys.
@@ -3658,15 +3649,6 @@ folder).
 
 You should see: the box says "More below: scroll to read all of it" until you reach the end, and every paragraph
 and your name are there. Nothing is cut. After **Reject**, nothing is sent.
-
-<a id="check-488"></a>**Check 488. A change makes a new card; typing never sends**
-1. Say "Hey Swift, email Test Me that lunch is at one".
-2. On the card, click **Change**, type "change the subject to Lunch moved" and press Enter.
-3. On the new card, type "approve" in the text box and press Enter.
-4. Click **Reject**.
-
-You should see: after step 2, a new card with the subject "Lunch moved" and the same email. After step 3, the card
-stays and says typing doesn't approve; nothing is sent. After step 4, nothing is sent.
 
 <a id="check-489"></a>**Check 489. "Open in Gmail" fills the compose window, and Swift sends nothing**
 1. Say "Hey Swift, email Test Me that the call is moved to Friday".

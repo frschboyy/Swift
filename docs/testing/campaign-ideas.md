@@ -24,3 +24,6 @@
 - 2026-12-03 17:02, check 100 (campaign-1): "sometimes when press hotkey for type, the typing bar doesn't shows, i need to repress it"
 - 2026-12-03 22:57, check 37 (campaign-1): "i said just send it and it opened the approval card, idk if that makes sense - i feel like if that is a feature then I should be able to so the composed email with an approve button on swift"
 - 2026-12-03 23:29, check 484 (campaign-1): "for some reason when i leftclickswift in the tray nothin happens, it just freezes sometimes"
+- 2026-12-04 03:01, check 487 (campaign-2): "I dont see a function to directly edit the draft. Like it gave me a draft and I want to edit it."
+- 2026-12-04 03:01, check 487 (campaign-2): "Or I ask swift to set up an compose/email to test me and it brings up that same interface and I write the email myself (write mode)"
+- 2026-12-04 03:27, check 490 (campaign-2): "sometimes i click the orb or use the type hotkey and the type does not show, i have to try again."

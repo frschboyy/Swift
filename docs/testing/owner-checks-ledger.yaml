@@ -583,3 +583,44 @@ runs:
   campaign: campaign-1
   checks:
     PASS: ['484']
+- date: 2026-12-04 02:34
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 02:34 to 02:52
+  evidence: 486-20261204-0234.txt
+  checks:
+    PASS: ['486']
+- date: 2026-12-04 03:01
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  note: The long email reads to the end, but there's no way to edit the draft directly on the card.
+  checks:
+    ROUGH: ['487']
+- date: 2026-12-04 03:01
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 03:01 to 03:04
+  evidence: 488-20261204-0301.txt
+  checks:
+    PASS: ['488']
+- date: 2026-12-04 03:04
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 03:04 to 03:23
+  evidence: 489-20261204-0304.txt
+  note: Open in Gmail didn't fill the compose window, with the mouse untouched. The log shows the cursor couldn't be placed in the message body (gmail_focus_body, RA-19). Swift sent nothing and said it couldn't fill the window.
+  checks:
+    FAIL: ['489']
+- date: 2026-12-04 03:24
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 03:24 to 03:27
+  evidence: 490-20261204-0324.txt
+  note: 'Typed an email to an address not in contacts: no send card. Swift said it only accepts addresses from contacts or people already emailed and drafted nothing, even after being told it was an exact address. Expected the card with the address marked as from the owner''s words.'
+  checks:
+    FAIL: ['490']

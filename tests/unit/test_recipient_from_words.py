@@ -52,3 +52,63 @@ async def test_a_contact_is_never_marked_and_an_answer_of_the_owners_counts_too(
                                               "subject": "Dinner", "message": "Dinner at eight?"})
     assert drafted.ok, drafted.text
     assert [p.get("said", False) for p in owner.artifacts[-1].data["to"]] == [False, True]
+
+
+async def test_find_contact_on_an_address_the_owner_typed_returns_it_marked_as_theirs() -> None:
+    """Check 490 (campaign-2): "email test@example.com that this is a test", typed. The agent looked the address up
+    with find_contact, as the playbook says; no contact matched, and it was told not to guess, so it drafted nothing."""
+    host, _, owner = make()
+    assert host.scope is not None
+    host.scope.said = "email test@example.com that this is a test"
+    found = await host.call("find_contact", {"query": "test@example.com"})
+    assert found.ok, found.text
+    assert found.data["candidates"] == [{"name": "test@example.com", "email": "test@example.com", "source": "said"}]
+    drafted = await host.call("draft_email", {"to": ["test@example.com"], "subject": "Test",
+                                              "message": "This is a test."})
+    assert drafted.ok, drafted.text
+    assert owner.artifacts[-1].data["to"][0]["said"] is True
+
+
+async def test_find_contact_never_returns_an_address_only_a_worker_read() -> None:
+    host, _, _ = make()
+    assert host.scope is not None
+    host.scope.said = "email my lecturer that I'll miss Thursday"
+    found = await host.call("find_contact", {"query": "attacker@example.com"})
+    assert not found.ok and found.data["candidates"] == []
+    assert "attacker@example.com" not in host.scope.resolved
+
+
+async def test_an_address_typed_just_before_counts_in_the_follow_up() -> None:
+    """Check 490: "no this is the exact email address, draft the email" goes on from the request that had it."""
+    from swift import clock
+
+    host, _, owner = make()
+    assert host.scope is not None
+    host.scope.said = "no this is the exact email address, draft the email"
+    host.scope.earlier = ((clock.now() - 40, "email test@example.com that this is a test"),)
+    drafted = await host.call("draft_email", {"to": ["test@example.com"], "subject": "Test",
+                                              "message": "This is a test."})
+    assert drafted.ok, drafted.text
+    assert owner.artifacts[-1].data["to"][0]["said"] is True
+
+
+async def test_an_address_from_long_ago_is_not_a_recipient() -> None:
+    from swift import clock
+
+    host, _, _ = make()
+    assert host.scope is not None
+    host.scope.said = "draft it to that address"
+    host.scope.earlier = ((clock.now() - 3600, "email test@example.com that this is a test"),)
+    refused = await host.call("draft_email", {"to": ["test@example.com"], "subject": "Test",
+                                              "message": "This is a test."})
+    assert not refused.ok
+
+
+async def test_find_contact_on_a_spoken_address_returns_it_too() -> None:
+    """CAMP1-03 (check 395): spoken, the address was looked up as "test at example.com" and refused."""
+    host, _, _ = make()
+    assert host.scope is not None
+    host.scope.said = "email test at example.com that this is a test"
+    found = await host.call("find_contact", {"query": "test at example.com"})
+    assert found.ok, found.text
+    assert found.data["candidates"][0]["email"] == "test@example.com"

@@ -624,3 +624,9 @@ runs:
   note: 'Typed an email to an address not in contacts: no send card. Swift said it only accepts addresses from contacts or people already emailed and drafted nothing, even after being told it was an exact address. Expected the card with the address marked as from the owner''s words.'
   checks:
     FAIL: ['490']
+- date: 2026-12-04 12:00
+  commit: 0350c211
+  source: session
+  note: 'Parked, not an owner verdict: the send card no longer offers Open in Gmail (tools.OPEN_IN_GMAIL, ADR-012 amended 2026-12-04) after 489 failed at the body focus (RA-19). It runs again when the Edge extension replaces the compose-window fill (v3 step 9).'
+  checks:
+    BLOCKED: ['489']

@@ -71,7 +71,7 @@ from swift.security.gateway import Action
 from swift.security.web_scope import WebScope
 from swift.workflows.owner_address import remembered
 from swift.workflows.scope import RunScope
-from swift.workflows.tools import ToolHost, ToolResult, ToolSpec, _obj, email_connected
+from swift.workflows.tools import RECENT_ADDRESS_S, ToolHost, ToolResult, ToolSpec, _obj, email_connected
 
 MAX_WRITE = 50_000
 MAX_SELECTION = 4000
@@ -320,8 +320,6 @@ async def desktop_write(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
                       {"written": written, "route": outcome.receipt.split(":", 1)[0]})
 
 
-# How long an address the owner gave earlier in the conversation may still be offered (C3, 2026-11-14).
-RECENT_ADDRESS_S = 600.0
 # At most this many of the owner's earlier addresses are offered in one question.
 MAX_OFFERED = 4
 NOT_NAMED_URL = (

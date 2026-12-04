@@ -476,7 +476,7 @@
   confidence: confirmed
   evidence: styles.css:579-592 .mail-body height 66px, overflow hidden; main.ts:1202 expander only when newlines
     > DRAFT_LINES
-  test: tests/unit/test_seam_replay.py::test_the_send_card_shows_the_whole_email_and_offers_open_in_gmail
+  test: tests/unit/test_seam_replay.py::test_the_send_card_shows_the_whole_email_and_no_open_in_gmail
   note: ab09f51 made the card scroll, not the draft box. The handoff's "confirm with check 137" is optimistic; the
     code still clips a long two-paragraph body.
     Rechecked 2026-11-28, still reproduces, styles.css:1617-1619 the stage mail-body is 3 lines high and
@@ -5660,7 +5660,8 @@
   test: null
   note: 'Recipients from the owner''s own words are allowed (foundation decision 5), so spoken "at"/"dot" should
     become an address in the owner''s words. Also check the card shows the To line and its mark (may be O-04''s
-    short card).'
+    short card). 2026-12-04: likely the same cause as CAMP2-01 (find_contact refused an address the owner gave);
+    its fix returns a spoken one too (test_find_contact_on_a_spoken_address_returns_it_too). Re-run check 395.'
 - id: CAMP1-04
   title: A follow-up's answer card is missing its time line, and background speech ("Mm yeah") in the follow-up
     window was taken as a follow-up and ended as an error.
@@ -5714,7 +5715,9 @@
   evidence: 'Owner: "sometimes when press hotkey for type, the typing bar doesn''t shows, i need to repress it." Not
     reproduced; how often is unknown.'
   test: null
-  note: null
+  note: 'Seen again in campaign-2 (note at check 490, 2026-12-04): "sometimes i click the orb or use the type hotkey
+    and the type does not show, i have to try again." So the orb click too, not only the hotkey. Still not
+    reproduced.'
 - id: CAMP1-08
   title: Left-clicking Swift in the tray sometimes does nothing or freezes.
   source: owner, core-path campaign campaign-1, note at check 484, 2026-12-03
@@ -5742,3 +5745,44 @@
     shown either way.'
   test: null
   note: Re-run check 485 with a pause after locking before calling it a Swift bug.
+- id: CAMP2-01
+  title: An email to an address the owner typed, not in their contacts, got no send card; Swift said it takes only
+    contacts, even after "it's the exact address".
+  source: owner, core-path campaign campaign-2, check 490 (FAIL), 2026-12-04
+  module: src/swift/workflows/tools.py
+  area: actions
+  severity: high
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'Check 490, 03:24-03:26, typed "email test@example.com that this is a test" (twice), then "no this is
+    the exact email address, draft the email". Each run published only a recipient artifact (find_contact) and
+    ended with no draft. find_contact had no case for an address: no contact matched, and its result said
+    "Don''t guess an address", which the playbook, the system prompt and its own description ("the only way to get
+    an address") all backed, so the agent never called draft_email, which already accepted it. In the follow-up,
+    draft_email would have refused it too: it read only this request''s words and answers, not the request just
+    before (RunScope.earlier). Reproduced with the fakes.'
+  test: tests/unit/test_recipient_from_words.py::test_find_contact_on_an_address_the_owner_typed_returns_it_marked_as_theirs,
+    tests/unit/test_recipient_from_words.py::test_an_address_typed_just_before_counts_in_the_follow_up
+  note: 'Fixed 2026-12-04 (claude/fix-490-hide-gmail-7755a4, root fix). tools.own_addresses is the one reading of
+    the owner''s addresses: this request, their answers, and their words earlier in the conversation in the last
+    RECENT_ADDRESS_S (600 s, as for a web address). find_contact returns such an address as theirs (source "said",
+    resolved), and draft_email takes it; the playbook, the system prompt and find_contact''s description say so.
+    An address only a worker read is still refused (test_find_contact_never_returns_an_address_only_a_worker_read).
+    The send card stays its own level 3 card with the "from your words" mark. Product rule: needs another
+    author''s review. Not verified with the real model; re-run check 490 (and 395 spoken).'
+- id: CAMP2-02
+  title: The owner can't edit the draft directly on the send card (or write an email themselves on it).
+  source: owner, core-path campaign campaign-2, check 487 (ROUGH), 2026-12-04
+  module: overlay/src/main.ts
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 487: the long email reads to the end (O-04), but "I dont see a function to directly edit the
+    draft." Also: "I ask swift to set up a compose/email ... and I write the email myself (write mode)."
+    campaign-ideas.md, 2026-12-04 03:01.'
+  test: null
+  note: A wish, not a bug. An edit on the card must make a new draft version (new digest, new card), as Change does
+    now. Not before FD-01.

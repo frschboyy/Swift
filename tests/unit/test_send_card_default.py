@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from test_desktop import make as desktop_make
 from test_workflows import LECTURER, Owner
 
@@ -15,6 +17,7 @@ from swift.desktop.fake import FakeDesktop
 from swift.dialogue import Answer
 from swift.security.gateway import Action, ActionGateway
 from swift.security.journal import Journal
+from swift.workflows import tools
 from swift.workflows.scope import Grant
 from swift.workflows.tools import ToolHost
 from swift.workflows.toolset import ALL_TOOLS
@@ -22,6 +25,12 @@ from swift.workflows.toolset import ALL_TOOLS
 SAID = "email my lecturer that I'll miss Thursday"
 EMAIL_GRANT = Grant("email-draft", frozenset({"find_contact", "draft_email", "send_email", "fill_in_email"}),
                     frozenset({"email.find_contact", "email.draft", "email.send", "email.fill_in"}))
+
+
+@pytest.fixture(autouse=True)
+def open_in_gmail(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The compose path stays built and tested while Open in Gmail is parked (``OPEN_IN_GMAIL``, check 489)."""
+    monkeypatch.setattr(tools, "OPEN_IN_GMAIL", True)
 
 
 class Unsigned(FakeMailConnector):
@@ -251,3 +260,14 @@ async def test_open_in_gmail_isnt_offered_when_the_email_app_isnt_gmail() -> Non
     host, _, _, owner = make()
     await drafted(host)
     assert "gmail" not in owner.artifacts[-1].data  # Gmail: offered
+
+
+async def test_open_in_gmail_is_parked_so_the_card_never_offers_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check 489 failed again on the real PC (the body focus, RA-19): no Open in Gmail on the card until the Edge
+    extension replaces the compose-window fill (ADR-012, amended 2026-12-04). A crafted "compose" fills nothing."""
+    monkeypatch.setattr(tools, "OPEN_IN_GMAIL", False)
+    host, mail, desktop, owner = make(decision="compose")
+    draft_id = await drafted(host)
+    assert owner.artifacts[-1].data.get("gmail") is False  # the card draws no Open in Gmail (cardtext.sendCard)
+    result = await host.call("send_email", {"draft_id": draft_id})
+    assert not result.ok and desktop.filled == [] and mail.sent == []

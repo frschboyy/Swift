@@ -4112,7 +4112,7 @@
     present, in front). Anything else said goes the same way as said hands-free (a new request sets the question
     aside). intake.approves and its table are unchanged.'
   test: tests/unit/test_seam_replay.py::test_a_held_answer_answers_swifts_own_question
-  note: 'Fix label: root. Also tests/unit/test_seam_replay.py::test_a_held_new_request_on_swifts_question_sets_it_aside_as_said_hands_free.
+  note: 'Fix label: root (commit 3816524b). Also tests/unit/test_seam_replay.py::test_a_held_new_request_on_swifts_question_sets_it_aside_as_said_hands_free.
     Product-rule fix: needs a review by someone other than its author. Verified with the fakes and the seam
     replay (at rest and beside a run, yes and no); not run on the real PC: owner check 393 re-pointed. Not checked:
     the hotkey on a worker''s (run''s) question, which this door doesn''t take (q.own only).

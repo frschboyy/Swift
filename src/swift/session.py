@@ -155,7 +155,7 @@ from swift.attention import Attention, wait_answer
 from swift.audio.recorder import MAX_SECONDS, SAMPLE_RATE, MicError, Recorder, save_wav
 from swift.connectors.base import ConnectorError
 from swift.desktop.base import Desktop, DesktopContext
-from swift import intake, onscreen
+from swift import held_answer, intake, onscreen
 from swift.dialogue import Answer, Dialogue, Question, Turn, elide, reask_text
 from swift.dialogue import resolve as resolve_answer
 from swift.drawn import Drawn
@@ -1759,6 +1759,12 @@ class Session:
                 self._released = asyncio.Event()
                 await self._signal_heard("ptt")
                 self._hold_voice(self._answer_by_voice(open_request, self._ptt_held))
+            elif (q := self.dialogue.pending) is not None and q.own and self._on_screen(q):
+                # Swift's own question in front: the hotkey is a gesture (foundation decision 3), so its
+                # words answer it, not a new request that hides it (FD-01, check 393).
+                self._released = asyncio.Event()
+                await self._signal_heard("ptt")
+                self._hold_voice(held_answer.answer(self, q, UserFacingError))
             elif self.state == "working" and self._active is not None:
                 self._released = asyncio.Event()
                 await self._signal_heard("ptt")
@@ -3473,14 +3479,7 @@ class Session:
                        free_text=q.expects_free_text)
         capture: dict[str, Any] = {"id": f"answer-{q.id}"}
         released = self._released = asyncio.Event()
-        run = q.owner if q.owner is not None else self._focus or self._none
-
-        async def phase(name: str, text: str = "") -> None:
-            if name == "transcribing":
-                with self._as(run):
-                    await self._send(outbound("ask", **q.as_message(), run_id=self._run_id(), open=True,
-                                              phase="heard", seconds=0))
-
+        run, phase = held_answer.heard_phase(self, q)
         try:
             with self._as(run):
                 said = await self._capture_voice(capture, phase, auto=auto)

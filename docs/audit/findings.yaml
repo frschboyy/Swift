@@ -4098,14 +4098,25 @@
   area: actions
   severity: high
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: 'Seen with the fakes: _lane() + _wifi(), then ptt down, "yes", ptt up: the log says "question out of
     view: its countdown paused", then "next request recorded", and the result is "There''s nothing waiting for
     approval."; intake.approves is never called. Same with a run beside it. Decision 3 makes the hotkey a gesture,
-    so it should approve level 1.'
-  test: null
-  note: 'Not fixed here: out of scope for 1/3/10, since there is no hotkey door into _take_answer for Swift''s
+    so it should approve level 1.
+    Cause (proven, 2026-12-04): Session._start_voice had hotkey doors for a confirm card (_answer_by_voice) and a
+    working run (_midrun_by_voice), none for Swift''s own question; the press fell to the "next request recorded"
+    branch, whose new run took the front, so the question went out of view and _take_answer refused it.
+    Root fix: a door for Swift''s own question on screen (q.own and _on_screen): held_answer.answer (new module) records with the
+    hotkey and hands the words to _take_answer(source="voice"), so intake.approves decides as a gesture (level 1,
+    present, in front). Anything else said goes the same way as said hands-free (a new request sets the question
+    aside). intake.approves and its table are unchanged.'
+  test: tests/unit/test_seam_replay.py::test_a_held_answer_answers_swifts_own_question
+  note: 'Fix label: root. Also tests/unit/test_seam_replay.py::test_a_held_new_request_on_swifts_question_sets_it_aside_as_said_hands_free.
+    Product-rule fix: needs a review by someone other than its author. Verified with the fakes and the seam
+    replay (at rest and beside a run, yes and no); not run on the real PC: owner check 393 re-pointed. Not checked:
+    the hotkey on a worker''s (run''s) question, which this door doesn''t take (q.own only).
+    Before: Not fixed here: out of scope for 1/3/10, since there is no hotkey door into _take_answer for Swift''s
     question to route through approves. Needs a decision on whether the hotkey answers a question on screen or
     starts a request. Clicking Yes and saying yes hands-free both work.
     Rechecked 2026-11-28, not replayed today; whether _hold_voice (session.py:3456) now routes a held yes to

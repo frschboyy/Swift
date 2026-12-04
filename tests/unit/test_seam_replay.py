@@ -2302,3 +2302,43 @@ async def test_the_send_card_shows_the_whole_email_and_no_open_in_gmail() -> Non
     assert card["to"].startswith("Dr Ada Lovelace <") and card["subject"] == "Thursday"
     assert long in card["body"] and card["body"].startswith("Hello Dr Lovelace,")  # every paragraph reaches the card
     await finish_all(session, agent)
+
+
+async def _held(session: Any, stt: Any, text: str) -> None:
+    """The hotkey held while ``text`` is said: a gesture (foundation decision 3)."""
+    stt.text = text
+    await session.handle(Message("ptt", {"state": "down"}))
+    await asyncio.sleep(0)
+    await session.handle(Message("ptt", {"state": "up"}))
+
+
+@pytest.mark.parametrize(("answer", "off"), [("yes", True), ("no", False)])
+@pytest.mark.parametrize("beside", [False, True])
+async def test_a_held_answer_answers_swifts_own_question(answer: str, off: bool, beside: bool) -> None:
+    # FD-01 (check 393, FAIL): the held "yes" hid the question and ran as a new request.
+    session, out, agent, stt, control, _sched = _lane()
+    await (_beside(session, out, agent, stt) if beside else _wifi(session, out, stt))
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    before = len(agent.requests)
+    await _held(session, stt, answer)
+    await until(lambda: session.dialogue.pending is None)
+    await asyncio.sleep(0.2)
+    assert control.radio_state["wifi"] is (not off)
+    assert len(agent.requests) == before
+    assert not any("nothing waiting" in str(m.data) for m in out.messages)
+    agree(session, out)
+    await finish_all(session, agent)
+
+
+async def test_a_held_new_request_on_swifts_question_sets_it_aside_as_said_hands_free() -> None:
+    # FD-01: only the answer path changed; a new request held on the question still runs, the question to the stack.
+    session, out, agent, stt, control, _sched = _lane()
+    await _wifi(session, out, stt)
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    await _held(session, stt, "write a haiku about tea")
+    await until(lambda: len(agent.requests) == 1)
+    await asyncio.sleep(0.2)
+    assert session.dialogue.pending is None and control.radio_state["wifi"] is True
+    assert [i["kind"] for i in out.last("stack")["items"]] == ["parked"]
+    agree(session, out)
+    await finish_all(session, agent)

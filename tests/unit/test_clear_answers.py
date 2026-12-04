@@ -146,6 +146,8 @@ async def test_the_answer_in_front_is_forgotten_and_comes_back_only_if_the_owner
     assert await reply(t, await tray(t), "approve") == "Cleared 1 kept answer."
     await ask(t, "coffee")
     assert titles(path) == ["research the history of coffee"]
+    t[0]._gone.append(front)  # as _set_focus or _forget_row move it off screen later
+    assert front not in t[0]._gone  # so "stop the tea one" can't name it (REV-KEPT-1)
     assert "tea" not in json.dumps([i.as_message() for i in recent.history(t[0])])
     if front in t[0]._runs:
         await act(t, "recent:a-1", "pin")
@@ -181,7 +183,7 @@ async def test_with_nothing_kept_it_says_so_and_a_set_aside_file_can_be_cleared(
     bad.write_text("SECRET")
     t = boot(path)
     rid = await tray(t)
-    assert rid and t[1].last("confirm.request")["title"] == "Empty History?"
+    assert rid and t[1].last("confirm.request")["title"] == "Delete answers Swift couldn't read?"  # REVKF-2
     await reply(t, rid, "approve")
     assert not bad.exists()
 

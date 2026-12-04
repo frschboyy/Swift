@@ -209,7 +209,7 @@ from swift.system.scheduler import Item
 from swift.demo_listening import fake_listening
 from swift.workflows.artifacts import Artifact, ArtifactStore, last_proposal
 from swift.workflows.library import Library, Match, is_question, refresh_now
-from swift.workflows.scope import Decision, Grant, RunScope, note_refusal, with_system
+from swift.workflows.scope import COMPOSE, Decision, Grant, RunScope, note_refusal, with_system
 from swift.workflows.tools import CURRENT as CURRENT_SCOPE
 from swift.workflows.tools import ToolHost
 
@@ -869,7 +869,7 @@ class Session:
         # An answer that asked something, parked if nothing is said before its timer fires.
         self._question: tuple[Parked, asyncio.TimerHandle] | None = None
         self._swift_ids = count(1)
-        self._swift_pending: dict[str, asyncio.Future[bool | str]] = {}
+        self._swift_pending: dict[str, asyncio.Future[bool | str | object]] = {}
         self._hearing = False
         # An utterance that came while the last was being transcribed: it is heard next (D-09).
         self._next_heard: tuple[Any, float, bool] | None = None
@@ -1605,6 +1605,8 @@ class Session:
                     await self.on_recordings(msg.data)
             case "retry":
                 await self._start_retry(retrying.resume_from(msg.data))  # §8.3: "Try again from step N"
+            case "confirm.reply" if msg.data["decision"] == "compose":  # "Open in Gmail": never an approval
+                await self._revise(msg.data["request_id"], COMPOSE)
             case "confirm.reply":
                 await self._confirm_reply(msg.data["request_id"], msg.data["decision"] == "approve")
             case "view":
@@ -1944,7 +1946,7 @@ class Session:
         finally:
             self._hearing = False
             self._heard_at = clock.now()
-        if self.listening_paused:
+        if self._deaf():
             # The screen locked (or the PC slept) while this was transcribed: nothing heard by the open
             # microphone acts while locked (threat model T7; audit 2026-10, A-09).
             self.wake_stats["paused_drop"] += 1
@@ -1978,7 +1980,7 @@ class Session:
     def _deaf(self) -> bool:
         """Nothing heard may act now (threat model T7): checked where heard speech acts, not only where it
         enters, since a held utterance or a recorded answer arrives after the lock (seams audit T-07)."""
-        return self.listening_paused or self.hands_free_blocked or (self.locked_now is not None and self.locked_now())
+        return not intake.hears(locked=onscreen.locked(self), paused=self.listening_paused or self.hands_free_blocked)
 
     def _drop_heard(self) -> None:
         """The screen locked: forget what was heard and not yet acted on, and end what the open
@@ -3515,7 +3517,7 @@ class Session:
         match turn.action:
             case "answered" | "cancelled":
                 if q.approval and turn.action == "answered" and turn.answer.kind in ("yes", "choice") and not (verdict := intake.approves(
-                    source, named=named or turn.answer.named, level=1, in_front=self._on_screen(q),
+                    source, named=named or turn.answer.named, level=1, in_front=self._on_screen(q), present=onscreen.present(self, source),
                 )).allowed:
                     await refused.question(self, q, verdict, TYPED_YES_HINT)  # typed hint, or it comes to the front
                     return True
@@ -3531,7 +3533,7 @@ class Session:
                 await self._reask(q)
             case "wait":
                 await self._reask(q, f"Okay, take your time. {q.text}")  # the question stays (D-02)
-            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record, in_front=self._on_screen(q))):
+            case "elsewhere" if not turn.answer.dropped and (again := restated(text, q, source, named, record, in_front=self._on_screen(q), present=onscreen.present(self, source))):
                 if again == "yes":  # the request said again (A7, check 204; the owner's A+B of 2026-11-14)
                     self._settle(q, Answer("yes", named=named))
                 else:
@@ -3882,8 +3884,8 @@ class Session:
 
     def _fix_refused(self, offered: str | None, on_card: str | None, source: str, *, named: bool) -> str | None:
         """Why a yes from ``source`` can't take the correction offered on ``offered``'s card, or None if it can."""
-        verdict = intake.approves(source, named=named, level=1, in_front=offered == on_card and onscreen.present(self))
-        return None if verdict.allowed else FIX_HIDDEN_HINT if verdict.reason == "not_in_front" else TYPED_YES_HINT
+        verdict = intake.approves(source, named=named, level=1, in_front=offered == on_card, present=onscreen.present(self, source))
+        return None if verdict.allowed else FIX_HIDDEN_HINT if verdict.reason in ("not_in_front", "not_present") else TYPED_YES_HINT
 
     def _answer_fix(
         self, decision: Route, fix: tuple[str, str | None, float] | None, record: dict[str, Any], run: Run, said: str,
@@ -4206,7 +4208,7 @@ class Session:
     async def _swift_confirm(self, title: str, detail: str, tool: str, artifact_id: str | None, because: str = "") -> Decision:
         """The gateway's confirm card: shown, answered and timed out like a provider's."""
         request_id = f"swift:{next(self._swift_ids)}"
-        future: asyncio.Future[bool | str] = asyncio.get_running_loop().create_future()
+        future: asyncio.Future[bool | str | object] = asyncio.get_running_loop().create_future()
         self._swift_pending[request_id] = future
         self._confirm_ids.add(request_id)
         self._confirm_titles[request_id] = title
@@ -4232,23 +4234,21 @@ class Session:
                 # Behind another card: its countdown starts when it's on screen (ADR-013 §5.2).
                 await asyncio.wait({future, asyncio.ensure_future(shown.wait())}, return_when=asyncio.FIRST_COMPLETED)
             answer = await wait_answer(self.attention, request_id, future, self.confirm_timeout_s)
-            if isinstance(answer, str):
-                decision = "revise"
-                if self._scope is not None:
-                    self._scope.feedback = answer
-            else:
-                decision = "approve" if answer else "reject"
+            decision = ("compose" if answer is COMPOSE and tool == "send_email" else "revise" if isinstance(answer, str) else "approve" if answer is True else "reject")  # compose elsewhere: a no
+            if decision == "revise" and self._scope is not None:
+                self._scope.feedback = answer
         except TimeoutError:
             decision = "no_answer"
         finally:
             self._swift_pending.pop(request_id, None)
             self._confirm_ids.discard(request_id)
             await self._card_done(request_id)
-        if decision == "revise":
-            # The run goes on: the provider applies the change and shows a new card.
+        if decision in ("revise", "compose"):
+            # The run goes on: the provider applies the change and shows a new card, or Swift fills in Gmail.
             if self._active is not None:
                 await self._set_state("working", run_id=run_id, agent=self._agent())
-            await self._swift_step(f"Changing it: {_clip(answer, 60)}", "editing", None)  # type: ignore[arg-type]
+            if decision == "revise":
+                await self._swift_step(f"Changing it: {_clip(answer, 60)}", "editing", None)  # type: ignore[arg-type]
             return decision
         if decision != "approve":
             self._swift_declined = title
@@ -4685,7 +4685,7 @@ class Session:
             return
         decision, held = (self.router or default_router)(text), entry.pop("held", None)  # a refused yes ends "say it again"
         if decision.route == "control" and decision.action == "approve" and not (
-                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=onscreen.card(self, request_id, said_at=said_at))).allowed:
+                verdict := intake.approves(source, named=named, level=intake.CARD, in_front=onscreen.card(self, request_id, said_at=said_at), present=onscreen.present(self, source))).allowed:
             logger.info("approval refused", reason=verdict.reason, source=source)  # RCS-01: a card not on screen and in front
             await phase("hint", refused.card_hint(verdict.reason, TYPED_APPROVE_HINT, HANDS_FREE_APPROVE_HINT))
             return
@@ -4766,18 +4766,18 @@ class Session:
 
         self._launch(record, capture, self.executor, self.executor.start, title=after.title)
 
-    async def _revise(self, request_id: str, text: str) -> None:
-        """A change asked for on Swift's own confirm card: the run goes on with the owner's words."""
+    async def _revise(self, request_id: str, text: str | object) -> None:
+        """A change asked for on Swift's own confirm card: the run goes on with the owner's words; or ``COMPOSE``,
+        "Open in Gmail" clicked on its send card (ADR-012 Q3): not sent, and the gateway hands the draft to Gmail."""
         future = self._swift_pending.get(request_id)
         if future is None or future.done():
             return
         if (owner := self._owner_of(request_id)) is not None:
             owner.confirm_ids.discard(request_id)
-        if (entry := self._approval(request_id)) is not None:
-            entry["decision"] = "revise"
+        if (entry := self._approval(request_id)) is not None:  # the words themselves are in "heard", like any voice answer
+            entry.update({"decision": "revise", "change_chars": len(text)} if isinstance(text, str) else {"decision": "compose", "source": "click"})
             entry["answered_ms"] = int((clock.now() - self._run_started) * 1000) if self._run_started else None
-            entry["change_chars"] = len(text)  # the words themselves are in "heard", like any voice answer
-        logger.info("owner asked for a change on the card")
+        logger.info("owner asked for a change on the card" if isinstance(text, str) else "owner chose Open in Gmail on the card")
         future.set_result(text)
 
     def _approval_doubt(self, heard: Transcription | None) -> str | None:

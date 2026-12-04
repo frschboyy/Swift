@@ -5828,14 +5828,17 @@
   area: screen
   severity: low
   product_rule: true
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: '"email ada@x.com", then "email Bob" within 10 minutes; if the agent passes ada@x.com the card shows
     "ada@x.com (from your words)" on a request that named Bob (tools.py:399-405, cardtext.ts:63). Reviewer''s
     scratch test passes.'
-  test: null
-  note: Reviewer's recommendation - keep the level 3 card with no extra question; mark an address not in this
-    request's words as "from your earlier words". Next small fix after PR #3.
+  test: tests/unit/test_recipient_from_words.py::test_an_address_from_earlier_words_is_marked_as_earlier
+  note: 'Fixed 2026-12-04 (claude/send-card-save-contact, root fix), as the reviewer recommended (keep the level 3
+    card with no extra question; mark an address not in this request''s words as from earlier words): tools.said_source gives
+    EARLIER for an address in RunScope.earlier but not in this request''s words or answers; the draft''s To carries
+    "earlier": true and cardtext shows "(from your earlier words, not in your contacts)". The card stays level 3,
+    with no extra question.'
 - id: PR3-04
   title: With Open in Gmail parked, "put it in Gmail" in the owner's words and the "email isn't connected" offer still
     run the compose-window fill that fails on the owner's PC (RA-19).

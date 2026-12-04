@@ -56,11 +56,13 @@ export const quoteLines = (quote: string): CardLine[] => (quote ? quote.split("\
 // Foundation decision 5: a recipient the owner gave by address, in their own words, is marked on the send card,
 // so an address that isn't a contact never passes as one.
 export const SAID_MARK = "from your words, not in your contacts";
+// PR3-03: an address from the owner's words earlier in the conversation, not this request's.
+export const EARLIER_MARK = "from your earlier words, not in your contacts";
 
 /** A recipient as the card shows it: "Ada Lovelace <ada@example.edu>", or the address, with the mark if any. */
 export function recipientText(p: Person): string {
   const who = p.name && p.name !== p.email ? `${p.name} <${p.email}>` : p.email;
-  return p.said ? `${who} (${SAID_MARK})` : who;
+  return p.said ? `${who} (${p.earlier ? EARLIER_MARK : SAID_MARK})` : who;
 }
 
 // ADR-012 Q3 (amended 2026-12-04): Swift's own send card is the default way an email goes. It shows the To line

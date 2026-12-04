@@ -175,7 +175,7 @@ async def find_contact(host: ToolHost, scope: RunScope, args: dict[str, Any]) ->
         # Check 490: an address the owner said or typed, looked up as the playbook says. It's theirs: a recipient,
         # marked on the send card as from their words (foundation decision 5). Never one only a worker read.
         address = next(iter(typed))
-        contact = scope.resolved[address] = Contact(address, address, SAID)
+        contact = scope.resolved[address] = Contact(address, address, said_source(scope, address))
         logger.info("recipient from the owner's words")  # never the address
         await scope.publish("recipient", "recipient", "resolving", f"Looking up “{raw}”",
                             {"query": raw, "candidates": [contact.as_dict()], "chosen": 0})
@@ -381,6 +381,8 @@ _SPOKEN_AT = re.compile(r"\b([\w.+-]+)\s+at\s+((?:[\w-]+\.)+[a-z]{2,24})\b", re.
 _ADDRESS = re.compile(r"[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,24}\b", re.IGNORECASE)
 # The source of a recipient taken from the owner's own words: the send card marks it (foundation decision 5).
 SAID = "said"
+# The same, from the owner's words earlier in the conversation, not this request's (PR3-03): marked as earlier words.
+EARLIER = "said_earlier"
 
 
 def said_addresses(*texts: str) -> set[str]:
@@ -403,6 +405,11 @@ def own_addresses(scope: RunScope) -> set[str]:
     now = clock.now()
     recent = [words for heard, words in scope.earlier if now - heard <= RECENT_ADDRESS_S]
     return said_addresses(scope.said, *scope.answers, *recent)
+
+
+def said_source(scope: RunScope, address: str) -> str:
+    """``SAID`` for an address in this request's words or the owner's answers, else ``EARLIER`` (PR3-03)."""
+    return SAID if address in said_addresses(scope.said, *scope.answers) else EARLIER
 
 
 async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> ToolResult:
@@ -432,7 +439,7 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
         if contact is None and key in own:
             # Foundation decision 5: an address the owner said or typed for this request, never one a worker read.
             # The send card marks it as from their words, not their contacts.
-            contact = scope.resolved[key] = Contact(key, key, SAID)
+            contact = scope.resolved[key] = Contact(key, key, said_source(scope, key))
             logger.info("recipient from the owner's words")  # never the address
         if contact is None:
             return ToolResult(False, f"{address} isn't a contact Swift has resolved, or an address the owner said "
@@ -718,7 +725,8 @@ def gmail_offered(host: ToolHost, scope: RunScope) -> bool:
 
 def _draft_data(draft: Draft, gmail: bool = True) -> dict[str, Any]:
     body = draft.body if len(draft.body) <= SHOWN_BODY else draft.body[:SHOWN_BODY] + "…"
-    to = [{"name": c.name, "email": c.email, **({"said": True} if c.source == SAID else {})} for c in draft.to]
+    to = [{"name": c.name, "email": c.email, **({"said": True} if c.source in (SAID, EARLIER) else {}),
+           **({"earlier": True} if c.source == EARLIER else {})} for c in draft.to]
     # "gmail": false: the send card offers no Open in Gmail (cardtext.sendCard).
     return {"to": to, "subject": draft.subject, "body": body, **({} if gmail else {"gmail": False})}
 

@@ -30,6 +30,11 @@ test("a recipient from the owner's own words is marked; a contact isn't (foundat
     "ada@example.com (from your words, not in your contacts)");
 });
 
+test("an address from earlier words says so (PR3-03)", () => {
+  assert.equal(recipientText({ name: "ada@x.com", email: "ada@x.com", said: true, earlier: true }),
+    "ada@x.com (from your earlier words, not in your contacts)");
+});
+
 test("a question's quote is every line of what it would write, each marked as the worker's (decision 6)", () => {
   const text = `${"a long line ".repeat(40)}\n\nsecond paragraph`;
   const lines = quoteLines(text);

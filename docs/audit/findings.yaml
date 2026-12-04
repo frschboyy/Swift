@@ -5715,7 +5715,9 @@
   evidence: 'Owner: "sometimes when press hotkey for type, the typing bar doesn''t shows, i need to repress it." Not
     reproduced; how often is unknown.'
   test: null
-  note: null
+  note: 'Seen again in campaign-2 (note at check 490, 2026-12-04): "sometimes i click the orb or use the type hotkey
+    and the type does not show, i have to try again." So the orb click too, not only the hotkey. Still not
+    reproduced.'
 - id: CAMP1-08
   title: Left-clicking Swift in the tray sometimes does nothing or freezes.
   source: owner, core-path campaign campaign-1, note at check 484, 2026-12-03
@@ -5769,3 +5771,18 @@
     An address only a worker read is still refused (test_find_contact_never_returns_an_address_only_a_worker_read).
     The send card stays its own level 3 card with the "from your words" mark. Product rule: needs another
     author''s review. Not verified with the real model; re-run check 490 (and 395 spoken).'
+- id: CAMP2-02
+  title: The owner can't edit the draft directly on the send card (or write an email themselves on it).
+  source: owner, core-path campaign campaign-2, check 487 (ROUGH), 2026-12-04
+  module: overlay/src/main.ts
+  area: screen
+  severity: low
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'Check 487: the long email reads to the end (O-04), but "I dont see a function to directly edit the
+    draft." Also: "I ask swift to set up a compose/email ... and I write the email myself (write mode)."
+    campaign-ideas.md, 2026-12-04 03:01.'
+  test: null
+  note: A wish, not a bug. An edit on the card must make a new draft version (new digest, new card), as Change does
+    now. Not before FD-01.

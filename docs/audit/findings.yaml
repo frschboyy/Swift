@@ -476,7 +476,7 @@
   confidence: confirmed
   evidence: styles.css:579-592 .mail-body height 66px, overflow hidden; main.ts:1202 expander only when newlines
     > DRAFT_LINES
-  test: tests/unit/test_seam_replay.py::test_the_send_card_shows_the_whole_email_and_offers_open_in_gmail
+  test: tests/unit/test_seam_replay.py::test_the_send_card_shows_the_whole_email_and_no_open_in_gmail
   note: ab09f51 made the card scroll, not the draft box. The handoff's "confirm with check 137" is optimistic; the
     code still clips a long two-paragraph body.
     Rechecked 2026-11-28, still reproduces, styles.css:1617-1619 the stage mail-body is 3 lines high and

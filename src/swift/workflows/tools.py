@@ -539,8 +539,8 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
 
             d = current()
             if not gmail_offered(host, scope):  # the card offered no Open in Gmail
-                return ToolResult(False, "The email app isn't Gmail, so it wasn't opened there, and nothing was sent.",
-                                  expected=True)
+                return ToolResult(False, "The card didn't offer Open in Gmail, so it wasn't opened there, and nothing "
+                                  "was sent.", expected=True)
             if d is None or d.digest() != outcome.receipt:  # revised while the card was up: not the version shown
                 return ToolResult(False, "The draft changed after the owner saw the card, so it wasn't opened in Gmail "
                                   "and nothing was sent. Show them the new version with send_email.", expected=True)
@@ -699,9 +699,16 @@ def _draft_title(draft: Draft) -> str:
     return "Email to " + ", ".join(c.name for c in draft.to)
 
 
+# Open in Gmail is parked until the planned Edge extension replaces the compose-window fill (ADR-012, amended
+# 2026-12-04): the fill failed at body focus again on the real PC (check 489, RA-19). The compose path stays, tested.
+OPEN_IN_GMAIL = False
+
+
 def gmail_offered(host: ToolHost, scope: RunScope) -> bool:
-    """Whether the send card offers Open in Gmail: the email app is Gmail (the workflow's ``app`` setting), and the
-    owner's own words don't name Outlook (PR #2 review, finding 5)."""
+    """Whether the send card offers Open in Gmail: not while it's parked (``OPEN_IN_GMAIL``); then only when the email
+    app is Gmail (the workflow's ``app`` setting) and the owner's own words don't name Outlook (PR #2 review, finding 5)."""
+    if not OPEN_IN_GMAIL:
+        return False
     package = host.library.packages.get(scope.grant.workflow) if host.library is not None and scope.grant else None
     spec = package.settings.get("app") if package is not None else None
     if spec is not None and str(spec.default).lower() != "gmail":
@@ -759,7 +766,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "send_email",
         "Send a draft: the default way to send an email. Swift shows the owner the whole draft on its own send card "
-        "and sends it only if they approve; they can change it there, or open it in Gmail instead.",
+        "and sends it only if they approve; they can change it there.",
         _obj(["draft_id"], draft_id={"type": "string"}),
         "external", send_email,
     ),

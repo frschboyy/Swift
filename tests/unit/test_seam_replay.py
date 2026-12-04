@@ -2269,9 +2269,10 @@ async def test_ex01_a_change_said_while_the_run_closes_restarts_it_and_the_old_a
     assert "Done a-1." not in shown, shown
 
 
-async def test_the_send_card_shows_the_whole_email_and_offers_open_in_gmail() -> None:
+async def test_the_send_card_shows_the_whole_email_and_no_open_in_gmail() -> None:
     """O-04 and ADR-012 Q3 (amended 2026-12-04): Swift's own send card, the default way an email goes, holds the
-    To line, the subject and every line of a long body (it scrolls, never cut), and offers Open in Gmail."""
+    To line, the subject and every line of a long body (it scrolls, never cut). Open in Gmail is parked (check 489,
+    tools.OPEN_IN_GMAIL): the card doesn't offer it."""
     from test_runs import Agent
     from test_runs import make as session_make
 
@@ -2297,7 +2298,7 @@ async def test_the_send_card_shows_the_whole_email_and_offers_open_in_gmail() ->
     await until(lambda: out.last("confirm.request")["tool"] == "send_email")
     screen = agree(session, out)
     card = screen["sendCard"]
-    assert card is not None and card["openInGmail"] is True
+    assert card is not None and card["openInGmail"] is False
     assert card["to"].startswith("Dr Ada Lovelace <") and card["subject"] == "Thursday"
     assert long in card["body"] and card["body"].startswith("Hello Dr Lovelace,")  # every paragraph reaches the card
     await finish_all(session, agent)

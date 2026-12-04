@@ -3651,6 +3651,7 @@ You should see: the box says "More below: scroll to read all of it" until you re
 and your name are there. Nothing is cut. After **Reject**, nothing is sent.
 
 <a id="check-489"></a>**Check 489. "Open in Gmail" fills the compose window, and Swift sends nothing**
+*Parked (2026-12-04): the card offers no Open in Gmail until the Edge extension replaces the fill (ADR-012). Don't run it.*
 1. Say "Hey Swift, email Test Me that the call is moved to Friday".
 2. Click **Open in Gmail** on the card.
 3. Don't touch the mouse while Swift fills it in. Then close the compose window without sending.

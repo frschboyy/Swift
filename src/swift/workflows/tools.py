@@ -59,6 +59,7 @@ from swift.connectors.base import (
     EmailConnector,
     OutgoingEmail,
 )
+from swift import clock
 from swift.connectors.google import SIGNIN_HINT
 from swift.security.gateway import UNDO_WINDOW_S, Action, ActionGateway
 from swift.security.web_scope import spoken_addresses
@@ -170,6 +171,17 @@ async def find_contact(host: ToolHost, scope: RunScope, args: dict[str, Any]) ->
             logger.info("contacts read failed", code=exc.code, reason=exc.reason)
             problem = f"{exc} {exc.hint}".strip()
     candidates = _unique(found)
+    if not candidates and len(typed := said_addresses(raw) & own_addresses(scope)) == 1:
+        # Check 490: an address the owner said or typed, looked up as the playbook says. It's theirs: a recipient,
+        # marked on the send card as from their words (foundation decision 5). Never one only a worker read.
+        address = next(iter(typed))
+        contact = scope.resolved[address] = Contact(address, address, SAID)
+        logger.info("recipient from the owner's words")  # never the address
+        await scope.publish("recipient", "recipient", "resolving", f"Looking up “{raw}”",
+                            {"query": raw, "candidates": [contact.as_dict()], "chosen": 0})
+        return ToolResult(True, f"{address} isn't in the owner's contacts, but it's an address they gave, so use it "
+                          "with draft_email. The send card shows it as from their words.",
+                          {"candidates": [contact.as_dict()]})
     guessed = False
     if not candidates and host.connector is not None and 2 <= len(names.words(raw)) <= 4:
         # Nobody by the whole name as heard ("Francis Chernu"): each name alone, then those close to all of it.
@@ -380,6 +392,19 @@ def said_addresses(*texts: str) -> set[str]:
     return {a for a in found if _EMAIL.match(a)}
 
 
+# How long an address the owner gave earlier in the conversation still counts as theirs (C3, 2026-11-14).
+RECENT_ADDRESS_S = 600.0
+
+
+def own_addresses(scope: RunScope) -> set[str]:
+    """The addresses in the owner's own words: this request, their answers, and what they said or typed in this
+    conversation in the last ``RECENT_ADDRESS_S`` (``RunScope.earlier``: "no, it's the exact address" goes on from
+    the request that had it, check 490). Never the agent's text or anything a tool read."""
+    now = clock.now()
+    recent = [words for heard, words in scope.earlier if now - heard <= RECENT_ADDRESS_S]
+    return said_addresses(scope.said, *scope.answers, *recent)
+
+
 async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> ToolResult:
     draft_id = str(args.get("draft_id") or "").strip()
     previous = scope.drafts.get(draft_id) if draft_id else None
@@ -400,7 +425,7 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
     if len(message) > MAX_BODY:
         return ToolResult(False, f"The message is too long (over {MAX_BODY} characters).")
     recipients = []
-    own = said_addresses(scope.said, *scope.answers)
+    own = own_addresses(scope)
     for address in addresses:
         key = address.strip().lower()
         contact = scope.resolved.get(key)
@@ -411,7 +436,7 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
             logger.info("recipient from the owner's words")  # never the address
         if contact is None:
             return ToolResult(False, f"{address} isn't a contact Swift has resolved, or an address the owner said "
-                              "in this request. Use find_contact first; never type an address yourself.")
+                              "or typed. Use find_contact first; never type an address yourself.")
         recipients.append(contact)
     signer = await owner_name(host)
     body = compose(tuple(recipients), message, signer)
@@ -706,7 +731,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "find_contact",
         "Look up a person in the owner's contacts ('my lecturer', 'Ada'). Returns name and email. "
-        "The only way to get an address Swift will email.",
+        "The only way to get an address Swift will email; an address the owner said or typed comes back as theirs.",
         _obj(["query"], query={"type": "string", "description": "Who, as the owner said it"}),
         "none", find_contact,
     ),

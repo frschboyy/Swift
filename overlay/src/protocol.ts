@@ -105,7 +105,8 @@ export type CalendarEventData = {
 };
 export type Artifact = { run_id: string; thread_id?: string; id: string; phase: Phase; version: number; title: string; agent?: Agent | null } & (
   // gmail: false when the email app isn't Gmail (no Open in Gmail on the send card).
-  | { kind: "email_draft"; data: { to: Person[]; subject: string; body: string; gmail?: boolean } }
+  // CAMP2-02: write: an empty draft the owner writes on the card; editable: false when the card can't show all of it.
+  | { kind: "email_draft"; data: { to: Person[]; subject: string; body: string; gmail?: boolean; write?: boolean; editable?: boolean } }
   | { kind: "recipient"; data: { query: string; candidates: (Person & { source: string; detail?: string })[]; chosen: number | null } }
   | { kind: "send_status"; data: { state: SendState; draft_id?: string; message_id?: string; reason?: string; app?: string } }
   | { kind: "calendar_event"; data: CalendarEventData }
@@ -153,6 +154,8 @@ export type Inbound =
   // T-08: a confirm card's countdown started or stopped, with the seconds left. The backend is its one
   // clock; the overlay only draws it.
   | { type: "countdown"; data: { request_id: string; left_s: number; running: boolean } }
+  // Done after Edit on the send card wasn't taken (CAMP2-02): why; the edit pane keeps the owner's text and says so.
+  | { type: "draft.edit_refused"; data: { request_id: string; reason: "not_on_card" | "empty" | "too_long" | "unchanged" } }
   // ADR-014 §5: after an answer, one line naming a conversation left unfinished ("continue" picks it up).
   | { type: "resume.offer"; data: { thread_id: string; title: string } }
   // ADR-013 phase B: the request in front, the others as one-line rows, and cards waiting behind the one shown.
@@ -260,6 +263,8 @@ export type Outbound =
   | { type: "confirm.reply"; data: { request_id: string; decision: "approve" | "reject" | "compose" } }
   // "Save to contacts" on Swift's send card, for a recipient from the owner's words (CAMP2-03); never an approval.
   | { type: "contact.save"; data: { request_id: string; email: string } }
+  // Done after Edit on Swift's send card (CAMP2-02): the owner's own subject and body; a new version on a new card, never an approval.
+  | { type: "draft.edit"; data: { request_id: string; subject: string; body: string } }
   | { type: "debug.run"; data: { scenario: Scenario } }
   | { type: "debug.ask"; data: { text: string } }
   | { type: "debug.say"; data: { text: string } }

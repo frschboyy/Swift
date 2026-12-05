@@ -33,7 +33,7 @@ import * as C from "./capsule";
 import * as Card from "./card";
 import { el, hotkeyParts, icon, keepScroll, keys, paintToggle, toggleButton, withKeys } from "./dom";
 import { describeBackendProblem } from "./engine";
-import { cardLines, commandFolded, commandParts, hasMarkedLines, planView, quoteLines, recipientText, sendCard, stepCommands } from "./cardtext";
+import { EDIT_FIRST, EDIT_MOVED, EDIT_REFUSED, cardLines, commandFolded, commandParts, editToSend, hasMarkedLines, planView, quoteLines, recipientText, sendCard, stepCommands, type SendCard } from "./cardtext";
 import * as D from "./deck";
 import { DeckDraw } from "./deckdraw";
 import { BackendClient, type ConnectionStatus } from "./ipc";
@@ -173,6 +173,10 @@ let stackAt: number | null = null;
 let joinedStackAt = 0;
 let stackSelected: string | null = null;
 let typing: Panes.TypeView | null = null;
+// CAMP2-02: the edit pane's text per draft (artifact id), until Done's card arrives or the owner cancels.
+const editKept = new Map<string, { subject: string; body: string }>();
+// renderConfirm is drawing: what it calls doesn't draw it again.
+let drawingConfirm = false;
 let typedDraft = "";
 // The tray menu pane (ADR-017): null while closed.
 let tray: Panes.TrayView | null = null;
@@ -228,7 +232,7 @@ const tail = (text: string, max = 60): string => (text.length <= max ? text : `โ
 function drawCapsule(): void {
   const paused = C.pausedBy(presence);
   const cardOpen = card.classList.contains("card--in") && !card.classList.contains("card--held");
-  const p = C.presence({ state: stageNow(), heard: H.heardVisible(heardNow, stageNow(), Date.now()), quiet: quietNow, speaking, paused, cardOpen, asking: asked !== null, typing: !!typing && !typing.fix });
+  const p = C.presence({ state: stageNow(), heard: H.heardVisible(heardNow, stageNow(), Date.now()), quiet: quietNow, speaking, paused, cardOpen, asking: asked !== null, typing: !!typing && !typing.fix && !typing.edit });
   const elapsed = stageNow() === "working" && runStarted && Date.now() - runStarted > ELAPSED_AFTER_MS ? V.elapsed(runStarted) : "";
   const v = C.view(p, transcriptText, elapsed, paused);
   // A6: with captions on, the speaking pill shows the words being said, and how to hide them.
@@ -458,6 +462,7 @@ const paneSync = new Panes.PaneSync(
       card.classList.remove("card--away");
     }
     typing = null;
+    redrawConfirm();  // an edit pane that couldn't open leaves the card's Send on
     tray = null;
     drawRows();
     drawStackInline();
@@ -570,6 +575,23 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
     case "fix-close":
       closeTyping();
       break;
+    // The edit pane (CAMP2-02): Done sends the owner's subject and body for its card; the backend makes a new version.
+    // The pane's text as it changes: kept per draft, so a closed pane or a new card doesn't lose it (PR #6 review 2, 7).
+    case "edit-draft":
+      if (typing?.edit) editKept.set(typing.edit.draft, { subject: payload.value ?? "", body: payload.text ?? "" });
+      break;
+    // Done: the pane stays, waiting, until the new card arrives (it closes then) or the backend says why not.
+    case "edit-save":
+      if (!typing?.edit) break;
+      editKept.set(typing.edit.draft, { subject: payload.value ?? "", body: payload.text ?? "" });
+      client.send({ type: "draft.edit", data: { request_id: typing.edit.request, subject: payload.value ?? "", body: payload.text ?? "" } });
+      setEdit({ sent: true, note: undefined });
+      break;
+    // Cancel or Esc: the edit is dropped.
+    case "edit-close":
+      if (typing?.edit) editKept.delete(typing.edit.draft);
+      closeTyping();
+      break;
     case "type-tab":
       // "0": typing again puts the keyboard back in the text.
       keyOn = payload.value === "0" ? null : K.step(keyedButtons().map((b) => b.dataset.key!), keyOn, payload.value === "-1" ? -1 : 1);
@@ -595,7 +617,7 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
       }
       typedDraft = payload.text ?? typedDraft;
       pressed.click();
-      closeTyping();
+      if (!typing?.edit) closeTyping();  // Edit turns this box into the edit pane (CAMP2-02)
       break;
     }
     case "live-close":
@@ -718,7 +740,7 @@ function toggleTyping(): void {
       const spec = wanted().find((s) => s.kind === "type");
       if (spec) void paneHost.open(spec).catch(() => { typeFocused = false; });
     };
-    if (typing.fix || !paneWindows) closeTyping();
+    if (typing.fix || typing.edit || !paneWindows) closeTyping();
     else if (!typeFocused) takeKeyboard();
     else {
       // REV-TYPE-01: it had the keyboard, but its window may have gone without a blur (Alt+F4): look before closing.
@@ -763,7 +785,7 @@ const typeContext = (): { ask: string | null; working: boolean } => ({
 
 /** The box's "Typing can't approve" row, and what Enter does, follow the card. */
 function syncTypingNotice(): void {
-  if (!typing || typing.fix) return;
+  if (!typing || typing.fix || typing.edit) return;
   const next = { confirm: confirmOpen(), ...typeContext() };
   if (!!typing.confirm === next.confirm && (typing.ask ?? null) === next.ask && !!typing.working === next.working) return;
   typing = { ...typing, ...next };
@@ -785,6 +807,7 @@ function enterCard(): void {
 
 function closeTyping(): void {
   if (!typing) return;
+  const editing = !!typing.edit;
   typing = null;
   typeFocused = false;
   typingThread = null;
@@ -793,6 +816,7 @@ function closeTyping(): void {
   syncKeyed();
   void syncEscape();
   void syncPanes();
+  if (editing) redrawConfirm();  // its Send comes back
 }
 
 // ---- the keyboard on the card's own buttons (foundation decision 2, keyed.ts) ----------------
@@ -809,7 +833,7 @@ const keyedButtons = (): HTMLButtonElement[] =>
 /** The ring follows the card: drawn again, the same button keeps it; gone (or another card), it's back to
  * the text. The text box says what Enter will press. */
 function syncKeyed(): void {
-  const buttons = typing && !typing.fix ? keyedButtons() : [];  // fix mode: Tab never reaches the card
+  const buttons = typing && !typing.fix && !typing.edit ? keyedButtons() : [];  // fix and edit mode: Tab never reaches the card
   const on = buttons.find((b) => b.dataset.key === keyOn) ?? null;
   keyOn = on?.dataset.key ?? null;
   card.querySelectorAll(".btn--keyed").forEach((b) => b.classList.remove("btn--keyed"));
@@ -1229,6 +1253,58 @@ function openFix(): void {
   syncKeyed();
   void syncEscape();
   void syncPanes();
+}
+
+/** Edit on Swift's send card, or a card for an email the owner writes (CAMP2-02): the text box in edit mode, with the
+ * card's subject and body to change. Done sends ``draft.edit``; the card's own buttons still answer the card. */
+function openEdit(requestId: string, draftId: string, d: SendCard): void {
+  const was = { subject: d.subject, body: d.body };
+  const kept = editKept.get(draftId) ?? was;  // what the owner typed before the pane closed (PR #6 review 7)
+  if (!paneWindows) {
+    // The dev harness has no pane windows: prompts stand in for the edit pane.
+    const subject = window.prompt("Subject", kept.subject);
+    const body = subject === null ? null : window.prompt("Message", kept.body);
+    const out = body === null ? null : editToSend(was, subject ?? "", body);
+    if (out) client.send({ type: "draft.edit", data: { request_id: requestId, ...out } });
+    return;
+  }
+  typing = { kind: "type", draft: "", follows: null, edit: { request: requestId, draft: draftId, to: d.to, was, ...kept, write: d.write } };
+  syncKeyed();
+  void syncEscape();
+  void syncPanes();
+  redrawConfirm();  // its Send goes off while the pane is open (PR #6 review 1)
+}
+
+/** The edit pane's view changed (a note, waiting after Done): with the owner's latest text, so a redraw keeps it. */
+function setEdit(change: Partial<Panes.EditView>): void {
+  const e = typing?.edit;
+  if (!typing || !e) return;
+  typing = { ...typing, edit: { ...e, ...(editKept.get(e.draft) ?? {}), ...change } };
+  void syncPanes();
+}
+
+/** PR #6 review 2: a new send card for the draft being edited. After Done it's the edited version, so the pane closes;
+ * otherwise the card it edited was replaced (a change said on it, the write card asking again): the pane follows the
+ * draft to the new card, with the owner's text. */
+function followEdit(data: Extract<Inbound, { type: "confirm.request" }>["data"], sent: SendCard | null): void {
+  const e = typing?.edit;
+  if (!e || !sent || data.artifact_id !== e.draft || data.request_id === e.request) return;
+  if (e.sent) {
+    editKept.delete(e.draft);
+    closeTyping();
+    return;
+  }
+  setEdit({ request: data.request_id, was: { subject: sent.subject, body: sent.body }, write: sent.write, note: EDIT_MOVED });
+}
+
+/** Done wasn't taken: the pane stays with the owner's text, saying why (PR #6 review 2). */
+function onEditRefused(d: Extract<Inbound, { type: "draft.edit_refused" }>["data"]): void {
+  if (typing?.edit?.request === d.request_id) setEdit({ sent: false, note: EDIT_REFUSED[d.reason] ?? EDIT_REFUSED.not_on_card });
+}
+
+/** The confirm card again, as it is (its Send follows the edit pane); never from inside its own drawing. */
+function redrawConfirm(): void {
+  if (!drawingConfirm && lastConfirm && stageNow() === "confirm") renderConfirm(lastConfirm);
 }
 
 function saveFix(clip: string, heard: string, said: string, kind: string | null): void {
@@ -1772,7 +1848,8 @@ function confirmFacts(data: Extract<Inbound, { type: "confirm.request" }>["data"
     };
     const long = d.body.split("\n").length > DRAFT_LINES;
     // O-04: the whole body, in a box that scrolls, saying so until its end has been read.
-    const mail = el("div", { class: `mail-body${fullDraft ? " mail-body--full" : ""}`, tabindex: "0", role: "document", "aria-label": "The email" }, d.body);
+    const mail = el("div", { class: `mail-body${fullDraft ? " mail-body--full" : ""}`, tabindex: "0", role: "document", "aria-label": "The email" },
+      d.write ? el("span", { class: "mail-empty" }, "Empty: write it in the box beside this card, then press Done.") : d.body);
     return el(
       "dl",
       { class: "facts" },
@@ -1853,6 +1930,15 @@ function moreBelow(box: HTMLElement): HTMLElement {
 }
 
 function renderConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data"]): void {
+  drawingConfirm = true;
+  try {
+    drawConfirm(data);
+  } finally {
+    drawingConfirm = false;
+  }
+}
+
+function drawConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data"]): void {
   const reply = (decision: "approve" | "reject" | "compose") => () => {
     // A stray click just as the card appears isn't an answer (ADR-017: 400 ms).
     if (decision === "approve" && !P.approveReady(pres, Date.now())) return;
@@ -1872,10 +1958,16 @@ function renderConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data
   // Swift's own card (send_email, calendar) shows what it will do (ADR-010 ยง4).
   const shown = data.artifact_id ? artifacts.get(data.artifact_id) : undefined;
   const email = shown?.kind === "email_draft";
-  const gmail = email && sendCard(data.tool, shown.data).openInGmail;
+  const sent = email ? sendCard(data.tool, shown.data) : null;
+  const gmail = sent?.openInGmail;
+  if (!again) followEdit(data, sent);
+  // PR #6 review 1: while its edit pane is open, Send would send the version the owner is changing.
+  const editing = !!sent && typing?.edit?.request === data.request_id;
   const plan = data.facts?.plan;
   // Tab from the text box reaches Approve first, then Reject (decision 2).
   const approve = el("button", { class: "btn btn--warn btn--big", "data-key": `${data.request_id}:approve`, "data-tab": "0", onclick: reply("approve") }, icon("check"), plan ? planView(plan).go : email ? "Send" : "Approve");
+  // CAMP2-02: an empty email the owner writes has nothing to send yet; Done in the edit pane makes the card that asks.
+  if (sent?.write || editing) approve.disabled = true;
   drawCard({
     state: "ok", look: `confirm${plan ? " card--open" : ""}${pres.away ? " card--away" : ""}`, role: "alert",
     lead: el("div", { class: "band", role: "heading", "aria-level": "2" }, icon("shield"), "Needs your OK", el("span", { class: "band-time", "aria-live": "off" })),
@@ -1889,13 +1981,16 @@ function renderConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data
       since !== null ? el("p", { class: "confirm-since" }, `Held while you were away, since ${clock(since)}`) : null,
       confirmFacts(data, shown),
       plan && planView(plan).hint ? el("p", { class: "plan-hint" }, icon("shield"), planView(plan).hint) : null,
+      editing && !sent?.write ? el("p", { class: "plan-hint edit-first" }, icon("edit"), EDIT_FIRST) : null,
       el("p", { class: "voice-hint", "data-request": data.request_id }, ...voiceHint()),
       el(
         "div",
         { class: "confirm-actions" },
         el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:reject`, "data-tab": "1", onclick: reply("reject") }, icon("x"), plan ? "Stop" : "Reject"),
         // "Change" opens the text box, where Enter sends a change; typing never approves.
-        el("button", { class: "btn btn--ghost btn--big", title: "Type what to change (typing never approves)", onclick: () => { if (!typing) toggleTyping(); } }, icon("edit"), "Change"),
+        // CAMP2-02: Edit opens the subject and body to change by hand; Done there shows a new card. Never an approval.
+        sent?.write ? null : el("button", { class: "btn btn--ghost btn--big", title: "Type what to change (typing never approves)", onclick: () => { if (!typing) toggleTyping(); } }, icon("edit"), "Change"),
+        sent?.edit ? el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:edit`, "data-tab": "2", title: "Change the subject and message yourself (it asks again before it sends)", onclick: () => openEdit(data.request_id, data.artifact_id!, sent) }, sent.write ? "Write" : "Edit") : null,
         // ADR-012 Q3: not sent by Swift; it opens in Gmail's compose window for the owner to send there.
         gmail ? el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:compose`, title: "Swift won't send it: you send it from Gmail", onclick: reply("compose") }, "Open in Gmail") : null,
         el("span", { class: "foot-gap" }),
@@ -1908,6 +2003,8 @@ function renderConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data
   // Redrawn while the owner is away (a new draft version): it stays put aside.
   if (pres.held === data.request_id) card.classList.add("card--held");
   tickConfirm();
+  // "I'll write it" (CAMP2-02): the owner asked to type it, so its card opens the edit pane (once, when first shown).
+  if (sent?.write && !again && !typing?.edit) openEdit(data.request_id, data.artifact_id!, sent);
 }
 
 const clock = (ms: number): string => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -2744,6 +2841,9 @@ function onMessage(msg: Inbound): void {
       break;
     case "call.end":
       onCallEnd(msg.data.seconds, msg.data.why ?? "call");
+      break;
+    case "draft.edit_refused":
+      onEditRefused(msg.data);
       break;
     case "countdown":
       pres = P.onCountdown(pres, msg.data.request_id, msg.data.left_s, msg.data.running, Date.now());

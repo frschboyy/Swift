@@ -25,9 +25,12 @@ from swift.workflows.artifacts import Artifact, ArtifactStore, Kind, Phase
 
 # "revise": the owner asked for a change on the card; their words are in ``RunScope.feedback``.
 # "compose": "Open in Gmail" on a send card: not sent; the owner sends it from Gmail's compose window (ADR-012 Q3).
-Decision = Literal["approve", "reject", "no_answer", "revise", "compose"]
+# "edited": the owner edited the draft on its send card (CAMP2-02): a new version, shown on a new card; nothing sent.
+Decision = Literal["approve", "reject", "no_answer", "revise", "compose", "edited"]
 # What a send card's "Open in Gmail" click resolves its wait with (``Session._revise``): neither a yes, a no nor words.
 COMPOSE = object()
+# What a send card's Done after Edit resolves its wait with, once ``tools.edit_draft`` made the new version (CAMP2-02).
+EDITED = object()
 # (title, detail, tool, artifact_id) -> the owner's answer on the confirm card. The gateway adds ``because=`` (Swift's
 # line on why it asks) on a card it shows only because the owner said "ask me about everything" (asking.py).
 Confirmer = Callable[..., Awaitable[Decision]]
@@ -67,6 +70,8 @@ class Draft:
     subject: str
     body: str
     version: int = 1
+    # The owner wrote this body on the send card (CAMP2-02): a revision keeps it verbatim unless it gives a new message.
+    by_owner: bool = False
 
     def digest(self) -> str:
         """What an approval is bound to: recipients, subject and body (threat model T3)."""
@@ -98,6 +103,9 @@ class RunScope:
     # The draft on Swift's latest send card for this request (send_email): Save to contacts saves only its recipients
     # from the owner's words, and only while the session has that card open (swift/saved_contacts.py, CAMP2-03).
     send_card: str = ""
+    # The request id of the send card on screen for ``send_card`` (set by the session as it shows it): an edit on the
+    # card counts only for that card (``tools.edit_draft``, CAMP2-02).
+    send_request: str = ""
     # None: not a workflow run, every tool is available (ADR-010 behaviour).
     grant: Grant | None = None
     step_fn: Stepper | None = None

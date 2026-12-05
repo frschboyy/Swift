@@ -228,7 +228,9 @@ code toward these rules, never away.
   repeat) presses the one reached as its own click (Approve keeps its 400 ms guard, typed words still never
   approve), and the box closes after the press or on Esc, giving the keyboard back to the app. It is the text box's
   exception, not a new one; `overlay/tests/focus.test.ts` checks the only `set_focus` is the text box's and that only
-  the owner's hotkeys, the tray or Change open it. Owner check 429. The backend's typed-yes
+  the owner's hotkeys, the tray or Change open it. One A7 exception (CAMP2-02, PR #6 review 8, accepted): the send
+  card's edit pane is the text box in edit mode; it opens from Edit, and by itself only for the write card the owner
+  just asked for ("I'll write it"). No other card may open it (`focus.test.ts`). Owner check 429. The backend's typed-yes
   hints (`TYPED_YES_HINT`, `TYPED_APPROVE_HINT`) still say only "click … or say"; the text box shows the Tab way.
 - **4:** built: an address not in this request's words is asked about
   ("Open usiu.ac.ke?", level 1, typing never answers it), offering only the owner's own earlier or remembered
@@ -243,7 +245,13 @@ code toward these rules, never away.
   "forget <address>" removes it ("undo that" doesn't). From then on a saved contact resolves through `find_contact`
   without the owner's words, like a contact in `config.yaml` (which wins over it). Calendar invites still take only
   contacts. Owner checks 395, 490 and
-  491.
+  491. Built on a branch (CAMP2-02, claude/send-card-edit): **Edit** on the send card opens the subject and body
+  in Swift's typing box (To isn't editable; an address typed in the body is content, never a recipient). Done sends
+  `draft.edit`, taken only for that request's open send card (`RunScope.send_request`); `tools.edit_draft` makes the
+  draft's next version (new digest), the old card ends unanswered ("edited", never an approval) and a new card asks
+  for the send. "I'll write it" makes an empty draft only when the owner's words say so (`draft_email`
+  `write_myself`); its card can't send (Send off; a yes to it sends nothing). Owner checks send-card-edit-333d08-1
+  and -2.
 - **6:** built: a write into an app (or filling in an email) the owner's words
   didn't clearly ask for is asked about, level 1 (FD-04), showing every character a yes writes, marked as the
   worker's (FD-05). `owner_asked_to_write` still decides between level 0 and 1 by pattern, but since

@@ -521,6 +521,8 @@ def _checks(rows: list[dict[str, Any]], log: list[str], runs_dir: Path | None = 
         ("489 Open in Gmail fills the compose window; nothing sent", LOOK, "check: filled, not in Sent; else the card's words"),
         ("490 an address you typed is marked on the To line", LOOK, "check: (from your words, not in your contacts)"),
         ("491 Save to contacts on the send card; the next email has no mark", LOOK, "check: saved to your contacts, then a plain To line; both rejected"),
+        ("send-card-edit-333d08-1 Edit the draft on the send card; the edit asks again", LOOK, "check: Enter in Subject moved to Message; a new card with your text; rejected, nothing sent"),
+        ("send-card-edit-333d08-2 an email you write yourself", LOOK, "check: empty card, Send off, the box opened; Done shows your text on a new card; rejected"),
         ("485 a yes said as the screen locks answers nothing", LOOK, "first: did Swift react to the hotkey? if not, inconclusive; then the Wi-Fi stayed on, the question waited in the stack"),
         ("452 the orb grows with your voice at rest, never while paused", LOOK, "check on screen: blue dot, grey off, still while paused"),
         ("453 the card's mic button and Space: one follow-up, same conversation", LOOK, "check: ends by itself; no mic on an OK card"),

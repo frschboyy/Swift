@@ -72,12 +72,43 @@ export function recipientText(p: Person): string {
 // (each recipient's mark), the subject and the whole body, which scrolls (O-04); never a cut. Only that card
 // offers "Open in Gmail": the owner's own choice to send it from Gmail's compose window instead.
 // save: the addresses it offers Save to contacts for (CAMP2-03): from the owner's words, not saved yet.
-export type SendCard = { to: string; subject: string; body: string; openInGmail: boolean; save: string[] };
+// CAMP2-02: edit: the card offers Edit (subject and body; not when the card can't show the whole body); write: an empty
+// draft the owner writes ("I'll write it"): it opens to edit, and Send stays off, since there's nothing to send.
+export type SendCard = { to: string; subject: string; body: string; openInGmail: boolean; save: string[]; edit: boolean; write: boolean };
 
-export function sendCard(tool: string, draft: { to: Person[]; subject: string; body: string; gmail?: boolean }): SendCard {
+export function sendCard(tool: string, draft: { to: Person[]; subject: string; body: string; gmail?: boolean; write?: boolean; editable?: boolean }): SendCard {
   // Swift sends gmail: false when the email app isn't Gmail (an Outlook request or setting).
+  const send = tool === "send_email";
   return {
-    to: draft.to.map(recipientText).join(", "), subject: draft.subject, body: draft.body, openInGmail: tool === "send_email" && draft.gmail !== false,
-    save: tool === "send_email" ? draft.to.filter((p) => p.said && !p.saved).map((p) => p.email) : [],
+    to: draft.to.map(recipientText).join(", "), subject: draft.subject, body: draft.body, openInGmail: send && draft.gmail !== false && !draft.write,
+    save: send ? draft.to.filter((p) => p.said && !p.saved).map((p) => p.email) : [],
+    edit: send && draft.editable !== false, write: send && !!draft.write,
   };
+}
+
+// The backend's limits for the owner's own subject and body (tools.MAX_EDIT_SUBJECT, tools.SHOWN_BODY).
+export const MAX_EDIT_SUBJECT = 200;
+export const MAX_EDIT_BODY = 16_000;
+
+/** What the edit pane says when the backend didn't take Done (``draft.edit_refused``, PR #6 review 2): the owner's
+ * text stays in the pane. */
+export const EDIT_REFUSED: Record<string, string> = {
+  not_on_card: "That card has closed, so this can't go on it. Your text is still here to copy.",
+  empty: "It needs a subject and a message.",
+  too_long: `It's too long for the card (subject ${MAX_EDIT_SUBJECT}, message ${MAX_EDIT_BODY.toLocaleString("en")} characters).`,
+  unchanged: "Nothing changed from the card.",
+};
+// The edit pane followed its draft to a newer card (a change said on the card, or the write card asking again).
+export const EDIT_MOVED = "The card you were editing was replaced. Your text is kept; Done puts it on the new card.";
+// PR #6 review 1: Send is off on the card while its edit pane is open.
+export const EDIT_FIRST = "Finish or cancel your edit first: Send sends what this card shows.";
+// PR #6 review 9: why Done is off.
+export const DONE_WHY = "Done needs a subject and a message, changed from the card.";
+
+/** What Done on the edit pane sends (``draft.edit``), or null when there's nothing to send: a field empty, too long,
+ * or nothing changed (then Done is off). The backend checks all of it again. */
+export function editToSend(was: { subject: string; body: string }, subject: string, body: string): { subject: string; body: string } | null {
+  const s = subject.replace(/\s+/g, " ").trim(), b = body.replace(/\r\n?/g, "\n").trim();
+  if (!s || !b || s.length > MAX_EDIT_SUBJECT || b.length > MAX_EDIT_BODY) return null;
+  return s === was.subject && b === was.body ? null : { subject: s, body: b };
 }

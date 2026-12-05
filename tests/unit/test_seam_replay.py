@@ -2446,3 +2446,40 @@ async def test_save_to_contacts_on_the_send_card_marks_it_saved_and_the_card_sta
     await until(lambda: request_id not in session._swift_pending)
     assert agent.tools.connector.sent == []  # type: ignore[union-attr]
     await finish_all(session, agent)
+
+
+async def test_write_it_yourself_card_opens_to_write_and_done_shows_the_written_email_on_a_new_card() -> None:
+    """CAMP2-02: "email Ada, I'll write it" shows a send card with nothing to send (it opens to write, Send off); Done
+    with the owner's subject and body puts a new card in front showing them, with Edit. Rejected: nothing is sent."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    from swift.executors.base import ExecResult
+
+    class Blank(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                draft = await self.tools.call("draft_email", {"to": ["ada@x.com"], "write_myself": True}, run=run_id)
+                assert draft.ok, draft.text
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    session, out, _records, agent, stt = session_make(Blank)
+    await started(session, out, agent, stt, "Hey Swift, email ada@x.com, I'll write it myself")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    old = out.last("confirm.request")["request_id"]
+    card = agree(session, out)["sendCard"]
+    assert card["write"] is True and card["edit"] is True and card["subject"] == "" and card["body"] == ""
+    await session.handle(Message("draft.edit", {"request_id": old, "subject": "Lunch", "body": "Lunch on Friday?\n\nFrancis"}))
+    await _shows(out, lambda s: s["confirm"] not in (None, old) and s["sendCard"] is not None)
+    screen = agree(session, out)
+    assert screen["sendCard"]["write"] is False and screen["sendCard"]["edit"] is True
+    assert (screen["sendCard"]["subject"], screen["sendCard"]["body"]) == ("Lunch", "Lunch on Friday?\n\nFrancis")
+    await session.handle(Message("confirm.reply", {"request_id": screen["confirm"], "decision": "reject"}))
+    await until(lambda: not session._swift_pending)
+    assert agent.tools.connector.sent == []  # type: ignore[union-attr]
+    await finish_all(session, agent)

@@ -228,7 +228,9 @@ code toward these rules, never away.
   repeat) presses the one reached as its own click (Approve keeps its 400 ms guard, typed words still never
   approve), and the box closes after the press or on Esc, giving the keyboard back to the app. It is the text box's
   exception, not a new one; `overlay/tests/focus.test.ts` checks the only `set_focus` is the text box's and that only
-  the owner's hotkeys, the tray or Change open it. Owner check 429. The backend's typed-yes
+  the owner's hotkeys, the tray or Change open it. One A7 exception (CAMP2-02, PR #6 review 8, accepted): the send
+  card's edit pane is the text box in edit mode; it opens from Edit, and by itself only for the write card the owner
+  just asked for ("I'll write it"). No other card may open it (`focus.test.ts`). Owner check 429. The backend's typed-yes
   hints (`TYPED_YES_HINT`, `TYPED_APPROVE_HINT`) still say only "click … or say"; the text box shows the Tab way.
 - **4:** built: an address not in this request's words is asked about
   ("Open usiu.ac.ke?", level 1, typing never answers it), offering only the owner's own earlier or remembered

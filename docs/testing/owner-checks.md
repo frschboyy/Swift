@@ -2515,11 +2515,13 @@ change, and the change shows its own card before it touches the event. Reject or
 it should need Swift's name.)
 
 <a id="check-393"></a>**Check 393. The hotkey on Swift's own question**
-1. Say "Hey Swift, turn off Wi-Fi". When the question shows, hold the hotkey, say "yes", and let go.
+1. Say "Hey Swift, turn off Wi-Fi". When the question shows, hold the hotkey, say "no", and let go.
+2. Say "Hey Swift, turn off Wi-Fi" again. When the question shows, hold the hotkey, say "yes", and let go. Then say
+   "Hey Swift, turn on Wi-Fi" (or turn it back on yourself).
 
-You should see, today: the question goes out of view while you record, and "yes" runs as a new request ("There's
-nothing waiting for approval."); Wi-Fi stays on (finding FD-01). Tell us what you saw, and whether the hotkey
-should answer the question on screen. Then click **No** if the question is still there.
+You should see: in 1, the question stays on screen while you hold the key, then goes; Wi-Fi stays on and nothing
+says "There's nothing waiting for approval". In 2, the question stays on screen, then Wi-Fi turns off. (Before,
+FD-01: the question went out of view and "yes" ran as a new request.)
 
 The report checks: nothing to judge from the log; tell us what you saw in each.
 

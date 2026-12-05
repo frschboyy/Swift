@@ -160,6 +160,8 @@ areas:
     checks: [446, 447, 448]
 
 focus:
+  - checks: [393]
+    why: FD-01 (2026-12-04), the hotkey held on Swift's own question now answers it (decision 3); failed on the real PC 2026-12-03, fixed with fakes only
   - checks: [380-389]
     why: the end-to-end QA pass of main (2026-11-14) drove these flows in the dev harness with fakes; Chrome, Task Manager, the wake word, 150% scaling and pane windows only show on the real PC
   - checks: [370, 371]

@@ -179,6 +179,8 @@ replaces the v2 order of 2026-11-06 (product-direction §8). Every item that ord
    ([`interaction-layer.md`](../explorations/interaction-layer.md)), the facets, the first plain rules, and the
    adaptation-decision class. Also the ADRs for decisions 4a-4c (I8 for all sensing, the adaptation class, learning
    presentation from overrides), each with a second reviewer. This is the one new design document allowed.
+   **Drafted 2026-12-05 (PR into `v3`):** [`module-3-presentation-policy.md`](../design/module-3-presentation-policy.md)
+   and ADR-024 to ADR-026 (Proposed); Francis's decisions D1-D11 are at the end of the design.
 5. **On `v3`, build modules 3 and 6** (2 to 3 weeks): one presentation-policy owner outside `session.py`
    (`TAKES_FRONT`, the shrink, due timing, call holds and the anchor move into it); `intake.approves` asks it
    "shown and present?" instead of taking `in_front=`; the adaptation log and a weekly report; built-in comparisons
@@ -296,6 +298,7 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 
 | Branch | What | State |
 |---|---|---|
+| `claude/v3-module3-design-0a0fe5` | Module 3 design and ADR-024 to ADR-026 (docs only), PR into `v3` | Waiting for the ADRs' second review and Francis's decisions D1-D11 |
 | `v3` | Long-lived branch for Vision v3, cut from `main` at `174cf692` on 2026-12-03; on GitHub | v3 work branches off it and merges back by pull request |
 | `backup/v2-2026-12-03` | Today's v2, backed up on GitHub (same commit as `v3`'s start) | Keep; never change it |
 | `claude/c9-screen-awareness-design` | C9 screen-awareness design, `docs/design/c9-screen-awareness.md` only (from `3fa5c2eb`, its stale handoff edits dropped); worktree `Swift.worktrees/c9-design-privacy-scope-swift` | Docs only. Not reviewed, not merged |

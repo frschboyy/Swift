@@ -447,12 +447,12 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
     for address in addresses:
         key = address.strip().lower()
         contact = scope.resolved.get(key)
-        if contact is None and key in own:
+        if (contact is None and key in own) or (contact is not None and contact.source in (SAID, EARLIER)):
             # Foundation decision 5: an address the owner said or typed for this request, never one a worker read.
-            # The send card marks it as from their words, unless it's one of their contacts (CAMP2-03).
+            # The send card marks it as from their words, unless it's one of their contacts, saved since too (CAMP2-03).
             known = next((k for k in host.known_contacts() if k.email.lower() == key), None)
             contact = scope.resolved[key] = (Contact(known.name, known.email, "config") if known is not None
-                                             else Contact(key, key, said_source(scope, key)))
+                                             else contact or Contact(key, key, said_source(scope, key)))
             logger.info("recipient from the owner's words", contact=known is not None)  # never the address
         if contact is None:
             return ToolResult(False, f"{address} isn't a contact Swift has resolved, or an address the owner said "

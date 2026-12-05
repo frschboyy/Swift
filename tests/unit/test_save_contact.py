@@ -74,6 +74,16 @@ async def test_save_to_contacts_keeps_the_address_and_the_next_email_has_no_mark
     assert mail.sent == []
 
 
+async def test_after_save_a_revised_card_in_the_same_request_has_no_mark(tmp_path: Path) -> None:
+    """PR #5 review 1: "change the subject" after Save reused the cached recipient from the owner's words."""
+    host, _, owner = make(tmp_path)
+    draft_id = await drafted(host)
+    await clicked_on_the_card(host, owner, draft_id, ADA)
+    revised = await host.call("draft_email", {"draft_id": draft_id, "subject": "Running late"})
+    assert revised.ok, revised.text
+    assert owner.artifacts[-1].data["to"] == [{"name": ADA, "email": ADA}]  # no mark, so no Save button
+
+
 async def test_saving_twice_keeps_one_contact(tmp_path: Path) -> None:
     host, _, owner = make(tmp_path)
     assert await clicked_on_the_card(host, owner, await drafted(host), ADA, ADA) == [True, True]

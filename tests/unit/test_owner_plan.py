@@ -95,7 +95,8 @@ def test_a_pasted_report_becomes_verdicts() -> None:
 
 
 def test_a_range_takes_lettered_checks() -> None:
-    assert plan.expand(["18-20"], CHECKS) == ["18", "19", "19b", "20"]
+    # order follows the files, and a passed check moves to the archive
+    assert sorted(plan.expand(["18-20"], CHECKS)) == ["18", "19", "19b", "20"]
 
 
 # --- provisional ids on a branch, numbered at merge (foundation decision 11) --------------------

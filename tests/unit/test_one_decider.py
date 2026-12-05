@@ -16,9 +16,9 @@ def _decider(monkeypatch: pytest.MonkeyPatch, allowed: bool) -> list[tuple[str, 
     and followed, as the real one does (RCR-10): a door that forgets it fails here."""
     calls: list[tuple[str, bool, int]] = []
 
-    def approves(source: str, *, named: bool, level: int, in_front: bool, paying: bool = False) -> intake.Verdict:
+    def approves(source: str, *, named: bool, level: int, in_front: bool, present: bool, paying: bool = False) -> intake.Verdict:
         calls.append((source, named, level))
-        if not in_front:
+        if not (in_front and present):
             return intake.Verdict(False, "not_in_front")
         return intake.Verdict(True) if allowed else intake.Verdict(False, "typed" if source == "typed" else "name")
 

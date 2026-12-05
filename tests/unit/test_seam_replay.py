@@ -2050,6 +2050,28 @@ async def test_a_kept_answer_opened_after_a_restart_is_on_screen_and_a_reply_goe
     await finish_all(session, agent)
 
 
+async def test_b12_a_kept_answer_after_a_restart_offers_no_watch_so_no_open_the_answer(tmp_path: Path) -> None:
+    """B12 (halo-b8 PROGRESS): "Open the answer" is on the watch, and a watch opens only on a request still running
+    (``_watch``'s callers need ``run.alive``; the overlay offers Watch on a working card). A kept answer reopened after
+    a restart is a result card with no run behind it: "show me" opens no watch and starts nothing (ADR-022)."""
+    path = tmp_path / "answers.json"
+    session, out, agent, stt = _kept_lane(path)
+    tea = await _answered(session, out, agent, stt, "tea")
+    await session.handle(Message("stack.action", {"id": f"recent:{tea}", "action": "pin"}))
+
+    session, out, agent, stt = _kept_lane(path)  # quit and started again
+    await session._send_stack()
+    (pin,) = out.last("stack")["pins"]
+    await session.handle(Message("stack.action", {"id": pin["id"], "action": "open"}))
+    await asyncio.sleep(0.05)
+    assert agree(session, out)["stage"] == "result"
+    await say(session, stt, "Hey Swift, show me")
+    await asyncio.sleep(0.5)
+    assert not [m for m in out.messages if m.type == "watch"] and agent.requests == []
+    agree(session, out)
+    await finish_all(session, agent)
+
+
 async def test_clear_kept_answers_asks_on_a_card_in_front_and_empties_the_shelf_only_when_approved(tmp_path: Path) -> None:
     """ADR-022, level 3: the tray's click shows a card and deletes nothing; approved, the shelf and History are empty
     and the request still running is untouched."""
@@ -2245,3 +2267,219 @@ async def test_ex01_a_change_said_while_the_run_closes_restarts_it_and_the_old_a
     assert screen["answerSummary"] == "Done a-2."
     shown = [m.data.get("summary") for m in out.messages if m.type == "result"]
     assert "Done a-1." not in shown, shown
+
+
+async def test_the_send_card_shows_the_whole_email_and_no_open_in_gmail() -> None:
+    """O-04 and ADR-012 Q3 (amended 2026-12-04): Swift's own send card, the default way an email goes, holds the
+    To line, the subject and every line of a long body (it scrolls, never cut). Open in Gmail is parked (check 489,
+    tools.OPEN_IN_GMAIL): the card doesn't offer it."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    long = "\n\n".join(f"Paragraph {i}: I wanted to let you know about Thursday, in some detail." for i in range(1, 13))
+
+    class LongEmail(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                found = await self.tools.call("find_contact", {"query": "lecturer"}, run=run_id)
+                draft = await self.tools.call("draft_email", {"to": [found.data["candidates"][0]["email"]],
+                                                              "subject": "Thursday", "message": long}, run=run_id)
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    from swift.executors.base import ExecResult
+
+    session, out, _records, agent, stt = session_make(LongEmail)
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    screen = agree(session, out)
+    card = screen["sendCard"]
+    assert card is not None and card["openInGmail"] is False
+    assert card["to"].startswith("Dr Ada Lovelace <") and card["subject"] == "Thursday"
+    assert long in card["body"] and card["body"].startswith("Hello Dr Lovelace,")  # every paragraph reaches the card
+    await finish_all(session, agent)
+
+
+async def _held(session: Any, stt: Any, text: str, hold: float = 0.0) -> None:
+    """The hotkey held ``hold`` seconds while ``text`` is said: a gesture (foundation decision 3)."""
+    stt.text = text
+    await session.handle(Message("ptt", {"state": "down"}))
+    await asyncio.sleep(hold)
+    await session.handle(Message("ptt", {"state": "up"}))
+
+
+@pytest.mark.parametrize(("answer", "off"), [("yes", True), ("no", False)])
+@pytest.mark.parametrize("beside", [False, True])
+async def test_a_held_answer_answers_swifts_own_question(answer: str, off: bool, beside: bool) -> None:
+    # FD-01 (check 393, FAIL): the held "yes" hid the question and ran as a new request.
+    session, out, agent, stt, control, _sched = _lane()
+    await (_beside(session, out, agent, stt) if beside else _wifi(session, out, stt))
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    before = len(agent.requests)
+    await _held(session, stt, answer)
+    await until(lambda: session.dialogue.pending is None)
+    await asyncio.sleep(0.2)
+    assert control.radio_state["wifi"] is (not off)
+    assert len(agent.requests) == before
+    assert not any("nothing waiting" in str(m.data) for m in out.messages)
+    agree(session, out)
+    await finish_all(session, agent)
+
+
+async def test_a_held_new_request_on_swifts_question_sets_it_aside_as_said_hands_free() -> None:
+    # FD-01: only the answer path changed; a new request held on the question still runs, the question to the stack.
+    session, out, agent, stt, control, _sched = _lane()
+    await _wifi(session, out, stt)
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    await _held(session, stt, "write a haiku about tea")
+    await until(lambda: len(agent.requests) == 1)
+    await asyncio.sleep(0.2)
+    assert session.dialogue.pending is None and control.radio_state["wifi"] is True
+    assert [i["kind"] for i in out.last("stack")["items"]] == ["parked"]
+    agree(session, out)
+    await finish_all(session, agent)
+
+
+async def test_a_hold_longer_than_the_question_s_window_still_answers_it() -> None:
+    # PR #4 review 1: the countdown ran on while the hotkey recorded; at 0 the run's end cancelled the recording.
+    session, out, agent, stt, control, _sched = _lane(1.0)
+    await _wifi(session, out, stt)
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    await _held(session, stt, "yes", hold=8.0)
+    await until(lambda: session.dialogue.pending is None)
+    await asyncio.sleep(0.2)
+    assert control.radio_state["wifi"] is False
+    agree(session, out)
+    await finish_all(session, agent)
+
+
+async def test_a_held_stop_beside_a_run_is_the_mid_run_stop_not_an_answer() -> None:
+    # PR #4 review 2 (D-08): as said hands-free, "stop" ends what's in front (the question), the run beside goes on.
+    session, out, agent, stt, control, _sched = _lane()
+    await _beside(session, out, agent, stt)
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    await _held(session, stt, "stop")
+    await until(lambda: session.dialogue.pending is None)
+    await asyncio.sleep(0.2)
+    assert control.radio_state["wifi"] is True and not agent.cancelled
+    assert [r.state for r in session._live()] == ["working"]
+    agree(session, out)
+    await finish_all(session, agent)
+
+
+async def test_a_held_yes_on_a_question_gone_behind_brings_it_back_not_a_request() -> None:
+    # PR #4 review 3: the question left the front mid-hold; "yes" ran as a request ("nothing waiting for approval").
+    session, out, agent, stt, control, _sched = _lane()
+    await _wifi(session, out, stt)
+    q = session.dialogue.pending
+    await until(lambda: session._on_screen(q))
+    stt.text = "yes"
+    await session.handle(Message("ptt", {"state": "down"}))
+    await asyncio.sleep(0.05)
+    session._on_screen = lambda _q: False  # something else drawn in front (the fake overlay re-acks _drawn)
+    asked = len([a for a in asks(out) if a.get("phase") == "again"])
+    await session.handle(Message("ptt", {"state": "up"}))
+    await until(lambda: len([a for a in asks(out) if a.get("phase") == "again"]) > asked)
+    del session._on_screen
+    assert session.dialogue.pending is q and control.radio_state["wifi"] is True
+    assert not any("nothing waiting" in str(m.data) for m in out.messages)
+    await finish_all(session, agent)
+
+
+async def test_a_microphone_error_on_a_held_answer_is_said_on_the_question() -> None:
+    # PR #4 review 4: the error was dropped, so nothing said why the held "yes" did nothing.
+    from swift.audio.recorder import MicError
+
+    session, out, agent, stt, control, _sched = _lane()
+    await _wifi(session, out, stt)
+    q = session.dialogue.pending
+    await until(lambda: session._on_screen(q))
+
+    def blocked(*_a: Any) -> None:
+        raise MicError("Windows blocked access to the microphone.", "Open Settings")
+
+    session.recorder.start = blocked
+    await _held(session, stt, "yes")
+    await until(lambda: any("blocked access" in str(a.get("text")) for a in asks(out)))
+    assert session.dialogue.pending is q and control.radio_state["wifi"] is True
+    agree(session, out)
+
+
+async def test_save_to_contacts_on_the_send_card_marks_it_saved_and_the_card_stays(tmp_path: Path) -> None:
+    """CAMP2-03: a recipient from the owner's words is offered Save to contacts; the click saves it, the card's To line
+    says so and the offer goes, and the same card is still waiting for its answer. Rejected: nothing is sent."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    from swift import memory
+
+    class ToAda(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                draft = await self.tools.call("draft_email", {"to": ["ada@x.com"], "subject": "Late",
+                                                              "message": "I am running about ten minutes late."}, run=run_id)
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    from swift.executors.base import ExecResult
+
+    session, out, _records, agent, stt = session_make(ToAda)
+    session.memories = agent.tools.memories = memory.Store(tmp_path)  # type: ignore[union-attr]
+    await started(session, out, agent, stt, "Hey Swift, email ada@x.com that I'm late")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    request_id = out.last("confirm.request")["request_id"]
+    card = agree(session, out)["sendCard"]
+    assert card["to"] == "ada@x.com (from your words, not in your contacts)" and card["save"] == ["ada@x.com"]
+    await session.handle(Message("contact.save", {"request_id": request_id, "email": "ada@x.com"}))
+    await _shows(out, lambda s: s["sendCard"] is not None and s["sendCard"]["save"] == [])
+    screen = agree(session, out)
+    assert screen["confirm"] == request_id and screen["sendCard"]["to"] == "ada@x.com (from your words, saved to your contacts)"
+    await session.handle(Message("confirm.reply", {"request_id": request_id, "decision": "reject"}))
+    await until(lambda: request_id not in session._swift_pending)
+    assert agent.tools.connector.sent == []  # type: ignore[union-attr]
+    await finish_all(session, agent)
+
+
+async def test_write_it_yourself_card_opens_to_write_and_done_shows_the_written_email_on_a_new_card() -> None:
+    """CAMP2-02: "email Ada, I'll write it" shows a send card with nothing to send (it opens to write, Send off); Done
+    with the owner's subject and body puts a new card in front showing them, with Edit. Rejected: nothing is sent."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    from swift.executors.base import ExecResult
+
+    class Blank(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                draft = await self.tools.call("draft_email", {"to": ["ada@x.com"], "write_myself": True}, run=run_id)
+                assert draft.ok, draft.text
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    session, out, _records, agent, stt = session_make(Blank)
+    await started(session, out, agent, stt, "Hey Swift, email ada@x.com, I'll write it myself")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    old = out.last("confirm.request")["request_id"]
+    card = agree(session, out)["sendCard"]
+    assert card["write"] is True and card["edit"] is True and card["subject"] == "" and card["body"] == ""
+    await session.handle(Message("draft.edit", {"request_id": old, "subject": "Lunch", "body": "Lunch on Friday?\n\nFrancis"}))
+    await _shows(out, lambda s: s["confirm"] not in (None, old) and s["sendCard"] is not None)
+    screen = agree(session, out)
+    assert screen["sendCard"]["write"] is False and screen["sendCard"]["edit"] is True
+    assert (screen["sendCard"]["subject"], screen["sendCard"]["body"]) == ("Lunch", "Lunch on Friday?\n\nFrancis")
+    await session.handle(Message("confirm.reply", {"request_id": screen["confirm"], "decision": "reject"}))
+    await until(lambda: not session._swift_pending)
+    assert agent.tools.connector.sent == []  # type: ignore[union-attr]
+    await finish_all(session, agent)

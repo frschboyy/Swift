@@ -454,7 +454,8 @@ async def edit_draft(scope: RunScope | None, request_id: str, subject: Any, body
         logger.info("draft edit refused", reason=reason)  # never the words
         return None
     assert scope is not None and previous is not None
-    draft = scope.drafts[previous.id] = replace(previous, subject=subject, body=body, version=previous.version + 1)
+    draft = scope.drafts[previous.id] = replace(previous, subject=subject, body=body, version=previous.version + 1,
+                                                by_owner=True)
     logger.info("owner edited the draft on the card", subject_chars=len(subject), body_chars=len(body),
                 version=draft.version)
     shown = scope.artifacts.get(draft.id)
@@ -479,6 +480,8 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
     # ``body`` is the older name; either way it's the message, and Swift adds the greeting and sign-off.
     # A revision that changes only the subject or recipients keeps the message ("change the subject to Friday").
     kept = message_only(previous.body) if previous else ""
+    # The owner's own body from the card stays theirs, greeting and sign-off too, unless the revision rewrites it.
+    owners = previous is not None and previous.by_owner and not (args.get("message") or args.get("body"))
     message = str(args.get("message") or args.get("body") or kept).strip()
     if not addresses or not (blank or message_only(message)):
         return ToolResult(False, "A draft needs at least one recipient, a subject and a message.")
@@ -504,11 +507,11 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
         recipients.append(contact)
     signer = await owner_name(host)
     # Written by the owner on the card: empty until they do, and never sendable empty (send_email's write card).
-    body, subject = ("", "") if blank else (compose(tuple(recipients), message, signer), subject)
+    body, subject = ("", "") if blank else (previous.body if owners and previous else compose(tuple(recipients), message, signer), subject)
     logger.info("draft written", subject_words=len(subject.split()), greeted=greeting(tuple(recipients)) != "Hello,",
                 signed=bool(signer), revision=bool(args.get("draft_id")))
     if previous is not None:
-        draft = replace(previous, to=tuple(recipients), subject=subject, body=body, version=previous.version + 1)
+        draft = replace(previous, to=tuple(recipients), subject=subject, body=body, version=previous.version + 1, by_owner=owners)
     else:
         draft = Draft(f"draft-{next(scope.ids)}", tuple(recipients), subject, body)
     scope.drafts[draft.id] = draft

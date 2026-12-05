@@ -70,6 +70,8 @@ class Draft:
     subject: str
     body: str
     version: int = 1
+    # The owner wrote this body on the send card (CAMP2-02): a revision keeps it verbatim unless it gives a new message.
+    by_owner: bool = False
 
     def digest(self) -> str:
         """What an approval is bound to: recipients, subject and body (threat model T3)."""

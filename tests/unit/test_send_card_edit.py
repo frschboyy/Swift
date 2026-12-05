@@ -196,3 +196,19 @@ async def test_the_session_takes_an_edit_only_for_its_open_send_card_and_shows_a
     await until(lambda: new not in session._swift_pending)
     assert agent.tools.connector.sent == []  # type: ignore[union-attr]
     await finish_all(session, agent)
+
+
+async def test_an_agent_revision_after_an_owner_edit_keeps_the_owners_body_byte_for_byte() -> None:
+    """PR #6 review 4: "change the subject" after an edit re-composed the owner's own greeting and sign-off."""
+    owned = "Hi Ada,\n\nRunning late, sorry!\n\nCheers,\nF"
+    cards = Cards(edits("Late", owned, then="revise"))
+    host, mail = make(cards)
+    draft_id = await drafted(host)
+    await host.call("send_email", {"draft_id": draft_id})
+    revised = await host.call("draft_email", {"draft_id": draft_id, "subject": "Late today"})
+    assert revised.ok, revised.text
+    assert host.scope is not None
+    assert (host.scope.drafts[draft_id].subject, host.scope.drafts[draft_id].body) == ("Late today", owned)
+    # A new message from the agent is the agent's again: greeting and sign-off are Swift's.
+    rewritten = await host.call("draft_email", {"draft_id": draft_id, "message": "I'll be there at ten."})
+    assert rewritten.ok and host.scope.drafts[draft_id].body.startswith("Hello") and mail.sent == []

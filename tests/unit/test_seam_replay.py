@@ -2050,6 +2050,28 @@ async def test_a_kept_answer_opened_after_a_restart_is_on_screen_and_a_reply_goe
     await finish_all(session, agent)
 
 
+async def test_b12_a_kept_answer_after_a_restart_offers_no_watch_so_no_open_the_answer(tmp_path: Path) -> None:
+    """B12 (halo-b8 PROGRESS): "Open the answer" is on the watch, and a watch opens only on a request still running
+    (``_watch``'s callers need ``run.alive``; the overlay offers Watch on a working card). A kept answer reopened after
+    a restart is a result card with no run behind it: "show me" opens no watch and starts nothing (ADR-022)."""
+    path = tmp_path / "answers.json"
+    session, out, agent, stt = _kept_lane(path)
+    tea = await _answered(session, out, agent, stt, "tea")
+    await session.handle(Message("stack.action", {"id": f"recent:{tea}", "action": "pin"}))
+
+    session, out, agent, stt = _kept_lane(path)  # quit and started again
+    await session._send_stack()
+    (pin,) = out.last("stack")["pins"]
+    await session.handle(Message("stack.action", {"id": pin["id"], "action": "open"}))
+    await asyncio.sleep(0.05)
+    assert agree(session, out)["stage"] == "result"
+    await say(session, stt, "Hey Swift, show me")
+    await asyncio.sleep(0.5)
+    assert not [m for m in out.messages if m.type == "watch"] and agent.requests == []
+    agree(session, out)
+    await finish_all(session, agent)
+
+
 async def test_clear_kept_answers_asks_on_a_card_in_front_and_empties_the_shelf_only_when_approved(tmp_path: Path) -> None:
     """ADR-022, level 3: the tray's click shows a card and deletes nothing; approved, the shelf and History are empty
     and the request still running is untouched."""
@@ -2245,3 +2267,77 @@ async def test_ex01_a_change_said_while_the_run_closes_restarts_it_and_the_old_a
     assert screen["answerSummary"] == "Done a-2."
     shown = [m.data.get("summary") for m in out.messages if m.type == "result"]
     assert "Done a-1." not in shown, shown
+
+
+async def test_the_send_card_shows_the_whole_email_and_no_open_in_gmail() -> None:
+    """O-04 and ADR-012 Q3 (amended 2026-12-04): Swift's own send card, the default way an email goes, holds the
+    To line, the subject and every line of a long body (it scrolls, never cut). Open in Gmail is parked (check 489,
+    tools.OPEN_IN_GMAIL): the card doesn't offer it."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    long = "\n\n".join(f"Paragraph {i}: I wanted to let you know about Thursday, in some detail." for i in range(1, 13))
+
+    class LongEmail(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                found = await self.tools.call("find_contact", {"query": "lecturer"}, run=run_id)
+                draft = await self.tools.call("draft_email", {"to": [found.data["candidates"][0]["email"]],
+                                                              "subject": "Thursday", "message": long}, run=run_id)
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    from swift.executors.base import ExecResult
+
+    session, out, _records, agent, stt = session_make(LongEmail)
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    screen = agree(session, out)
+    card = screen["sendCard"]
+    assert card is not None and card["openInGmail"] is False
+    assert card["to"].startswith("Dr Ada Lovelace <") and card["subject"] == "Thursday"
+    assert long in card["body"] and card["body"].startswith("Hello Dr Lovelace,")  # every paragraph reaches the card
+    await finish_all(session, agent)
+
+
+async def test_save_to_contacts_on_the_send_card_marks_it_saved_and_the_card_stays(tmp_path: Path) -> None:
+    """CAMP2-03: a recipient from the owner's words is offered Save to contacts; the click saves it, the card's To line
+    says so and the offer goes, and the same card is still waiting for its answer. Rejected: nothing is sent."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    from swift import memory
+
+    class ToAda(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                draft = await self.tools.call("draft_email", {"to": ["ada@x.com"], "subject": "Late",
+                                                              "message": "I am running about ten minutes late."}, run=run_id)
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    from swift.executors.base import ExecResult
+
+    session, out, _records, agent, stt = session_make(ToAda)
+    session.memories = agent.tools.memories = memory.Store(tmp_path)  # type: ignore[union-attr]
+    await started(session, out, agent, stt, "Hey Swift, email ada@x.com that I'm late")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    request_id = out.last("confirm.request")["request_id"]
+    card = agree(session, out)["sendCard"]
+    assert card["to"] == "ada@x.com (from your words, not in your contacts)" and card["save"] == ["ada@x.com"]
+    await session.handle(Message("contact.save", {"request_id": request_id, "email": "ada@x.com"}))
+    await _shows(out, lambda s: s["sendCard"] is not None and s["sendCard"]["save"] == [])
+    screen = agree(session, out)
+    assert screen["confirm"] == request_id and screen["sendCard"]["to"] == "ada@x.com (from your words, saved to your contacts)"
+    await session.handle(Message("confirm.reply", {"request_id": request_id, "decision": "reject"}))
+    await until(lambda: request_id not in session._swift_pending)
+    assert agent.tools.connector.sent == []  # type: ignore[union-attr]
+    await finish_all(session, agent)

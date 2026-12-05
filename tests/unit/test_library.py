@@ -48,7 +48,7 @@ def test_builtin_library_loads_cleanly() -> None:
     assert library.problems == []
     assert sorted(library.packages) == ["calendar-event", "email-draft", "research-into-word"]
     email = library.packages["email-draft"]
-    assert email.source == "built-in" and email.version == "1.1.0"
+    assert email.source == "built-in" and email.version == "1.2.0"
     assert email.tools == {"find_contact", "draft_email", "fill_in_email", "send_email"}
     assert library.packages["research-into-word"].tools == {"desktop_write"}  # web.* are the provider's own
     assert library.packages["calendar-event"].shows == ("calendar_event", "table")

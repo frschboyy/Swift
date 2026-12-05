@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardLines, hasMarkedLines, quoteLines, recipientText } from "../src/cardtext.ts";
+import { cardLines, hasMarkedLines, quoteLines, recipientText, sendCard } from "../src/cardtext.ts";
 
 test("marked lines are the agent's, and lose only the mark", () => {
   assert.deepEqual(cardLines("In:\n│ C:\\p\\a.py\nreplace:\n│     indented\n│ \nwith:\n(nothing)"), [
@@ -30,10 +30,44 @@ test("a recipient from the owner's own words is marked; a contact isn't (foundat
     "ada@example.com (from your words, not in your contacts)");
 });
 
+test("an address from earlier words says so (PR3-03); a saved one says it's in the contacts now (CAMP2-03)", () => {
+  assert.equal(recipientText({ name: "ada@x.com", email: "ada@x.com", said: true, earlier: true }),
+    "ada@x.com (from your earlier words, not in your contacts)");
+  assert.equal(recipientText({ name: "ada@x.com", email: "ada@x.com", said: true, earlier: true, saved: true }),
+    "ada@x.com (from your words, saved to your contacts)");
+});
+
+test("Save to contacts is offered only for a recipient from the owner's words, until it's saved (CAMP2-03)", () => {
+  const to = [
+    { name: "Ada Lovelace", email: "ada@example.edu" },
+    { name: "bob@x.com", email: "bob@x.com", said: true },
+    { name: "cy@x.com", email: "cy@x.com", said: true, saved: true },
+  ];
+  assert.deepEqual(sendCard("send_email", { to, subject: "s", body: "b" }).save, ["bob@x.com"]);
+  assert.deepEqual(sendCard("calendar_event", { to, subject: "s", body: "b" }).save, []);
+});
+
 test("a question's quote is every line of what it would write, each marked as the worker's (decision 6)", () => {
   const text = `${"a long line ".repeat(40)}\n\nsecond paragraph`;
   const lines = quoteLines(text);
   assert.equal(lines.map((l) => l.text).join("\n"), text);  // nothing clipped or left out
   assert.ok(lines.every((l) => l.agent));
   assert.deepEqual(quoteLines(""), []);
+});
+
+test("the send card shows the To line with its mark, the subject and the whole body; only it offers Open in Gmail (O-04, ADR-012 Q3)", () => {
+  const body = ["Hello Ada,", "", ...Array.from({ length: 30 }, (_, i) => `Line ${i + 1} of a long email.`), "", "Regards,", "Francis"].join(String.fromCharCode(10));
+  const draft = { to: [{ name: "Ada Lovelace", email: "ada@example.edu" }, { name: "bo@example.com", email: "bo@example.com", said: true }], subject: "Thursday", body };
+  const card = sendCard("send_email", draft);
+  assert.equal(card.to, "Ada Lovelace <ada@example.edu>, bo@example.com (from your words, not in your contacts)");
+  assert.equal(card.subject, "Thursday");
+  assert.equal(card.body, body);  // every line, never cut: the box scrolls
+  assert.equal(card.openInGmail, true);
+  assert.equal(sendCard("undo_last_action", draft).openInGmail, false);
+});
+
+test("Open in Gmail isn't offered when Swift says the email app isn't Gmail (PR #2 review 5)", () => {
+  const draft = { to: [{ name: "Ada", email: "ada@example.edu" }], subject: "x", body: "y" };
+  assert.equal(sendCard("send_email", { ...draft, gmail: false }).openInGmail, false);
+  assert.equal(sendCard("send_email", draft).openInGmail, true);
 });

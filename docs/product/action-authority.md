@@ -197,7 +197,7 @@ From [`docs/architecture/ownership.md`](../architecture/ownership.md) §1, §5 t
 | Web addresses | `security/web_scope.WebScope`; `desktop_tools._open_url` and `_offer` (Swift's question) | fetching takes tool-result addresses too, accepted: a fetch only reads (OWN-06) |
 | Reads | `executors/read_scope.ReadScope` | — |
 | Memory | `memory.Store.write` (`said` text must be in the owner's words; `approved` needs a card) | — |
-| Presence | `presence`, `intake` step 1 | about four checks in `session` (RV-15) |
+| Presence | `presence`, `intake` step 1 (`present`, `hears`) | none (RV-15 fixed) |
 | Swift's guess (IA-01 phase 2) | `system/understand.propose` (only a plain command, `PROPOSABLE` intents, every slot read from the owner's words), `routing/rules.guessed` (`GUESS_SOURCES`: `voice`, `wake`, `typed`; the spoken-like sources count as `voice`, so `correction`, a change said on a card with Swift's name, may guess; `retry` only as its first try, `retry_of`, could. A hotkey or typed request made while Swift's question is open is one the owner started and may get a guess, while the wake phrase in that position, `beside`, may not: owner, 2026-11-25), `system/lane.SystemLane.propose` (its own yes/no question showing every slot; a yes runs `confirmed`), approved by `intake.approves` at level 1; `restated` keeps the bare grammar, so the guessed-from words ask again (`test_guess.py`, the seam scenario in `test_seam_replay.py`) | learned trust isn't built, so R2 has nothing to enforce yet |
 | Misheard words and learned guesses (IA-01 phase 4) | `system/understand.SOUNDS_LIKE` (the one owner of sound-alikes: "wafer" for Wi-Fi; read only by `propose`, so a sound-alike asks and never counts in `owner_intents`; a guessed "on" asks too, a deliberate widening), `GUESS_UNSURE_AT` with `rules.guessed` (a word speech recognition was unsure of, from the record's `unclear`, lowers the bar to ask only when the guess's reader reads the same intent with it left out), `routing/classifier.load_families` (kept guess examples only, never a rejected one; they feed the family vote, never `intents.parse`), `spikes/routing/learn_demand.py --guesses` (the owner keeps or rejects each candidate), `stt/recordings` (`guessed`: the heard -> meant pair in the index; the interaction log has it, `runlog.SUMMARY_FIELDS` doesn't) (`test_misheard.py`) | the review is a terminal script, not a card; the sound-alikes other than "wafer"/"Wofo" are plausible, not observed |
 
@@ -235,8 +235,15 @@ code toward these rules, never away.
   addresses; `points_back` is deleted (FD-02). A remembered address is now asked about too (stricter than before).
   Owner check 330 rewritten, with 370 and 371; not run.
 - **5:** built: an address the owner said or typed in this request can be a
-  recipient, marked "(from your words, not in your contacts)" on the send card (FD-03). Not built: offering to save
-  it as a contact; calendar invites still take only contacts. Owner check 395; not run.
+  recipient, marked "(from your words, not in your contacts)" on the send card (FD-03); one from their words earlier
+  in the conversation, not this request's, is marked "(from your earlier words, …)" (PR3-03). Built on a branch
+  (CAMP2-03, claude/send-card-save-contact): the send card offers **Save to contacts** for such a recipient; a click
+  (a gesture) writes it to the memory store as an approved card's record, checked in the backend against the open
+  card's draft (`saved_contacts.py`); it never answers the card or changes the draft or its digest, and
+  "forget <address>" removes it ("undo that" doesn't). From then on a saved contact resolves through `find_contact`
+  without the owner's words, like a contact in `config.yaml` (which wins over it). Calendar invites still take only
+  contacts. Owner checks 395, 490 and
+  send-card-save-contact-12928d-1.
 - **6:** built: a write into an app (or filling in an email) the owner's words
   didn't clearly ask for is asked about, level 1 (FD-04), showing every character a yes writes, marked as the
   worker's (FD-05). `owner_asked_to_write` still decides between level 0 and 1 by pattern, but since

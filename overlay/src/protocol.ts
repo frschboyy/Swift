@@ -91,7 +91,9 @@ export type Tree = {
 // ADR-010: what a run is working on, as typed, versioned snapshots (swift/workflows/artifacts.py).
 export type Phase = "resolving" | "drafting" | "confirming" | "sending" | "done" | "failed";
 // said: an address in the owner's own words, not a contact (foundation decision 5); the send card marks it.
-export type Person = { name: string; email: string; said?: boolean };
+// earlier: from their words earlier in the conversation, not this request's (PR3-03). saved: the owner clicked
+// Save to contacts on the card (CAMP2-03).
+export type Person = { name: string; email: string; said?: boolean; earlier?: boolean; saved?: boolean };
 // filled_in: the email is in Gmail's compose window or an Outlook draft; the owner presses Send (ADR-012 Q3).
 export type SendState = "waiting_approval" | "sending" | "sent" | "failed" | "rejected" | "filled_in";
 export type CalendarEventData = {
@@ -102,7 +104,8 @@ export type CalendarEventData = {
   before?: Omit<CalendarEventData, "before" | "changes">; changes?: string[]; removing?: boolean;
 };
 export type Artifact = { run_id: string; thread_id?: string; id: string; phase: Phase; version: number; title: string; agent?: Agent | null } & (
-  | { kind: "email_draft"; data: { to: Person[]; subject: string; body: string } }
+  // gmail: false when the email app isn't Gmail (no Open in Gmail on the send card).
+  | { kind: "email_draft"; data: { to: Person[]; subject: string; body: string; gmail?: boolean } }
   | { kind: "recipient"; data: { query: string; candidates: (Person & { source: string; detail?: string })[]; chosen: number | null } }
   | { kind: "send_status"; data: { state: SendState; draft_id?: string; message_id?: string; reason?: string; app?: string } }
   | { kind: "calendar_event"; data: CalendarEventData }
@@ -253,7 +256,10 @@ export type Outbound =
   | { type: "ptt"; data: { state: "down" | "up" } }
   | { type: "cancel"; data: Record<string, never> }
   | { type: "retry"; data: { from_step?: number } }
-  | { type: "confirm.reply"; data: { request_id: string; decision: "approve" | "reject" } }
+  // "compose": "Open in Gmail" on Swift's send card (ADR-012 Q3); never an approval.
+  | { type: "confirm.reply"; data: { request_id: string; decision: "approve" | "reject" | "compose" } }
+  // "Save to contacts" on Swift's send card, for a recipient from the owner's words (CAMP2-03); never an approval.
+  | { type: "contact.save"; data: { request_id: string; email: string } }
   | { type: "debug.run"; data: { scenario: Scenario } }
   | { type: "debug.ask"; data: { text: string } }
   | { type: "debug.say"; data: { text: string } }

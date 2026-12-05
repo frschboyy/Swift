@@ -424,9 +424,12 @@ def said_source(scope: RunScope, address: str) -> str:
 
 
 # The owner's words asking to write the email themselves (CAMP2-02): "email Ada, I'll write it", "let me write it".
+# "I'll type it", "I'll do it myself", "I'll write to her myself" too; never "I'll write it up later" (PR #6 review 9).
 _WRITE_MYSELF = re.compile(
-    r"\b(?:i'?ll|i will|let me|i want to|i'd like to|i'm going to|i am going to)\s+write\s+(?:it|this|that|the "
-    r"(?:e-?mail|message|text))\b|\bwrite (?:it|this|that|the (?:e-?mail|message)) (?:myself|my ?self)\b",
+    r"\b(?:i'?ll|i will|let me|i want to|i'd like to|i'm going to|i am going to)\s+"
+    r"(?:(?:write|type)\s+(?:it|this|that|the (?:e-?mail|message|text))\b(?!\s+up\b)"
+    r"|(?:write|type)\s+(?:to\s+\w+\s+)?(?:it\s+)?(?:myself|my ?self)\b|do (?:it|this|that) (?:myself|my ?self)\b)"
+    r"|\b(?:write|type) (?:it|this|that|the (?:e-?mail|message)) (?:myself|my ?self)\b",
     re.IGNORECASE,
 )
 # The owner's own subject on the send card (CAMP2-02): one line, theirs, so not held to MAX_SUBJECT's "few words".

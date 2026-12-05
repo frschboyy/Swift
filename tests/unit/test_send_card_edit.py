@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
 from loguru import logger
 from test_workflows import LECTURER
 
@@ -253,3 +254,24 @@ async def test_a_yes_on_the_write_card_asks_again_and_is_not_an_approval() -> No
     await until(lambda: again["request_id"] not in session._swift_pending)
     assert agent.tools.connector.sent == []  # type: ignore[union-attr]
     await finish_all(session, agent)
+
+
+@pytest.mark.parametrize(("said", "writes"), [
+    ("Swift, email Ada, I'll write it", True),
+    ("email ada@x.com, let me write it myself", True),
+    ("write the email myself", True),
+    ("email Ada, I'll type it", True),
+    ("email Ada, I'll do it myself", True),
+    ("email Ada, I'll write to her myself", True),
+    ("Swift, email Ada, I’ll write it", True),
+    ("email Ada, I'll write it up later", False),
+    ("email Ada that I'll write the report tomorrow", False),
+    ("email Ada that I'm late", False),
+])
+def test_which_words_mean_the_owner_writes_it(said: str, writes: bool) -> None:
+    """PR #6 review 9: the owner's words that open an empty card for them to write (only their words, never a worker's)."""
+    from types import SimpleNamespace
+
+    from swift.workflows.tools import owner_writes_it
+
+    assert owner_writes_it(SimpleNamespace(said=said, answers=[])) is writes  # type: ignore[arg-type]

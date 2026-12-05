@@ -129,7 +129,9 @@ _INBOUND: dict[str, dict[str, tuple[type, tuple[str, ...] | None]]] = {
 OUTBOUND_TYPES = frozenset(
     {"hello.ok", "state", "level", "transcript", "step", "confirm.request", "confirm.voice", "result", "error",
      "artifact", "view", "run.voice", "followup", "presence", "confirm.hold", "call.end", "resume.offer",
-     "runs", "stack", "heard", "speech", "live", "watch", "ask", "countdown", "timers", "next_meeting", "history"}
+     "runs", "stack", "heard", "speech", "live", "watch", "ask", "countdown", "timers", "next_meeting", "history",
+     # Done after Edit on the send card wasn't taken (CAMP2-02): its reason code; the overlay keeps the owner's text.
+     "draft.edit_refused"}
 )
 
 

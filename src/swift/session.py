@@ -146,7 +146,7 @@ from typing import Any
 
 from loguru import logger
 
-from swift import background, calls, captions, clock, folders, frames, held_answer, identity, intake, memory, onscreen, recent, refused, retrying, saved_contacts, seen, stops, threadrun, timers
+from swift import background, calls, captions, card_edit, clock, folders, frames, held_answer, identity, intake, memory, onscreen, recent, refused, retrying, saved_contacts, seen, stops, threadrun, timers
 from swift import suggest  # P2: the tools a request's words suggest, a note only
 from swift.answer_window import AnswerWindow
 from swift.cleanup import in_turn, to_the_end  # a stop's clean-up runs to its end, even if stopped again meanwhile
@@ -207,7 +207,7 @@ from swift.demo_listening import fake_listening
 from swift.workflows.artifacts import Artifact, ArtifactStore, last_proposal
 from swift.workflows.library import Library, Match, is_question, refresh_now
 from swift.workflows.scope import COMPOSE, EDITED, Decision, Grant, RunScope, note_refusal, with_system
-from swift.workflows.tools import CURRENT as CURRENT_SCOPE, ToolHost, edit_draft
+from swift.workflows.tools import CURRENT as CURRENT_SCOPE, ToolHost
 
 Send = Callable[[Message], Awaitable[None]]
 OnFinish = Callable[[dict[str, Any]], None]
@@ -1607,8 +1607,8 @@ class Session:
                 await self._confirm_reply(msg.data["request_id"], msg.data["decision"] == "approve")
             case "contact.save" if (run := self._owner_of(msg.data["request_id"])) and msg.data["request_id"] in self._swift_pending:
                 await saved_contacts.save(self.memories, run.scope, msg.data["email"])  # a click on its send card: never an answer (CAMP2-03)
-            case "draft.edit" if (run := self._owner_of(msg.data["request_id"])) and msg.data["request_id"] in self._swift_pending and await edit_draft(run.scope, msg.data["request_id"], msg.data["subject"], msg.data["body"]):
-                await self._revise(msg.data["request_id"], EDITED)  # Done after Edit: its new version on a new card, never an answer (CAMP2-02)
+            case "draft.edit":  # Done after Edit: its new version on a new card, never an answer; else refused out loud (CAMP2-02)
+                await card_edit.take(msg.data, self._owner_of, self._swift_pending, self._revise, self._send)
             case "view":
                 await self._view(msg.data["action"] == "show", source="click")
             case "debug.say":

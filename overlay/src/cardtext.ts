@@ -90,6 +90,21 @@ export function sendCard(tool: string, draft: { to: Person[]; subject: string; b
 export const MAX_EDIT_SUBJECT = 200;
 export const MAX_EDIT_BODY = 16_000;
 
+/** What the edit pane says when the backend didn't take Done (``draft.edit_refused``, PR #6 review 2): the owner's
+ * text stays in the pane. */
+export const EDIT_REFUSED: Record<string, string> = {
+  not_on_card: "That card has closed, so this can't go on it. Your text is still here to copy.",
+  empty: "It needs a subject and a message.",
+  too_long: `It's too long for the card (subject ${MAX_EDIT_SUBJECT}, message ${MAX_EDIT_BODY.toLocaleString("en")} characters).`,
+  unchanged: "Nothing changed from the card.",
+};
+// The edit pane followed its draft to a newer card (a change said on the card, or the write card asking again).
+export const EDIT_MOVED = "The card you were editing was replaced. Your text is kept; Done puts it on the new card.";
+// PR #6 review 1: Send is off on the card while its edit pane is open.
+export const EDIT_FIRST = "Finish or cancel your edit first: Send sends what this card shows.";
+// PR #6 review 9: why Done is off.
+export const DONE_WHY = "Done needs a subject and a message, changed from the card.";
+
 /** What Done on the edit pane sends (``draft.edit``), or null when there's nothing to send: a field empty, too long,
  * or nothing changed (then Done is off). The backend checks all of it again. */
 export function editToSend(was: { subject: string; body: string }, subject: string, body: string): { subject: string; body: string } | null {

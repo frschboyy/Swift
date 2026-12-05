@@ -33,7 +33,7 @@ import type { LiveView } from "./live";
 import type { EditView, PaneView, TrayView } from "./panes";
 import type { ResultDetails } from "./protocol";
 import { FIX_KINDS } from "./heardfix";
-import { MAX_EDIT_BODY, MAX_EDIT_SUBJECT, editToSend } from "./cardtext";
+import { DONE_WHY, MAX_EDIT_BODY, MAX_EDIT_SUBJECT, editToSend } from "./cardtext";
 import { EASE, MOVE_MS } from "./shuffle";
 import { followTheme } from "./theme";
 import * as V from "./views";
@@ -244,33 +244,49 @@ function drawFix(fix: { clip: string; heard: string }): void {
  * OK. No key here sends or approves anything: Enter in the subject moves to the message, Enter in the message is a new
  * line, Tab stays in this pane, Esc cancels. Clicking away keeps it open, so the owner can read the card meanwhile. */
 function drawEdit(edit: EditView): void {
-  if (root.querySelector(`.edit-box[data-request="${CSS.escape(edit.request)}"]`)) return;  // a redraw keeps the typing
+  const key = `${edit.request}|${edit.note ?? ""}|${edit.sent ? 1 : 0}`;
+  const was = root.querySelector<HTMLElement>(".edit-box");
+  if (was?.dataset.key === key) return;  // nothing new to show: the typing stays as it is
+  // Redrawn for a note or a new card of the same draft: the fields keep what's typed in them, and the focus.
+  const same = was?.dataset.draft === edit.draft;
+  const typed = same ? { subject: root.querySelector<HTMLInputElement>("#edit-subject")!.value, body: root.querySelector<HTMLTextAreaElement>("#edit-body")!.value } : edit;
+  const focused = same ? document.activeElement?.id : undefined;
   const subject = el("input", {
     id: "edit-subject", class: "edit-input", type: "text", autocomplete: "off", spellcheck: "true", maxlength: String(MAX_EDIT_SUBJECT),
   }) as HTMLInputElement;
   const body = el("textarea", { id: "edit-body", class: "edit-input edit-text", rows: "11", spellcheck: "true", maxlength: String(MAX_EDIT_BODY) }) as HTMLTextAreaElement;
-  subject.value = edit.subject;
-  body.value = edit.body;
-  const done = el("button", { class: "btn btn--primary", type: "button", onclick: () => {
-    const out = editToSend(edit, subject.value, body.value);
+  subject.value = typed.subject;
+  body.value = typed.body;
+  const done = el("button", { class: "btn btn--primary", type: "button", "aria-describedby": "edit-why", onclick: () => {
+    const out = editToSend(edit.was, subject.value, body.value);
     if (out) act("edit-save", { text: out.body, value: out.subject });
-  } }, icon("check"), "Done") as HTMLButtonElement;
-  const sync = (): void => { done.disabled = editToSend(edit, subject.value, body.value) === null; };
-  subject.addEventListener("input", sync);
-  body.addEventListener("input", sync);
+  } }, icon("check"), edit.sent ? "Saving…" : "Done") as HTMLButtonElement;
+  // PR #6 review 9: why Done is off, said beside it and read with it.
+  const why = el("p", { id: "edit-why", class: "edit-why" }, DONE_WHY);
+  const sync = (): void => {
+    done.disabled = !!edit.sent || editToSend(edit.was, subject.value, body.value) === null;
+    why.hidden = !!edit.sent || !done.disabled;
+  };
+  // The main window keeps the text per draft (PR #6 review 2, 7): a closed pane or a new card doesn't lose it.
+  const told = (): void => { sync(); act("edit-draft", { text: body.value, value: subject.value }); };
+  subject.addEventListener("input", told);
+  body.addEventListener("input", told);
   subject.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); body.focus(); }
   });
   const box = el(
       "section",
-      { class: "type-box edit-box", role: "dialog", "aria-label": edit.write ? "Write the email" : "Edit the email", "data-request": edit.request },
-      el("p", { class: "type-note type-note--follow" }, icon("edit"), "Done shows it on a new card for your OK. Typing here never sends."),
+      { class: "type-box edit-box", role: "dialog", "aria-label": edit.write ? "Write the email" : "Edit the email", "data-key": key, "data-draft": edit.draft },
+      edit.note
+        ? el("p", { class: "type-note type-note--warn", role: "status" }, icon("edit"), edit.note)
+        : el("p", { class: "type-note type-note--follow" }, icon("edit"), "Done shows it on a new card for your OK. Typing here never sends."),
       el("dl", { class: "edit-fields" },
         el("dt", {}, "To"), el("dd", { class: "edit-to" }, edit.to),
         el("dt", {}, el("label", { for: "edit-subject" }, "Subject")), el("dd", {}, subject),
         el("dt", {}, el("label", { for: "edit-body" }, "Message")), el("dd", {}, body)),
       el("div", { class: "edit-actions" },
         el("span", { class: "hint" }, el("kbd", {}, "Esc"), "cancels"),
+        why,
         el("span", { class: "foot-gap" }),
         el("button", { class: "btn btn--ghost", type: "button", onclick: () => act("edit-close") }, "Cancel"),
         done),
@@ -280,7 +296,7 @@ function drawEdit(edit: EditView): void {
   });
   root.replaceChildren(box);
   sync();
-  (edit.write && !edit.subject ? subject : body).focus();
+  (focused === "edit-subject" ? subject : focused === "edit-body" ? body : edit.write && !typed.subject ? subject : body).focus();
 }
 
 const ANCHORS = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"];

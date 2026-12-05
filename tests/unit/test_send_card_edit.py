@@ -59,7 +59,7 @@ async def drafted(host: ToolHost) -> str:
 
 def edits(subject: str, body: str, then: str = "edited") -> Any:
     async def step(scope: Any, request_id: str) -> str:
-        assert await edit_draft(scope, request_id, subject, body) is not None
+        assert not isinstance(await edit_draft(scope, request_id, subject, body), str)
         return then
     return step
 
@@ -111,23 +111,23 @@ async def test_an_edit_counts_only_for_the_open_send_card_and_only_plain_text() 
     try:
         async def refused(scope: Any, request_id: str) -> str:
             draft = scope.drafts[scope.send_card]
-            assert await edit_draft(scope, "swift:999", "Late", SECRET) is None  # another card
-            assert await edit_draft(scope, request_id, "", SECRET) is None  # no subject
-            assert await edit_draft(scope, request_id, "Late", "  \n ") is None  # no body
-            assert await edit_draft(scope, request_id, "x" * (MAX_EDIT_SUBJECT + 1), SECRET) is None
-            assert await edit_draft(scope, request_id, "Late", "y" * (SHOWN_BODY + 1)) is None
-            assert await edit_draft(scope, request_id, draft.subject, draft.body) is None  # nothing changed
-            assert await edit_draft(scope, request_id, ["Late"], SECRET) is None  # not text
+            assert await edit_draft(scope, "swift:999", "Late", SECRET) == "not_on_card"  # another card
+            assert await edit_draft(scope, request_id, "", SECRET) == "empty"  # no subject
+            assert await edit_draft(scope, request_id, "Late", "  \n ") == "empty"  # no body
+            assert await edit_draft(scope, request_id, "x" * (MAX_EDIT_SUBJECT + 1), SECRET) == "too_long"
+            assert await edit_draft(scope, request_id, "Late", "y" * (SHOWN_BODY + 1)) == "too_long"
+            assert await edit_draft(scope, request_id, draft.subject, draft.body) == "unchanged"
+            assert await edit_draft(scope, request_id, ["Late"], SECRET) == "empty"  # not text
             assert scope.drafts[scope.send_card] is draft
             new = await edit_draft(scope, request_id, " Late\tnow\n", f"{SECRET}\r\nok\x00\x07")
-            assert new is not None and (new.subject, new.body) == ("Late now", f"{SECRET}\nok")
+            assert not isinstance(new, str) and (new.subject, new.body) == ("Late now", f"{SECRET}\nok")
             return "reject"
 
         cards = Cards(refused)
         host, mail = make(cards)
         await host.call("send_email", {"draft_id": await drafted(host)})
         assert mail.sent == []
-        assert await edit_draft(host.scope, "swift:1", "Late", "after the card closed") is None
+        assert await edit_draft(host.scope, "swift:1", "Late", "after the card closed") == "not_on_card"
     finally:
         logger.remove(sink)
     assert any("owner edited the draft on the card" in line for line in lines)
@@ -194,6 +194,8 @@ async def test_the_session_takes_an_edit_only_for_its_open_send_card_and_shows_a
     await session.handle(Message("draft.edit", {"request_id": "swift:999", "subject": "Hi", "body": "Mine."}))
     await asyncio.sleep(0.05)
     assert out.last("confirm.request")["request_id"] == old and old in session._swift_pending
+    # Refused out loud, so the overlay keeps the owner's text (PR #6 review 2); never the words.
+    assert out.last("draft.edit_refused") == {"request_id": "swift:999", "reason": "not_on_card"}
     await session.handle(Message("draft.edit", {"request_id": old, "subject": "Late", "body": "Mine, not Swift's."}))
     await until(lambda: out.last("confirm.request")["request_id"] != old)
     new = out.last("confirm.request")["request_id"]

@@ -439,11 +439,11 @@ def owner_writes_it(scope: RunScope) -> bool:
     return any(_WRITE_MYSELF.search(t.replace("’", "'")) for t in (scope.said, *scope.answers))
 
 
-async def edit_draft(scope: RunScope | None, request_id: str, subject: Any, body: Any) -> Draft | None:
+async def edit_draft(scope: RunScope | None, request_id: str, subject: Any, body: Any) -> Draft | str:
     """Done after Edit on Swift's send card (CAMP2-02): the owner's own subject and body become the next version of the
     draft that card shows, published so the new card shows it. The same draft and recipients (To isn't editable, and
     an address in the body never becomes one); a new version, so a new digest, and the old card's approval is void.
-    None, and nothing changes, when it isn't that card's or the text isn't a plain subject and body."""
+    Otherwise nothing changes, and the reason code comes back ("not_on_card", "empty", "too_long", "unchanged")."""
     previous = scope.drafts.get(scope.send_card) if scope is not None and scope.send_request == request_id else None
     subject = " ".join(_CONTROL.sub(" ", subject).split()) if isinstance(subject, str) else ""
     body = _CONTROL.sub("", body.replace("\r\n", "\n").replace("\r", "\n")).strip() if isinstance(body, str) else ""
@@ -452,7 +452,7 @@ async def edit_draft(scope: RunScope | None, request_id: str, subject: Any, body
               else "unchanged" if (subject, body) == (previous.subject, previous.body) else "")
     if reason:
         logger.info("draft edit refused", reason=reason)  # never the words
-        return None
+        return reason
     assert scope is not None and previous is not None
     draft = scope.drafts[previous.id] = replace(previous, subject=subject, body=body, version=previous.version + 1,
                                                 by_owner=True)

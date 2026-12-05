@@ -36,7 +36,13 @@ export type TypeView = {
   edit?: EditView;
 };
 
-export type EditView = { request: string; to: string; subject: string; body: string; write: boolean };
+// draft: the draft (artifact) it edits, which outlives one card; was: what the card shows; subject, body: the owner's
+// text so far (kept across a redraw, a new card for the same draft and a closed pane); note: a line over the fields
+// (why Done was refused, or that the card changed); sent: Done was pressed, waiting for the new card.
+export type EditView = {
+  request: string; draft: string; to: string; was: { subject: string; body: string }; subject: string; body: string;
+  write: boolean; note?: string; sent?: boolean;
+};
 
 /** The tray menu (ADR-017): Swift's status, where the overlay sits, and the menu's actions. */
 export type TrayView = {

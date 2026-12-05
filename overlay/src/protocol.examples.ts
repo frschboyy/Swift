@@ -45,6 +45,7 @@ export const TO_OVERLAY = [
   {"type": "confirm.hold", "data": {"request_id": "a-1:1", "held": true}},
   {"type": "call.end", "data": {"seconds": 2520}},
   {"type": "countdown", "data": {"request_id": "a-1:1", "left_s": 40.5, "running": false}},
+  {"type": "draft.edit_refused", "data": {"request_id": "swift:1", "reason": "not_on_card"}},
   {"type": "timers", "data": {"items": []}},
   {"type": "next_meeting", "data": {"items": []}},
   {"type": "next_meeting", "data": {"items": [{"title": "Design review", "start_ms": 1794971000000}]}},

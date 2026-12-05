@@ -154,6 +154,8 @@ export type Inbound =
   // T-08: a confirm card's countdown started or stopped, with the seconds left. The backend is its one
   // clock; the overlay only draws it.
   | { type: "countdown"; data: { request_id: string; left_s: number; running: boolean } }
+  // Done after Edit on the send card wasn't taken (CAMP2-02): why; the edit pane keeps the owner's text and says so.
+  | { type: "draft.edit_refused"; data: { request_id: string; reason: "not_on_card" | "empty" | "too_long" | "unchanged" } }
   // ADR-014 §5: after an answer, one line naming a conversation left unfinished ("continue" picks it up).
   | { type: "resume.offer"; data: { thread_id: string; title: string } }
   // ADR-013 phase B: the request in front, the others as one-line rows, and cards waiting behind the one shown.

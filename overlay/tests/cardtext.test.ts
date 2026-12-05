@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_EDIT_SUBJECT, cardLines, editToSend, hasMarkedLines, quoteLines, recipientText, sendCard } from "../src/cardtext.ts";
+import { EDIT_REFUSED, MAX_EDIT_SUBJECT, cardLines, editToSend, hasMarkedLines, quoteLines, recipientText, sendCard } from "../src/cardtext.ts";
 
 test("marked lines are the agent's, and lose only the mark", () => {
   assert.deepEqual(cardLines("In:\n│ C:\\p\\a.py\nreplace:\n│     indented\n│ \nwith:\n(nothing)"), [
@@ -91,3 +91,7 @@ test("Done sends the owner's subject and body only when both are there and somet
   assert.deepEqual(editToSend({ subject: "", body: "" }, "Lunch", "Friday?"), { subject: "Lunch", body: "Friday?" });
 });
 
+test("the edit pane says why for every reason the backend refuses Done (PR #6 review 2; tools.edit_draft)", () => {
+  assert.deepEqual(Object.keys(EDIT_REFUSED).sort(), ["empty", "not_on_card", "too_long", "unchanged"]);
+  assert.match(EDIT_REFUSED.not_on_card, /Your text is still here/);
+});

@@ -95,6 +95,9 @@ class RunScope:
     # card, which showed that version): only these, or a request whose own words ask for Gmail, are filled in there
     # (ADR-012 Q3, amended 2026-12-04). A revision is a new digest, so the choice doesn't carry over.
     compose_chosen: set[str] = field(default_factory=set)
+    # The draft on Swift's latest send card for this request (send_email): Save to contacts saves only its recipients
+    # from the owner's words, and only while the session has that card open (swift/saved_contacts.py, CAMP2-03).
+    send_card: str = ""
     # None: not a workflow run, every tool is available (ADR-010 behaviour).
     grant: Grant | None = None
     step_fn: Stepper | None = None

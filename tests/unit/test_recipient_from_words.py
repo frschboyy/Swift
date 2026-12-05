@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from test_email_as_owner import make
 
+from swift import clock
+
 from swift.workflows.tools import said_addresses
 
 
@@ -112,3 +114,16 @@ async def test_find_contact_on_a_spoken_address_returns_it_too() -> None:
     found = await host.call("find_contact", {"query": "test at example.com"})
     assert found.ok, found.text
     assert found.data["candidates"][0]["email"] == "test@example.com"
+
+
+async def test_an_address_from_earlier_words_is_marked_as_earlier() -> None:
+    """PR3-03: "email ada@x.com", then "email Bob"; the agent passes ada@x.com: marked as from earlier words."""
+    host, _, owner = make()
+    assert host.scope is not None
+    host.scope.said = "email Bob that the meeting moved"
+    host.scope.earlier = ((clock.now() - 120, "email ada@x.com that I'm late"),)
+    drafted = await host.call("draft_email", {"to": ["ada@x.com"], "subject": "Meeting", "message": "It moved."})
+    assert drafted.ok, drafted.text
+    assert owner.artifacts[-1].data["to"] == [{"name": "ada@x.com", "email": "ada@x.com", "said": True, "earlier": True}]
+    found = await host.call("find_contact", {"query": "ada@x.com"})
+    assert found.data["candidates"][0]["source"] == "said_earlier"

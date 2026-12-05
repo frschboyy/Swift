@@ -1443,6 +1443,7 @@ function onArtifact(a: Artifact): void {
   const first = artifacts.size === 0;
   artifacts.set(a.id, a);
   if (stageNow() === "working" && (first || viewing === a.id)) renderWorking();
+  else if (stageNow() === "confirm" && lastConfirm?.artifact_id === a.id) renderConfirm(lastConfirm); // saved to contacts
 }
 
 function onView(v: Extract<Inbound, { type: "view" }>["data"]): void {
@@ -1763,6 +1764,12 @@ function confirmFacts(data: Extract<Inbound, { type: "confirm.request" }>["data"
   }
   if (shown?.kind === "email_draft") {
     const d = sendCard(data.tool, shown.data);
+    // CAMP2-03: Save to contacts for a recipient from the owner's words; the backend checks it against this card.
+    const save = d.save;
+    const saveContact = (email: string) => (e: Event) => {
+      (e.currentTarget as HTMLButtonElement).disabled = true;
+      client.send({ type: "contact.save", data: { request_id: data.request_id, email } });
+    };
     const long = d.body.split("\n").length > DRAFT_LINES;
     // O-04: the whole body, in a box that scrolls, saying so until its end has been read.
     const mail = el("div", { class: `mail-body${fullDraft ? " mail-body--full" : ""}`, tabindex: "0", role: "document", "aria-label": "The email" }, d.body);
@@ -1770,6 +1777,8 @@ function confirmFacts(data: Extract<Inbound, { type: "confirm.request" }>["data"
       "dl",
       { class: "facts" },
       el("dt", {}, "To"), el("dd", { class: "key" }, d.to),
+      save.length ? el("dd", {}, ...save.map((email) => el("button", { class: "link link--quiet", title: "Swift keeps it as your contact; it doesn't send", onclick: saveContact(email) },
+        save.length === 1 ? "Save to contacts" : `Save ${email} to contacts`))) : null,
       el("dt", {}, "Subject"), el("dd", {}, d.subject),
       mail,
       moreBelow(mail),

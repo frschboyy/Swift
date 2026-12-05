@@ -2407,4 +2407,42 @@ async def test_a_microphone_error_on_a_held_answer_is_said_on_the_question() -> 
     await until(lambda: any("blocked access" in str(a.get("text")) for a in asks(out)))
     assert session.dialogue.pending is q and control.radio_state["wifi"] is True
     agree(session, out)
+
+
+async def test_save_to_contacts_on_the_send_card_marks_it_saved_and_the_card_stays(tmp_path: Path) -> None:
+    """CAMP2-03: a recipient from the owner's words is offered Save to contacts; the click saves it, the card's To line
+    says so and the offer goes, and the same card is still waiting for its answer. Rejected: nothing is sent."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    from swift import memory
+
+    class ToAda(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            try:
+                assert self.tools is not None
+                draft = await self.tools.call("draft_email", {"to": ["ada@x.com"], "subject": "Late",
+                                                              "message": "I am running about ten minutes late."}, run=run_id)
+                await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    from swift.executors.base import ExecResult
+
+    session, out, _records, agent, stt = session_make(ToAda)
+    session.memories = agent.tools.memories = memory.Store(tmp_path)  # type: ignore[union-attr]
+    await started(session, out, agent, stt, "Hey Swift, email ada@x.com that I'm late")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    request_id = out.last("confirm.request")["request_id"]
+    card = agree(session, out)["sendCard"]
+    assert card["to"] == "ada@x.com (from your words, not in your contacts)" and card["save"] == ["ada@x.com"]
+    await session.handle(Message("contact.save", {"request_id": request_id, "email": "ada@x.com"}))
+    await _shows(out, lambda s: s["sendCard"] is not None and s["sendCard"]["save"] == [])
+    screen = agree(session, out)
+    assert screen["confirm"] == request_id and screen["sendCard"]["to"] == "ada@x.com (from your words, saved to your contacts)"
+    await session.handle(Message("confirm.reply", {"request_id": request_id, "decision": "reject"}))
+    await until(lambda: request_id not in session._swift_pending)
+    assert agent.tools.connector.sent == []  # type: ignore[union-attr]
     await finish_all(session, agent)

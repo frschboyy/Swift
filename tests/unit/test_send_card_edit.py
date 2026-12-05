@@ -74,6 +74,7 @@ async def test_done_after_edit_shows_a_new_card_and_only_its_approval_sends_the_
     first = scope.drafts[draft_id].digest()
     sent = await host.call("send_email", {"draft_id": draft_id})
     assert sent.ok, sent.text
+    assert "the owner edited the subject and message on the card" in sent.text and body not in sent.text  # review 5
     # Two cards for the same draft: the first answered by the edit, the second showing the edit.
     assert [a[1] for a in cards.asked] == ["Subject: Late", "Subject: Late again"]
     assert scope.drafts[draft_id].version == 2 and scope.drafts[draft_id].digest() != first
@@ -90,16 +91,18 @@ async def test_edit_then_reject_sends_nothing() -> None:
     draft_id = await drafted(host)
     sent = await host.call("send_email", {"draft_id": draft_id})
     assert not sent.ok and "NOT sent" in sent.text and mail.sent == []
-    assert len(cards.asked) == 2
+    assert len(cards.asked) == 2 and "the owner edited the subject and message on the card" in sent.text
 
 
 async def test_the_old_cards_yes_after_an_edit_sends_nothing() -> None:
-    """Threat model T3: had the old card been approved as the edit landed, the digest it approved isn't the draft's."""
-    cards = Cards(edits("Late", "Something else entirely.", then="approve"))
+    """Threat model T3: had the old card been approved as the edit landed, the digest it approved isn't the draft's.
+    Nothing is sent, and the edited version is shown on a new card instead of ending (PR #6 review 6)."""
+    cards = Cards(edits("Late", "Something else entirely.", then="approve"), "reject")
     host, mail = make(cards)
     draft_id = await drafted(host)
     sent = await host.call("send_email", {"draft_id": draft_id})
     assert not sent.ok and mail.sent == []
+    assert [a[1] for a in cards.asked] == ["Subject: Late", "Subject: Late"] and "NOT sent" in sent.text
 
 
 async def test_an_edit_counts_only_for_the_open_send_card_and_only_plain_text() -> None:

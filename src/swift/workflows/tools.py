@@ -584,11 +584,16 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
         )
 
     scope.send_card = draft_id if draft else ""  # Save to contacts and Edit check against it while the card is up
+    # What the provider is told when the owner wrote or edited it on the card (PR #6 review 5): never the content.
+    note, retried = "", False
     try:
         while True:
             draft = current()
             names = ", ".join(c.name for c in draft.to) if draft else "?"
-            if draft is not None and not draft.body.strip():
+            shown = draft.version if draft else 0
+            writing = draft is not None and not draft.body.strip()
+            if writing:
+                assert draft is not None
                 outcome = await _write_card(scope, draft, names)  # "I'll write it": the owner types it on the card
             else:
                 action = Action(
@@ -604,18 +609,25 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
                 )
                 outcome = await host.gateway.execute(scope, action)
             # Edited on the card (CAMP2-02): its next version, on a new card that needs its own approval.
-            if outcome.status != "edited":
-                break
+            if outcome.status == "edited":
+                note = (f" (the owner {'wrote' if writing else 'edited'} the subject and message on the card, so it "
+                        "isn't the draft you wrote; don't repeat or describe its words as yours)")
+                continue
+            # A yes that crossed the owner's edit was for the old version, so nothing went (T3): show theirs once (review 6).
+            if outcome.status == "denied" and not retried and (d := current()) is not None and d.version > shown and d.by_owner:
+                retried = True
+                continue
+            break
     finally:
         scope.send_card = scope.send_request = ""  # the card is closed: nothing more to save or edit from it
     match outcome.status:
         case "done":
-            return ToolResult(True, f"Sent to {names}.", {"message_id": outcome.receipt})
+            return ToolResult(True, f"Sent to {names}{note}.", {"message_id": outcome.receipt})
         case "rejected":
-            return ToolResult(False, f"{outcome.reason}: the email was NOT sent. Don't retry or try another way; "
+            return ToolResult(False, f"{outcome.reason}{note}: the email was NOT sent. Don't retry or try another way; "
                               "stop and tell the owner it wasn't sent.", expected=True)
         case "revise":
-            return ToolResult(False, revise_text(outcome.reason, "draft_email and then send_email", "sent"),
+            return ToolResult(False, revise_text(outcome.reason, "draft_email and then send_email", "sent") + note,
                               expected=True)
         case "compose":
             # "Open in Gmail" on the card: the owner's own choice, so the compose window is filled for this draft.

@@ -3693,15 +3693,18 @@ About 4 minutes. Nothing is sent: you reject every card.
 4. In Message, add a line "Edited by hand." Click **Done**.
 5. Read the new card, then click **Reject**.
 
-You should see: in step 2, the box shows the card's subject and the whole message. After Done, a new send card shows
-your subject and message exactly as you typed them, with the same To line, and waits for Send or Reject. Nothing is
-sent. Pressing Esc or Cancel in the box instead of Done leaves the first card as it was.
+You should see: in step 2, the box shows the card's subject and the whole message, and the card's **Send** is greyed
+out with "Finish or cancel your edit first". After Done, the box says "Saving…" and closes as a new send card shows
+your subject and message exactly as you typed them, with the same To line and Send available. Nothing is sent.
+Pressing Esc or Cancel in the box instead of Done leaves the first card as it was, with Send back.
 
 <a id="check-send-card-edit-333d08-2"></a>**Check send-card-edit-333d08-2. Ask for an email you write yourself**
 1. Say "Hey Swift, email test@example.com, I'll write it myself" (or type it).
 2. The send card shows an empty email with **Send** greyed out, and the box beside it opens for you to write.
-3. Type a subject and a short message, then click **Done**.
-4. Read the new card, then click **Reject**.
+3. Type a subject and a few words of the message. Hold the hotkey and say "yes".
+4. Finish the message in the box, then click **Done**.
+5. Read the new card, then click **Reject**.
 
-You should see: in step 2, Swift doesn't write anything itself, and Send can't be pressed. After Done, a new send card
-shows your subject and message, with Send available. Nothing is sent.
+You should see: in step 2, Swift doesn't write anything itself, and Send can't be pressed. In step 3 nothing is sent:
+the empty card is shown again and the box keeps what you typed ("The card you were editing was replaced. Your text is
+kept"). After Done, a new send card shows your subject and message, with Send available. Nothing is sent.

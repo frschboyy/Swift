@@ -2388,3 +2388,23 @@ async def test_a_held_yes_on_a_question_gone_behind_brings_it_back_not_a_request
     assert session.dialogue.pending is q and control.radio_state["wifi"] is True
     assert not any("nothing waiting" in str(m.data) for m in out.messages)
     await finish_all(session, agent)
+
+
+async def test_a_microphone_error_on_a_held_answer_is_said_on_the_question() -> None:
+    # PR #4 review 4: the error was dropped, so nothing said why the held "yes" did nothing.
+    from swift.audio.recorder import MicError
+
+    session, out, agent, stt, control, _sched = _lane()
+    await _wifi(session, out, stt)
+    q = session.dialogue.pending
+    await until(lambda: session._on_screen(q))
+
+    def blocked(*_a: Any) -> None:
+        raise MicError("Windows blocked access to the microphone.", "Open Settings")
+
+    session.recorder.start = blocked
+    await _held(session, stt, "yes")
+    await until(lambda: any("blocked access" in str(a.get("text")) for a in asks(out)))
+    assert session.dialogue.pending is q and control.radio_state["wifi"] is True
+    agree(session, out)
+    await finish_all(session, agent)

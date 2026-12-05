@@ -40,7 +40,9 @@ async def answer(session: Any, q: Any, shown: type[Exception]) -> None:
         try:
             with session._as(run):
                 said = await session._capture_voice({"id": f"answer-{q.id}-ptt"}, phase)
-        except shown:
+        except shown as exc:  # the microphone or transcription failed: said on the question (PR #4 review 4)
+            if session.dialogue.pending is q:
+                await session._reask(q, f"{getattr(exc, 'message', exc)} {q.text}")
             return
         if said is None or not intake.has_words(said):
             return

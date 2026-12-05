@@ -2304,11 +2304,11 @@ async def test_the_send_card_shows_the_whole_email_and_no_open_in_gmail() -> Non
     await finish_all(session, agent)
 
 
-async def _held(session: Any, stt: Any, text: str) -> None:
-    """The hotkey held while ``text`` is said: a gesture (foundation decision 3)."""
+async def _held(session: Any, stt: Any, text: str, hold: float = 0.0) -> None:
+    """The hotkey held ``hold`` seconds while ``text`` is said: a gesture (foundation decision 3)."""
     stt.text = text
     await session.handle(Message("ptt", {"state": "down"}))
-    await asyncio.sleep(0)
+    await asyncio.sleep(hold)
     await session.handle(Message("ptt", {"state": "up"}))
 
 
@@ -2340,5 +2340,18 @@ async def test_a_held_new_request_on_swifts_question_sets_it_aside_as_said_hands
     await asyncio.sleep(0.2)
     assert session.dialogue.pending is None and control.radio_state["wifi"] is True
     assert [i["kind"] for i in out.last("stack")["items"]] == ["parked"]
+    agree(session, out)
+    await finish_all(session, agent)
+
+
+async def test_a_hold_longer_than_the_question_s_window_still_answers_it() -> None:
+    # PR #4 review 1: the countdown ran on while the hotkey recorded; at 0 the run's end cancelled the recording.
+    session, out, agent, stt, control, _sched = _lane(1.0)
+    await _wifi(session, out, stt)
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    await _held(session, stt, "yes", hold=8.0)
+    await until(lambda: session.dialogue.pending is None)
+    await asyncio.sleep(0.2)
+    assert control.radio_state["wifi"] is False
     agree(session, out)
     await finish_all(session, agent)

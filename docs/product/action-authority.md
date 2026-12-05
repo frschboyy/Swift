@@ -240,7 +240,9 @@ code toward these rules, never away.
   (CAMP2-03, claude/send-card-save-contact): the send card offers **Save to contacts** for such a recipient; a click
   (a gesture) writes it to the memory store as an approved card's record, checked in the backend against the open
   card's draft (`saved_contacts.py`); it never answers the card or changes the draft or its digest, and
-  "forget <address>" removes it. Calendar invites still take only contacts. Owner checks 395, 490 and
+  "forget <address>" removes it ("undo that" doesn't). From then on a saved contact resolves through `find_contact`
+  without the owner's words, like a contact in `config.yaml` (which wins over it). Calendar invites still take only
+  contacts. Owner checks 395, 490 and
   send-card-save-contact-12928d-1.
 - **6:** built: a write into an app (or filling in an email) the owner's words
   didn't clearly ask for is asked about, level 1 (FD-04), showing every character a yes writes, marked as the

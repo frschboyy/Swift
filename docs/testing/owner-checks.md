@@ -3678,4 +3678,4 @@ About 2 minutes. Nothing is sent: you reject both cards.
 
 You should see: after step 2's click, the To line says "test@example.com (from your words, saved to your contacts)",
 the button is gone, and the card still waits for Send or Reject. In step 4 the To line is "test@example.com" with no
-mark and no Save to contacts. Nothing is sent. Afterwards you can say "forget test@example.com" to remove the contact.
+mark and no Save to contacts. Nothing is sent. Afterwards say "forget test@example.com" to remove the contact ("undo that" doesn't remove it).

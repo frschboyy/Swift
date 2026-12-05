@@ -2369,3 +2369,22 @@ async def test_a_held_stop_beside_a_run_is_the_mid_run_stop_not_an_answer() -> N
     assert [r.state for r in session._live()] == ["working"]
     agree(session, out)
     await finish_all(session, agent)
+
+
+async def test_a_held_yes_on_a_question_gone_behind_brings_it_back_not_a_request() -> None:
+    # PR #4 review 3: the question left the front mid-hold; "yes" ran as a request ("nothing waiting for approval").
+    session, out, agent, stt, control, _sched = _lane()
+    await _wifi(session, out, stt)
+    q = session.dialogue.pending
+    await until(lambda: session._on_screen(q))
+    stt.text = "yes"
+    await session.handle(Message("ptt", {"state": "down"}))
+    await asyncio.sleep(0.05)
+    session._on_screen = lambda _q: False  # something else drawn in front (the fake overlay re-acks _drawn)
+    asked = len([a for a in asks(out) if a.get("phase") == "again"])
+    await session.handle(Message("ptt", {"state": "up"}))
+    await until(lambda: len([a for a in asks(out) if a.get("phase") == "again"]) > asked)
+    del session._on_screen
+    assert session.dialogue.pending is q and control.radio_state["wifi"] is True
+    assert not any("nothing waiting" in str(m.data) for m in out.messages)
+    await finish_all(session, agent)

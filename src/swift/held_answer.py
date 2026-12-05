@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from swift import intake
+from swift.dialogue import resolve
 from swift.ipc.protocol import outbound
 
 
@@ -46,8 +47,14 @@ async def answer(session: Any, q: Any, shown: type[Exception]) -> None:
         if not session._for_question(q, said):  # "stop", "show me": the mid-run grammar, never an answer (D-08)
             await session._midrun_text(said, session._run_phase, source="voice", named=False)
             return
-        if not await session._take_answer(said, source="voice"):
-            session._start_beside(said, source="voice")  # the question went meanwhile: a request, as before
+        if await session._take_answer(said, source="voice"):
+            return
+        # Not taken: the question went, or left the front, while the hotkey was held (PR #4 review 3).
+        if resolve(q, said).kind in ("yes", "no"):
+            if session.dialogue.pending is q and q.owner is not None and await session._bring(q.owner):
+                await session._reask(q)  # still waiting: back in front, asked again; this yes approves nothing
+            return
+        session._start_beside(said, source="voice")  # other words: a request, as before
     finally:
         if session.dialogue.pending is q and q.window is not None and q.window.state == "idle":
             await session._listen_for(q)  # not answered: a whole window again, as back in view

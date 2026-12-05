@@ -544,7 +544,10 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
         validate=validate,
         on_status=on_status,  # type: ignore[arg-type]
     )
-    outcome = await host.gateway.execute(scope, action)
+    try:
+        outcome = await host.gateway.execute(scope, action)
+    finally:
+        scope.send_card = ""  # the card is closed: nothing more to save from it (PR #5 review 2)
     match outcome.status:
         case "done":
             return ToolResult(True, f"Sent to {names}.", {"message_id": outcome.receipt})

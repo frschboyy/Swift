@@ -84,6 +84,16 @@ async def test_after_save_a_revised_card_in_the_same_request_has_no_mark(tmp_pat
     assert owner.artifacts[-1].data["to"] == [{"name": ADA, "email": ADA}]  # no mark, so no Save button
 
 
+async def test_after_its_card_closed_nothing_is_saved_from_it(tmp_path: Path) -> None:
+    """PR #5 review 2: RunScope.send_card outlived its card, so a late Save still saved."""
+    host, _, owner = make(tmp_path)
+    draft_id = await drafted(host)
+    assert await clicked_on_the_card(host, owner, draft_id) == []  # rejected, nothing clicked
+    assert host.scope is not None and host.scope.send_card == ""
+    assert not await saved_contacts.save(host.memories, host.scope, ADA)
+    assert host.memories.all("memory") == []
+
+
 async def test_saving_twice_keeps_one_contact(tmp_path: Path) -> None:
     host, _, owner = make(tmp_path)
     assert await clicked_on_the_card(host, owner, await drafted(host), ADA, ADA) == [True, True]

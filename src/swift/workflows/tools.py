@@ -644,10 +644,12 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
 async def _write_card(scope: RunScope, draft: Draft, names: str) -> Outcome:
     """The send card for an empty draft the owner writes themselves (CAMP2-02): it opens with the fields to type in and
     Send off. Nothing on it can be approved, since there is nothing to send: Done makes the version a new card asks
-    about. A yes to it anyway (voice, Swift's name) sends nothing."""
-    decision = await scope.confirm(f"Write your email to {names}", "", "send_email", draft.id)
+    about. A yes to it anyway (voice, Swift's name) or Open in Gmail is no answer: it asks again (PR #6 review 3).
+    The card has no detail, which keeps its title out of the approved list (``Session._swift_confirm``)."""
+    while (decision := await scope.confirm(f"Write your email to {names}", "", "send_email", draft.id)) in ("approve", "compose"):
+        logger.info("write card answered with nothing to send: asking again", decision=decision)
     if decision in ("edited", "revise"):
-        return Outcome(decision, scope.feedback)
+        return Outcome(decision, scope.feedback if decision == "revise" else "")
     logger.info("write card closed unwritten", decision=decision)
     return Outcome("rejected", "The owner didn't answer in time" if decision == "no_answer"
                    else "The owner didn't write it")

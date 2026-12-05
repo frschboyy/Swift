@@ -4210,7 +4210,7 @@ class Session:
         future: asyncio.Future[bool | str | object] = asyncio.get_running_loop().create_future()
         self._swift_pending[request_id] = future
         self._confirm_ids.add(request_id)
-        self._confirm_titles[request_id] = title
+        if detail or tool != "send_email": self._confirm_titles[request_id] = title  # never the write card (CAMP2-02): nothing to approve
         if tool == "send_email" and self._scope is not None: self._scope.send_request = request_id  # Edit counts for this card only (CAMP2-02)
         run_id = self._run_id()
         if self._record is not None:

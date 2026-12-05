@@ -133,21 +133,29 @@ async def test_an_edit_counts_only_for_the_open_send_card_and_only_plain_text() 
 
 async def test_write_it_yourself_opens_an_empty_card_that_can_t_send_then_the_written_one_asks() -> None:
     said = f"Swift, email {ADA}, I'll write it myself"
-    cards = Cards("approve", edits("Lunch", "Lunch on Friday?\n\nFrancis"), "reject")
+    write, send = f"Write your email to {ADA}", f"Send this email to {ADA}"
+    # A stray yes (voice, Swift's name) or Open in Gmail on the empty card is no answer: it asks again (PR #6 review 3).
+    cards = Cards("approve", "compose", edits("Lunch", "Lunch on Friday?"), "reject")
     host, mail = make(cards, said=said)
     blank = await host.call("draft_email", {"to": [ADA], "write_myself": True})
     assert blank.ok, blank.text
     draft_id = str(blank.data["draft_id"])
     shown = cards.artifacts[-1]
     assert shown.data["write"] is True and shown.data["subject"] == "" and shown.data["body"] == ""
-    # A yes to the empty card (a stray "yes") sends nothing.
-    first = await host.call("send_email", {"draft_id": draft_id})
-    assert not first.ok and mail.sent == [] and cards.asked[0][0] == f"Write your email to {ADA}"
-    # Written on the card: a new card for the written version, which asks; rejected here.
-    second = await host.call("send_email", {"draft_id": draft_id})
-    assert not second.ok and mail.sent == []
-    assert [a[0] for a in cards.asked[1:]] == [f"Write your email to {ADA}", f"Send this email to {ADA}"]
+    sent = await host.call("send_email", {"draft_id": draft_id})
+    # Written on the card: a new card for the written version, which asks; rejected here. Nothing sent.
+    assert not sent.ok and "NOT sent" in sent.text and mail.sent == []
+    assert [a[0] for a in cards.asked] == [write, write, write, send]
     assert "write" not in [a for a in cards.artifacts if a.id == draft_id][-1].data
+
+
+async def test_the_write_card_ends_on_reject_or_no_answer() -> None:
+    for answer in ("reject", "no_answer"):
+        cards = Cards(answer)
+        host, mail = make(cards, said=f"email {ADA}, I'll write it")
+        blank = await host.call("draft_email", {"to": [ADA], "write_myself": True})
+        ended = await host.call("send_email", {"draft_id": blank.data["draft_id"]})
+        assert not ended.ok and len(cards.asked) == 1 and mail.sent == []
 
 
 async def test_write_myself_needs_the_owners_words() -> None:
@@ -212,3 +220,31 @@ async def test_an_agent_revision_after_an_owner_edit_keeps_the_owners_body_byte_
     # A new message from the agent is the agent's again: greeting and sign-off are Swift's.
     rewritten = await host.call("draft_email", {"draft_id": draft_id, "message": "I'll be there at ten."})
     assert rewritten.ok and host.scope.drafts[draft_id].body.startswith("Hello") and mail.sent == []
+
+
+async def test_a_yes_on_the_write_card_asks_again_and_is_not_an_approval() -> None:
+    """PR #6 review 3: a stray yes on the empty card ended it as rejected, and its title went into the approved list."""
+    from test_runs import Agent, finish_all, started, until
+    from test_runs import make as session_make
+
+    from swift.ipc.protocol import Message
+
+    class Blank(Agent):
+        async def _work(self, run_id: str, run: dict[str, Any]) -> Any:
+            assert self.tools is not None
+            draft = await self.tools.call("draft_email", {"to": [ADA], "write_myself": True}, run=run_id)
+            await self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id)
+            return await super()._work(run_id, {**run, "words": ""})
+
+    session, out, _, agent, stt = session_make(Blank)
+    await started(session, out, agent, stt, f"Hey Swift, email {ADA}, I'll write it myself")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    first = out.last("confirm.request")["request_id"]
+    await session.handle(Message("confirm.reply", {"request_id": first, "decision": "approve"}))
+    await until(lambda: out.last("confirm.request")["request_id"] != first)
+    again = out.last("confirm.request")
+    assert again["title"] == f"Write your email to {ADA}" and session._approved == []
+    await session.handle(Message("confirm.reply", {"request_id": again["request_id"], "decision": "reject"}))
+    await until(lambda: again["request_id"] not in session._swift_pending)
+    assert agent.tools.connector.sent == []  # type: ignore[union-attr]
+    await finish_all(session, agent)

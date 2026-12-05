@@ -83,6 +83,7 @@ export const TO_BACKEND = [
   {"type": "retry", "data": {"from_step": 3}},
   {"type": "confirm.reply", "data": {"request_id": "a-1:1", "decision": "approve"}},
   {"type": "contact.save", "data": {"request_id": "swift:1", "email": "ada@example.edu"}},
+  {"type": "draft.edit", "data": {"request_id": "swift:1", "subject": "Running late", "body": "Hello Ada,\n\nI'm running late.\n\nRegards,\nFrancis"}},
   {"type": "debug.run", "data": {"scenario": "confirm"}},
   {"type": "debug.ask", "data": {"text": "what time is it"}},
   {"type": "debug.say", "data": {"text": "show me"}},

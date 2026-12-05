@@ -5791,18 +5791,30 @@
 - id: CAMP2-02
   title: The owner can't edit the draft directly on the send card (or write an email themselves on it).
   source: owner, core-path campaign campaign-2, check 487 (ROUGH), 2026-12-04
-  module: overlay/src/main.ts
+  module: src/swift/workflows/tools.py, src/swift/session.py, overlay/src/main.ts, overlay/src/pane.ts, overlay/src/cardtext.ts
   area: screen
   severity: low
-  product_rule: false
-  status: open
+  product_rule: true
+  status: fixed
   confidence: confirmed
   evidence: 'Check 487: the long email reads to the end (O-04), but "I dont see a function to directly edit the
     draft." Also: "I ask swift to set up a compose/email ... and I write the email myself (write mode)."
     campaign-ideas.md, 2026-12-04 03:01.'
-  test: null
-  note: A wish, not a bug. An edit on the card must make a new draft version (new digest, new card), as Change does
-    now. Not before FD-01.
+  test: tests/unit/test_send_card_edit.py::test_done_after_edit_shows_a_new_card_and_only_its_approval_sends_the_edited_email
+  note: 'Built (claude/send-card-edit-333d08), approved to build 2026-12-05; touches the send approval, so it needs
+    another author''s review. The card window never takes the keyboard (WS_EX_NOACTIVATE), so Edit opens the fields in
+    Swift''s typing box (edit mode, like fix mode): To shown, not editable; Subject and Message; Done and Cancel. Enter
+    in Subject moves to Message, Enter in Message is a new line, Tab never reaches the card, and nothing typed there
+    answers the card. Done sends inbound draft.edit (request id, subject, body). The session takes it only for an open
+    Swift card of that request, and tools.edit_draft only when that card is the send card (RunScope.send_request, set
+    by the session as it shows the send_email card); it checks plain text and limits (subject 200, body SHOWN_BODY,
+    not empty, changed), makes the draft''s next version (same id and recipients, new digest), republishes it, and the
+    card ends as "edited" (gateway Outcome "edited", never an approval). send_email then shows a new card for it; an
+    old card''s yes is void (its future is gone; a yes landing as the edit lands fails the digest check). "I''ll write
+    it": draft_email write_myself, only when the owner''s words say so (_WRITE_MYSELF on their words and answers),
+    makes an empty draft; send_email shows it on a card that opens the edit pane, Send off, and a yes to it sends
+    nothing. swift.log gets character counts only. Seam: test_seam_replay.py::test_write_it_yourself_card_opens_to_write_and_done_shows_the_written_email_on_a_new_card.
+    Owner checks send-card-edit-333d08-1 and -2.'
 - id: CAMP2-03
   title: 'Owner''s request: "Save to contacts" on the send card for an address from the owner''s words, so the next
     email to it has no mark.'

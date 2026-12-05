@@ -1096,6 +1096,16 @@ code {
 .type-input { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: 17px/1 var(--font-text); caret-color: var(--accent); }
 .type-input::placeholder { color: var(--faint); }
 .type-box .hint { flex: none; }
+/* edit mode (CAMP2-02): the send card's email, to change or write; To shown, not editable */
+.edit-fields { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; margin: 0; padding: 12px 16px 4px; align-items: start; }
+.edit-fields dt { color: var(--muted); font-size: 13px; padding-top: 7px; }
+.edit-fields dd { margin: 0; min-width: 0; }
+.edit-to { overflow-wrap: anywhere; font-size: 14px; }
+.edit-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--panel-edge); border-radius: 8px; background: transparent; color: var(--text); font: 15px/1.4 var(--font-text); caret-color: var(--accent); }
+.edit-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.edit-text { resize: none; height: 230px; }
+.edit-actions { display: flex; align-items: center; gap: 8px; padding: 8px 16px 12px; }
+.edit-actions .btn { height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent; }
 /* fix mode (heardfix.ts): what kind of mistake, and the hint */
 .fix-kinds { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
 .fix-kind { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--panel-edge); background: transparent; color: var(--muted); font: 13px/1 var(--font-text); cursor: pointer; }

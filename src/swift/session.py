@@ -154,8 +154,7 @@ from swift.attention import Attention, wait_answer
 from swift.audio.recorder import MAX_SECONDS, SAMPLE_RATE, MicError, Recorder, save_wav
 from swift.connectors.base import ConnectorError
 from swift.desktop.base import Desktop, DesktopContext
-from swift.dialogue import Answer, Dialogue, Question, Turn, elide, reask_text
-from swift.dialogue import resolve as resolve_answer
+from swift.dialogue import Answer, Dialogue, Question, Turn, elide, reask_text, resolve as resolve_answer
 from swift.drawn import Drawn
 from swift.endpoint import AutoEnd, EndOfTurn
 from swift.executors.base import SWIFT, Budget, ContextPack, ExecResult, Executor, ExecutorUnavailable, WorkerTask
@@ -207,9 +206,8 @@ from swift.system.scheduler import Item
 from swift.demo_listening import fake_listening
 from swift.workflows.artifacts import Artifact, ArtifactStore, last_proposal
 from swift.workflows.library import Library, Match, is_question, refresh_now
-from swift.workflows.scope import COMPOSE, Decision, Grant, RunScope, note_refusal, with_system
-from swift.workflows.tools import CURRENT as CURRENT_SCOPE
-from swift.workflows.tools import ToolHost
+from swift.workflows.scope import COMPOSE, EDITED, Decision, Grant, RunScope, note_refusal, with_system
+from swift.workflows.tools import CURRENT as CURRENT_SCOPE, ToolHost, edit_draft
 
 Send = Callable[[Message], Awaitable[None]]
 OnFinish = Callable[[dict[str, Any]], None]
@@ -1609,6 +1607,8 @@ class Session:
                 await self._confirm_reply(msg.data["request_id"], msg.data["decision"] == "approve")
             case "contact.save" if (run := self._owner_of(msg.data["request_id"])) and msg.data["request_id"] in self._swift_pending:
                 await saved_contacts.save(self.memories, run.scope, msg.data["email"])  # a click on its send card: never an answer (CAMP2-03)
+            case "draft.edit" if (run := self._owner_of(msg.data["request_id"])) and msg.data["request_id"] in self._swift_pending and await edit_draft(run.scope, msg.data["request_id"], msg.data["subject"], msg.data["body"]):
+                await self._revise(msg.data["request_id"], EDITED)  # Done after Edit: its new version on a new card, never an answer (CAMP2-02)
             case "view":
                 await self._view(msg.data["action"] == "show", source="click")
             case "debug.say":
@@ -4211,6 +4211,7 @@ class Session:
         self._swift_pending[request_id] = future
         self._confirm_ids.add(request_id)
         self._confirm_titles[request_id] = title
+        if tool == "send_email" and self._scope is not None: self._scope.send_request = request_id  # Edit counts for this card only (CAMP2-02)
         run_id = self._run_id()
         if self._record is not None:
             asked = int((clock.now() - self._run_started) * 1000) if self._run_started else 0
@@ -4233,7 +4234,7 @@ class Session:
                 # Behind another card: its countdown starts when it's on screen (ADR-013 §5.2).
                 await asyncio.wait({future, asyncio.ensure_future(shown.wait())}, return_when=asyncio.FIRST_COMPLETED)
             answer = await wait_answer(self.attention, request_id, future, self.confirm_timeout_s)
-            decision = ("compose" if answer is COMPOSE and tool == "send_email" else "revise" if isinstance(answer, str) else "approve" if answer is True else "reject")  # compose elsewhere: a no
+            decision = ("compose" if answer is COMPOSE and tool == "send_email" else "edited" if answer is EDITED and tool == "send_email" else "revise" if isinstance(answer, str) else "approve" if answer is True else "reject")  # elsewhere: a no
             if decision == "revise" and self._scope is not None:
                 self._scope.feedback = answer
         except TimeoutError:
@@ -4242,8 +4243,8 @@ class Session:
             self._swift_pending.pop(request_id, None)
             self._confirm_ids.discard(request_id)
             await self._card_done(request_id)
-        if decision in ("revise", "compose"):
-            # The run goes on: the provider applies the change and shows a new card, or Swift fills in Gmail.
+        if decision in ("revise", "compose", "edited"):
+            # The run goes on: the provider applies the change and shows a new card, Swift shows the edited one, or fills in Gmail.
             if self._active is not None:
                 await self._set_state("working", run_id=run_id, agent=self._agent())
             if decision == "revise":
@@ -4774,9 +4775,9 @@ class Session:
         if (owner := self._owner_of(request_id)) is not None:
             owner.confirm_ids.discard(request_id)
         if (entry := self._approval(request_id)) is not None:  # the words themselves are in "heard", like any voice answer
-            entry.update({"decision": "revise", "change_chars": len(text)} if isinstance(text, str) else {"decision": "compose", "source": "click"})
+            entry.update({"decision": "revise", "change_chars": len(text)} if isinstance(text, str) else {"decision": "edit" if text is EDITED else "compose", "source": "click"})
             entry["answered_ms"] = int((clock.now() - self._run_started) * 1000) if self._run_started else None
-        logger.info("owner asked for a change on the card" if isinstance(text, str) else "owner chose Open in Gmail on the card")
+        logger.info("owner asked for a change on the card" if isinstance(text, str) else "owner edited the draft on the card" if text is EDITED else "owner chose Open in Gmail on the card")
         future.set_result(text)
 
     def _approval_doubt(self, heard: Transcription | None) -> str | None:

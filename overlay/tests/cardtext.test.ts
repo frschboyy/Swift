@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardLines, hasMarkedLines, quoteLines, recipientText, sendCard } from "../src/cardtext.ts";
+import { MAX_EDIT_SUBJECT, cardLines, editToSend, hasMarkedLines, quoteLines, recipientText, sendCard } from "../src/cardtext.ts";
 
 test("marked lines are the agent's, and lose only the mark", () => {
   assert.deepEqual(cardLines("In:\n│ C:\\p\\a.py\nreplace:\n│     indented\n│ \nwith:\n(nothing)"), [
@@ -71,3 +71,23 @@ test("Open in Gmail isn't offered when Swift says the email app isn't Gmail (PR 
   assert.equal(sendCard("send_email", { ...draft, gmail: false }).openInGmail, false);
   assert.equal(sendCard("send_email", draft).openInGmail, true);
 });
+
+test("the send card offers Edit, not when it can't show the whole body; an email the owner writes opens to write (CAMP2-02)", () => {
+  const draft = { to: [{ name: "Ada", email: "ada@example.edu" }], subject: "x", body: "y" };
+  assert.deepEqual([sendCard("send_email", draft).edit, sendCard("send_email", draft).write], [true, false]);
+  assert.equal(sendCard("send_email", { ...draft, editable: false }).edit, false);
+  assert.equal(sendCard("calendar_event", draft).edit, false);
+  const blank = sendCard("send_email", { ...draft, subject: "", body: "", write: true });
+  assert.deepEqual([blank.edit, blank.write], [true, true]);
+});
+
+test("Done sends the owner's subject and body only when both are there and something changed (CAMP2-02)", () => {
+  const was = { subject: "Late", body: "Hello Ada,\n\nLate.\n\nRegards" };
+  assert.equal(editToSend(was, "Late", was.body), null);  // nothing changed: Done is off
+  assert.equal(editToSend(was, "  ", "body"), null);
+  assert.equal(editToSend(was, "Late", " \n "), null);
+  assert.equal(editToSend(was, "x".repeat(MAX_EDIT_SUBJECT + 1), "body"), null);
+  assert.deepEqual(editToSend(was, " Late\tnow ", "Mine.\r\nTwo lines "), { subject: "Late now", body: "Mine.\nTwo lines" });
+  assert.deepEqual(editToSend({ subject: "", body: "" }, "Lunch", "Friday?"), { subject: "Lunch", body: "Friday?" });
+});
+

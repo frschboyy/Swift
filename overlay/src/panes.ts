@@ -31,7 +31,12 @@ export type TypeView = {
   reach?: boolean; onCard?: string | null;
   // Fix mode (heardfix.ts): correcting what Swift heard on a request's clip. Enter saves a label only.
   fix?: { clip: string; heard: string };
+  // Edit mode (CAMP2-02): the subject and body of the email on Swift's send card ``request``, to change; To shown, not
+  // editable. Done sends ``draft.edit`` (a new version on a new card); never a request or an approval.
+  edit?: EditView;
 };
+
+export type EditView = { request: string; to: string; subject: string; body: string; write: boolean };
 
 /** The tray menu (ADR-017): Swift's status, where the overlay sits, and the menu's actions. */
 export type TrayView = {
@@ -199,7 +204,7 @@ export function paneSize(spec: PaneSpec): { w: number; h: number } {
       return { w: v.expanded ? 320 : 280, h: (v.expanded ? 64 + 76 * Math.min(6, v.items.filter((i) => i.kind !== "pinned").length) : 80)
         + 38 * Math.min(5, v.items.filter((i) => i.kind === "pinned").length) };
     case "type":
-      return v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows || v.ask || v.working ? 44 : 0) };
+      return v.edit ? { w: 560, h: 440 } : v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows || v.ask || v.working ? 44 : 0) };
     case "tray":
       return { w: 280, h: 400 };
     case "live":

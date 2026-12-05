@@ -30,9 +30,10 @@ import { enterAction } from "./keyed";
 import { typeWords } from "./typehint";
 import { el, icon, keepScroll, keys } from "./dom";
 import type { LiveView } from "./live";
-import type { PaneView, TrayView } from "./panes";
+import type { EditView, PaneView, TrayView } from "./panes";
 import type { ResultDetails } from "./protocol";
 import { FIX_KINDS } from "./heardfix";
+import { MAX_EDIT_BODY, MAX_EDIT_SUBJECT, editToSend } from "./cardtext";
 import { EASE, MOVE_MS } from "./shuffle";
 import { followTheme } from "./theme";
 import * as V from "./views";
@@ -118,6 +119,10 @@ function watchOutside(): void {
 function drawType(v: Extract<PaneView, { kind: "type" }>): void {
   if (v.fix) {
     drawFix(v.fix);
+    return;
+  }
+  if (v.edit) {
+    drawEdit(v.edit);
     return;
   }
   // Board 9 §2: a note strip only when the mode changes what Enter does.
@@ -232,6 +237,50 @@ function drawFix(fix: { clip: string; heard: string }): void {
   );
   input.focus();
   input.select();
+}
+
+/** Edit mode (CAMP2-02): the email on Swift's send card, to change or (``write``) to write. To shows, never editable.
+ * Done sends the owner's subject and body (``edit-save``): the backend makes a new version and a new card asks for the
+ * OK. No key here sends or approves anything: Enter in the subject moves to the message, Enter in the message is a new
+ * line, Tab stays in this pane, Esc cancels. Clicking away keeps it open, so the owner can read the card meanwhile. */
+function drawEdit(edit: EditView): void {
+  if (root.querySelector(`.edit-box[data-request="${CSS.escape(edit.request)}"]`)) return;  // a redraw keeps the typing
+  const subject = el("input", {
+    id: "edit-subject", class: "edit-input", type: "text", autocomplete: "off", spellcheck: "true", maxlength: String(MAX_EDIT_SUBJECT),
+  }) as HTMLInputElement;
+  const body = el("textarea", { id: "edit-body", class: "edit-input edit-text", rows: "11", spellcheck: "true", maxlength: String(MAX_EDIT_BODY) }) as HTMLTextAreaElement;
+  subject.value = edit.subject;
+  body.value = edit.body;
+  const done = el("button", { class: "btn btn--primary", type: "button", onclick: () => {
+    const out = editToSend(edit, subject.value, body.value);
+    if (out) act("edit-save", { text: out.body, value: out.subject });
+  } }, icon("check"), "Done") as HTMLButtonElement;
+  const sync = (): void => { done.disabled = editToSend(edit, subject.value, body.value) === null; };
+  subject.addEventListener("input", sync);
+  body.addEventListener("input", sync);
+  subject.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); body.focus(); }
+  });
+  const box = el(
+      "section",
+      { class: "type-box edit-box", role: "dialog", "aria-label": edit.write ? "Write the email" : "Edit the email", "data-request": edit.request },
+      el("p", { class: "type-note type-note--follow" }, icon("edit"), "Done shows it on a new card for your OK. Typing here never sends."),
+      el("dl", { class: "edit-fields" },
+        el("dt", {}, "To"), el("dd", { class: "edit-to" }, edit.to),
+        el("dt", {}, el("label", { for: "edit-subject" }, "Subject")), el("dd", {}, subject),
+        el("dt", {}, el("label", { for: "edit-body" }, "Message")), el("dd", {}, body)),
+      el("div", { class: "edit-actions" },
+        el("span", { class: "hint" }, el("kbd", {}, "Esc"), "cancels"),
+        el("span", { class: "foot-gap" }),
+        el("button", { class: "btn btn--ghost", type: "button", onclick: () => act("edit-close") }, "Cancel"),
+        done),
+    );
+  box.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { ev.preventDefault(); act("edit-close"); }
+  });
+  root.replaceChildren(box);
+  sync();
+  (edit.write && !edit.subject ? subject : body).focus();
 }
 
 const ANCHORS = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"];
@@ -439,7 +488,7 @@ root.addEventListener("pointermove", touch, { passive: true });
 
 root.addEventListener("pointerdown", async (ev) => {
   const target = ev.target as HTMLElement;
-  if (ev.button !== 0 || target.closest("button, input, .reader-body, .live-body") || view?.kind === "tray") return;
+  if (ev.button !== 0 || target.closest("button, input, textarea, .reader-body, .live-body") || view?.kind === "tray") return;
   // No text selection or native drag while Rust moves the window (check 19, 2026-10-27).
   ev.preventDefault();
   const clicked = target.closest<HTMLElement>("[data-click], .stack-row");
@@ -468,6 +517,7 @@ window.addEventListener("focus", () => { if (view?.kind === "type" && !view.fix)
 
 // Clicking away from the text box closes it (it keeps what was typed for next time).
 window.addEventListener("blur", () => {
+  if (view?.kind === "type" && view.edit) return;  // the edit pane stays: the owner may be reading the card (CAMP2-02)
   const input = root.querySelector<HTMLInputElement>(".type-input");
   if (view?.kind === "type" && view.fix) act("fix-close");
   else if (view?.kind === "type" && input) act("type-close", { text: input.value });

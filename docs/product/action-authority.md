@@ -243,7 +243,7 @@ code toward these rules, never away.
   "forget <address>" removes it ("undo that" doesn't). From then on a saved contact resolves through `find_contact`
   without the owner's words, like a contact in `config.yaml` (which wins over it). Calendar invites still take only
   contacts. Owner checks 395, 490 and
-  send-card-save-contact-12928d-1.
+  491.
 - **6:** built: a write into an app (or filling in an email) the owner's words
   didn't clearly ask for is asked about, level 1 (FD-04), showing every character a yes writes, marked as the
   worker's (FD-05). `owner_asked_to_write` still decides between level 0 and 1 by pattern, but since

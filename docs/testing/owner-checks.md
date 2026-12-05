@@ -3672,7 +3672,7 @@ You should see: "test@example.com (from your words, not in your contacts)" on th
 
 About 2 minutes. Nothing is sent: you reject both cards.
 
-<a id="check-send-card-save-contact-12928d-1"></a>**Check send-card-save-contact-12928d-1. Save to contacts on the send card; the next email has no mark**
+<a id="check-491"></a>**Check 491. Save to contacts on the send card; the next email has no mark**
 1. Type: "email test@example.com that this is a test".
 2. On the send card, click **Save to contacts** under the To line, then click **Reject**.
 3. Type: "email test@example.com that this is another test".

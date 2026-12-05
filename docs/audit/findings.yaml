@@ -5826,7 +5826,7 @@
     saved to your contacts)". find_contact and draft_email find it as a contact next time (no mark). "forget
     <address>" removes it; "undo that" does not (not wired: the gateway''s undo is for its own actions). The name is
     the address: a name from the owner''s words is not taken (the owner can add contacts in config.yaml). Owner check
-    send-card-save-contact-12928d-1. Seam: test_seam_replay.py::test_save_to_contacts_on_the_send_card_marks_it_saved_and_the_card_stays.'
+    491. Seam: test_seam_replay.py::test_save_to_contacts_on_the_send_card_marks_it_saved_and_the_card_stays.'
 - id: PR3-01
   title: After a change of mind, the correction run's transcript includes Swift's own bracket, so an address in a
     contact's display name can count as the owner's words ("said").

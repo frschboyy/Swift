@@ -5814,7 +5814,7 @@
     it": draft_email write_myself, only when the owner''s words say so (_WRITE_MYSELF on their words and answers),
     makes an empty draft; send_email shows it on a card that opens the edit pane, Send off, and a yes to it sends
     nothing. swift.log gets character counts only. Seam: test_seam_replay.py::test_write_it_yourself_card_opens_to_write_and_done_shows_the_written_email_on_a_new_card.
-    Owner checks send-card-edit-333d08-1 and -2. PR #6 review fixes: Send is off on the card while its edit pane is
+    Owner checks 492 and -2. PR #6 review fixes: Send is off on the card while its edit pane is
     open; the pane follows its draft to a newer card and keeps the owner''s text (per draft, across the typing hotkey);
     a refused Done gets outbound draft.edit_refused (reason code only); a stray yes on the write card asks again and is
     never an approval; Draft.by_owner keeps the owner''s body verbatim through an agent revision; the provider is told

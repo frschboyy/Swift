@@ -3686,7 +3686,7 @@ mark and no Save to contacts. Nothing is sent. Afterwards say "forget test@examp
 
 About 4 minutes. Nothing is sent: you reject every card.
 
-<a id="check-send-card-edit-333d08-1"></a>**Check send-card-edit-333d08-1. Edit the draft on the send card; the edit asks again**
+<a id="check-492"></a>**Check 492. Edit the draft on the send card; the edit asks again**
 1. Type: "email test@example.com that this is a test".
 2. On the send card, click **Edit**. A box opens beside the card with To (not editable), Subject and Message.
 3. In Subject, type " edited" at the end and press Enter: the cursor moves to Message, nothing is sent or approved.
@@ -3698,7 +3698,7 @@ out with "Finish or cancel your edit first". After Done, the box says "Saving…
 your subject and message exactly as you typed them, with the same To line and Send available. Nothing is sent.
 Pressing Esc or Cancel in the box instead of Done leaves the first card as it was, with Send back.
 
-<a id="check-send-card-edit-333d08-2"></a>**Check send-card-edit-333d08-2. Ask for an email you write yourself**
+<a id="check-493"></a>**Check 493. Ask for an email you write yourself**
 1. Say "Hey Swift, email test@example.com, I'll write it myself" (or type it).
 2. The send card shows an empty email with **Send** greyed out, and the box beside it opens for you to write.
 3. Type a subject and a few words of the message. Hold the hotkey and say "yes".

@@ -250,7 +250,7 @@ code toward these rules, never away.
   `draft.edit`, taken only for that request's open send card (`RunScope.send_request`); `tools.edit_draft` makes the
   draft's next version (new digest), the old card ends unanswered ("edited", never an approval) and a new card asks
   for the send. "I'll write it" makes an empty draft only when the owner's words say so (`draft_email`
-  `write_myself`); its card can't send (Send off; a yes to it sends nothing). Owner checks send-card-edit-333d08-1
+  `write_myself`); its card can't send (Send off; a yes to it sends nothing). Owner checks 492
   and -2.
 - **6:** built: a write into an app (or filling in an email) the owner's words
   didn't clearly ask for is asked about, level 1 (FD-04), showing every character a yes writes, marked as the

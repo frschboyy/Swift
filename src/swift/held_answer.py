@@ -43,6 +43,9 @@ async def answer(session: Any, q: Any, shown: type[Exception]) -> None:
             return
         if said is None or not intake.has_words(said):
             return
+        if not session._for_question(q, said):  # "stop", "show me": the mid-run grammar, never an answer (D-08)
+            await session._midrun_text(said, session._run_phase, source="voice", named=False)
+            return
         if not await session._take_answer(said, source="voice"):
             session._start_beside(said, source="voice")  # the question went meanwhile: a request, as before
     finally:

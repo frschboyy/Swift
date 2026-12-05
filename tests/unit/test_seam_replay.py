@@ -2355,3 +2355,17 @@ async def test_a_hold_longer_than_the_question_s_window_still_answers_it() -> No
     assert control.radio_state["wifi"] is False
     agree(session, out)
     await finish_all(session, agent)
+
+
+async def test_a_held_stop_beside_a_run_is_the_mid_run_stop_not_an_answer() -> None:
+    # PR #4 review 2 (D-08): as said hands-free, "stop" ends what's in front (the question), the run beside goes on.
+    session, out, agent, stt, control, _sched = _lane()
+    await _beside(session, out, agent, stt)
+    await until(lambda: session._on_screen(session.dialogue.pending))
+    await _held(session, stt, "stop")
+    await until(lambda: session.dialogue.pending is None)
+    await asyncio.sleep(0.2)
+    assert control.radio_state["wifi"] is True and not agent.cancelled
+    assert [r.state for r in session._live()] == ["working"]
+    agree(session, out)
+    await finish_all(session, agent)

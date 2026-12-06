@@ -450,12 +450,18 @@ const paneHost: Panes.PaneHost = {
     close: (label) => void invoke("close_pane", { label }).catch(() => {}),
     send: (label, view) => sendPane(label, view),
 };
+/** overlay.log (OC492-03): structure only (labels, ids, modes, error classes), never what a pane shows. */
+function trace(line: string): void {
+  void invoke("log_line", { line }).catch(() => {});
+}
+
 const paneSync = new Panes.PaneSync(
   paneHost,
   wanted,
   (err) => {
     // No pane windows here (the dev harness, or an older shell): the stack beside the card instead.
     console.warn("[overlay] pane windows unavailable:", err);
+    trace(`panes unavailable ${Panes.errorClass(err)}`);
     paneWindows = false;
     reader = null;
     if (workspace) {
@@ -469,6 +475,7 @@ const paneSync = new Panes.PaneSync(
     drawStackInline();
     drawLiveInline();
   },
+  (line) => trace(`panes ${line}`),
 );
 const panes = paneSync.shown;
 
@@ -479,10 +486,22 @@ function syncPanes(): Promise<void> {
 
 /** A pane window Swift doesn't want (left over from an older shell or a lost close): closed. */
 async function sweepPanes(): Promise<void> {
-  if (!paneWindows || paneSync.busy) return;
+  if (!paneWindows) return;
+  if (paneSync.busy) {
+    trace("panes sweep skipped: busy");
+    return;
+  }
   try {
-    for (const label of paneSync.strays(await invoke<string[]>("pane_labels"))) {
+    const open = await invoke<string[]>("pane_labels");
+    for (const label of paneSync.strays(open)) {
+      trace(`panes stray ${label}`);
       void invoke("close_pane", { label }).catch(() => {});
+    }
+    // OC492-03: and the reverse, a window believed open that is gone (else the next view goes to no window).
+    const lost = paneSync.lost(open);
+    if (lost.length) {
+      trace(`panes lost [${lost.join(",")}]`);
+      void syncPanes();
     }
   } catch {
     // An older shell without pane_labels: nothing to sweep.
@@ -498,6 +517,7 @@ type PaneAction = {
 };
 
 void listen<PaneAction>("pane-action", ({ payload }) => {
+  if (payload.action === "ready" || payload.action.endsWith("-close")) trace(`pane-action ${payload.label} ${payload.action}`);
   switch (payload.action) {
     case "ready": {
       const view = panes.get(payload.label);
@@ -1268,11 +1288,23 @@ function openEdit(requestId: string, draftId: string, d: SendCard): void {
     if (out) client.send({ type: "draft.edit", data: { request_id: requestId, ...out } });
     return;
   }
+  const label = Panes.paneLabel("type");
+  const believed = panes.has(label);
+  trace(`openEdit request=${requestId} draft=${draftId} paneWindows=${paneWindows} typing=${typing ? (typing.edit ? "edit" : typing.fix ? "fix" : "plain") : "none"} shown=${believed} busy=${paneSync.busy}`);
   typing = { kind: "type", draft: "", follows: null, edit: { request: requestId, draft: draftId, to: d.to, was, ...kept, write: d.write } };
   syncKeyed();
   void syncEscape();
   void syncPanes();
   redrawConfirm();  // its Send goes off while the pane is open (PR #6 review 1)
+  // OC492-03 safeguard: the box is believed open, so the view above went to its window. Look that it is there; if it
+  // went without a close (a close_pane landing after open_pane found it still up), open it again.
+  if (believed) {
+    void invoke<string[]>("pane_labels").then((open) => {
+      const lost = paneSync.lost(open);
+      trace(`openEdit check ${label} ${lost.includes(label) ? "lost: reopening" : "there"} lost=[${lost.join(",")}]`);
+      if (lost.length) void syncPanes();
+    }, () => {});
+  }
 }
 
 /** The edit pane closed and its text dropped: Cancel, Esc, or its run ended. */

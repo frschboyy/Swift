@@ -151,6 +151,72 @@ test("a window that can't open just now: pane windows stay on, and it opens on t
   assert.equal(sync.shown.size, 1);
 });
 
+// ---- OC492-03: Edit on the send card opened nothing ------------------------------------------
+
+const editing = (request: string): { kind: "type"; draft: string; follows: null; edit: { request: string; draft: string; to: string; was: { subject: string; body: string }; subject: string; body: string; write: boolean } } => ({
+  kind: "type", draft: "", follows: null,
+  edit: { request, draft: "run-1/draft-1", to: "t", was: { subject: "s", body: "b" }, subject: "s", body: "b", write: false },
+});
+
+test("OC492-03: the edit pane's window is gone but believed open: Edit again opens nothing until it is found lost", async () => {
+  const shell = new SlowShell();
+  let typing: ReturnType<typeof editing> | null = editing("r1");
+  const sync = new PaneSync(shell.host, () => wantedPanes(null, { typing }));
+  const first = sync.sync();
+  await tick();
+  shell.finishOpening();
+  await first;
+  assert.ok(shell.open.has("pane-type"));
+  // Its window went without the overlay closing it (a close_pane that landed after open_pane found it "live").
+  shell.open.delete("pane-type");
+  typing = editing("r1");  // Edit clicked again: the same view
+  await sync.sync();
+  assert.ok(!shell.open.has("pane-type"), "a repeated Edit is a no-op: this is the owner's 'nothing shows'");
+  assert.deepEqual(sync.lost([...shell.open]), ["pane-type"]);
+  const again = sync.sync();
+  await tick();
+  shell.finishOpening();
+  await again;
+  assert.ok(shell.open.has("pane-type"), "found lost, it opens again");
+});
+
+test("OC492-03: lost() forgets nothing while a sync runs, and nothing that is there", async () => {
+  const shell = new SlowShell();
+  const sync = new PaneSync(shell.host, () => wantedPanes(null, { typing: editing("r1") }));
+  const running = sync.sync();
+  await tick();
+  assert.deepEqual(sync.lost([]), []);
+  shell.finishOpening();
+  await running;
+  assert.deepEqual(sync.lost(["pane-type"]), []);
+  assert.ok(sync.shown.has("pane-type"));
+});
+
+test("OC492-03: the trace says what each sync did, with labels only", async () => {
+  const lines: string[] = [];
+  const typing = editing("r1");
+  typing.edit = { ...typing.edit, to: "pat@example.com", subject: "Lunch plans", body: "See you at noon" };
+  const sync = new PaneSync({ open: () => Promise.reject(new Error("dev shim: unhandled command open_pane")), close: () => {}, send: () => {} },
+    () => wantedPanes(null, { typing }), () => {}, (l) => lines.push(l));
+  await sync.sync();
+  assert.deepEqual(lines, ["sync close=[] update=[] create=[pane-type]", "open_pane pane-type start", "open_pane pane-type rejected Error: dev shim"]);
+  assert.ok(lines.every((l) => !/pat@|Lunch|noon/.test(l)), "no subject, body or address");
+});
+
+test("OC492-03 (cause b): an open_pane that never settles holds every later sync; the trace says so", async () => {
+  const lines: string[] = [];
+  let typing: ReturnType<typeof editing> | null = null;
+  const sync = new PaneSync({ open: () => new Promise<void>(() => {}), close: () => {}, send: () => {} },
+    () => wantedPanes(null, { typing }), () => {}, (l) => lines.push(l));
+  typing = editing("r1");
+  void sync.sync();
+  await tick();
+  void sync.sync();
+  void sync.sync();
+  assert.ok(sync.busy);
+  assert.equal(lines.filter((l) => l === "sync busy: queued").length, 1);
+});
+
 // ---- the stack and the text box are panes too ------------------------------------------------
 
 test("the stack is a pane while something waits; the text box while it's open", () => {

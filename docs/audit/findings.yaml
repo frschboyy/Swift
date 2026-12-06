@@ -5989,3 +5989,28 @@
   test: null
   note: Not fixed here (out of scope for the edit pane fix). Needs a speech-gate change; a backchannel word
     probably should get the "Heard ..." hint, not a revise.
+- id: OC492-03
+  title: 'After PR #9, Edit on Swift''s send card still showed no pane (re-run of check 492 at 18:02), and nothing
+    recorded what the overlay did, so the cause could not be seen.'
+  source: owner check 492 re-run, 2026-12-06 18:02 (typed request; the card expired into the stack at 18:03:25)
+  module: overlay/src/main.ts, overlay/src/panes.ts, overlay/src/pane.ts, overlay/src-tauri/src/lib.rs
+  area: screen
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: suspected
+  evidence: 'The Edit click sends nothing to the backend until Done, and the overlay logged only to devtools and the
+    tauri dev console, so swift.log cannot show it. Candidates checked (claude/edit-pane-trace-28c865): (a) PaneSync
+    believes the type pane open while its window is gone: then a repeated Edit diffs to nothing at all (the same view),
+    which matches "clicking Edit repeatedly shows nothing"; nothing reconciled shown with pane_labels (sweepPanes only
+    closed strays). One way in: open_pane finds a window close_pane has unregistered but not yet destroyed (existing_pane
+    (false, true) = Live) and returns Ok, then the destroy lands. Shown by a unit test, not seen on the PC. (b) an
+    open_pane or place_watch that never settles holds every later sync: possible, nothing seen. (c) wanted() always
+    includes typing when it is set, so not the cause once openEdit runs. (d) open_pane clamps every pane inside the work
+    area with a non-zero size, so not off screen; it can overlap a tall card when neither side fits. Also possible and
+    not excluded: the click never reached openEdit (the card''s click-through region).'
+  test: 'overlay/tests/panes.test.ts::"OC492-03: the edit pane''s window is gone but believed open: Edit again opens nothing until it is found lost"'
+  note: 'Shipped 2026-12-06: overlay.log (structure only) from the page and from open_pane/close_pane, and a safeguard
+    (not a root fix): Edit with the box believed open checks pane_labels and reopens a lost window, and sweepPanes
+    (every 3 s) forgets lost windows too (PaneSync.lost). Next: re-run check 492 and read overlay.log; the first line
+    to look for is "openEdit". The root cause stays open until the trace shows it.'

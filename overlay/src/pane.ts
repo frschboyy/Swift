@@ -116,7 +116,13 @@ function watchOutside(): void {
 /** The text box: Enter sends, Esc closes; what was typed is kept if it closes unsent. While a
  * confirm card is open it says typing can't approve (Enter sends a change). Tab reaches the card's own
  * buttons, and Enter then presses the one reached, as a click (decision 2, keyed.ts). */
+let typeMode = "";
 function drawType(v: Extract<PaneView, { kind: "type" }>): void {
+  const mode = v.edit ? "edit" : v.fix ? "fix" : "plain";
+  if (mode !== typeMode) {
+    typeMode = mode;  // overlay.log (OC492-03): the mode and the window's size, never what it shows
+    void invoke("log_line", { line: `pane ${label} type view ${mode} ${window.innerWidth}x${window.innerHeight} at ${window.screenX},${window.screenY}` }).catch(() => {});
+  }
   if (v.fix) {
     drawFix(v.fix);
     return;

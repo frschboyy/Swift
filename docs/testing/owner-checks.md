@@ -3724,3 +3724,14 @@ About 2 minutes. Nothing is sent: you stop the first send in time and reject the
 You should see: in step 2, "You stopped it in time: it wasn't sent", and the request waits in the stack. In step 3,
 the card that comes up is the email's own send card: the To line, the subject and the whole message, with **Edit**
 and **Send**, exactly as before. It is never a card with Send and no email on it. Nothing is sent.
+
+### The typing box on a first open (claude/fix-type-box-first-open, 2026-12-07)
+
+About 1 minute. Rebuild and restart Swift first. Nothing is sent.
+
+<a id="check-fix-type-box-first-open-1"></a>**Check fix-type-box-first-open-1. Pressing the typing key again doesn't lose the box**
+1. Right after Swift starts, press **Ctrl+Space**, then press it twice more, about half a second apart, without waiting.
+2. Wait 5 seconds. Then press **Esc**.
+
+You should see: after step 1 the typing box comes up and stays, with the cursor in it, even if it takes a few seconds.
+Esc closes it. If no box ever comes up, note the time: overlay.log now records every press.

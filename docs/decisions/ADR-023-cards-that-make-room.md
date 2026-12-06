@@ -1,6 +1,6 @@
 # ADR-023: Cards that make room
 
-- **Status:** Proposed (draft, 2026-11-29). Francis answered its open questions on 2026-11-29 (§5); not built. Accepted once he agrees to start stage 0.
+- **Status:** Proposed (draft, 2026-11-29). Francis answered its open questions on 2026-11-29 (§5); not built. Accepted once he agrees to start stage 0. **Amended** 2026-12-01 (§6: calls in Sharing).
 - **Decided by:** Owner (pending)
 - **Date:** 2026-11-29
 - **Exploration:** [`2026-11-29-workspace-aware-cards.md`](../explorations/2026-11-29-workspace-aware-cards.md). It holds the evidence, the tables and the build plan; this ADR holds only the decisions.
@@ -33,3 +33,14 @@ Stage 2 (the workspace hold, separated from away) and stage 3 (`TAKES_FRONT` for
 ## 5. Owner's decisions
 
 2026-11-29, the exploration's §11a: bottom-right home; Visible steps aside for full screen only; a timer while watching chimes with a one-line notice in the film's top corner; an OK from a request behind while watching is held, with a soft chime and a top-right notice pill that goes within 7 s (no Approve on it); the launcher opens with a single click; Step 2's amber edge is replaced; "Got it" stays 3 s; the call hold stops counting as away.
+
+## 6. Amendment, 2026-12-01: calls in Sharing
+
+Francis, 2026-12-01 (the design [`calls-cards-and-typing.md`](../design/calls-cards-and-typing.md), decisions D1-D7):
+during a call Swift keeps showing its cards and the owner can answer by typing.
+
+1. **Sharing because of a call reads like Working** in §6 of the exploration (the full table: the design's §2a), since every Swift window is excluded from screen capture. Speech and hands-free listening stay off; push-to-talk works. A due timer's chime is off and its notice shows.
+2. **Presenting keeps Sharing as written** (held), because a projector or mirrored display shows excluded windows.
+3. **If the overlay reports that capture exclusion failed,** a call falls back to the hold.
+4. **Typed words still never approve.** A card or Swift's question is approved by a click or Tab+Enter on its own button (foundation decisions 1 and 2).
+5. Built behind `explore.during_calls` (`off`, `hold`, `type`), default `off` until its owner checks pass, then `type`. Not built.

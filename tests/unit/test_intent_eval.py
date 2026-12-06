@@ -55,10 +55,9 @@ def test_the_intent_set_never_gets_worse_with_swifts_guess(family: object) -> No
     assert s["total"]["asks_guess"] >= MAX_DEAD_ENDS_GRAMMAR - MAX_DEAD_ENDS  # the dead ends fell because Swift asks, not elsewhere
 
 
-@pytest.mark.xfail(strict=True, reason="IA-01: a phrasing the grammar misses dead-ends on the agent path")
 async def test_a_timer_the_owner_asked_for_in_other_words_is_never_a_dead_end() -> None:
     from swift.workflows.system_tools import system_action
 
     host, scope, _, _, _ = _host_and_scope("time me for two minutes")
     result = await system_action(host, scope, {"request": "set a timer for 2 minutes"})
-    assert result.ok  # today: "Not done: the owner didn't ask for that." and the agent may not try another way
+    assert result.ok  # Swift's own card, approved (WIFI-PICK-01)

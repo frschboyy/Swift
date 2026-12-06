@@ -200,6 +200,8 @@ SOUNDS_LIKE: dict[str, dict[str, tuple[str, ...]]] = {
     "wifi": {"observed": ("wafer", "wofo"),
              "plausible": ("wafers", "woofo", "wofa", "why fi", "wi fy", "wi fry", "white fi")},
     "bluetooth": {"plausible": ("blue tool",)},
+    # The owner typed "turn of wifi" (2026-12-07). The verb and the word together: "of" alone is everywhere.
+    "turn off": {"observed": ("turn of",)},
     "timer": {"plausible": ("tire",)},
     "minute": {"plausible": ("minuet",)},
     "minutes": {"plausible": ("minuets",)},

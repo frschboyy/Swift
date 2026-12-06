@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # One request per slot word, with the sound-alike in the slot word's place.
 SAID = {"wifi": "turn off the {}", "bluetooth": "turn off the {}", "timer": "set a {} for 2 minutes",
-        "minute": "set a timer for 1 {}", "minutes": "set a timer for 2 {}", "dark mode": "turn on {}"}
+        "turn off": "{} the wifi", "minute": "set a timer for 1 {}", "minutes": "set a timer for 2 {}", "dark mode": "turn on {}"}
 ALIKES = [(meant, alike) for meant, seen in u.SOUNDS_LIKE.items() for alikes in seen.values() for alike in alikes]
 
 
@@ -186,3 +186,14 @@ def test_the_pair_goes_into_the_recordings_index(tmp_path: Path) -> None:
     recs.note(record)
     entry = next(e for e in recs.entries() if e["id"] == clip)
     assert entry["guessed"] == {"heard": "turn on the wafer", "meant": ["radio"]}
+
+
+async def test_turn_of_wifi_asks_once_and_a_yes_turns_it_off() -> None:
+    # WIFI-OF-01, the owner's typed words (2026-12-07): it reached the worker, which could never do it.
+    session, rec, spy, _records = await _session()
+    session.router = _guessing
+    await ask("turn of wifi", session)
+    assert rec.last("ask")["question"] == "Turn off Wi-Fi?" and not spy.calls
+    assert session.system.control.radio_state["wifi"] is True  # type: ignore[union-attr]
+    await session._take_answer("yes", source="click")
+    await until(lambda: session.system.control.radio_state["wifi"] is False)  # type: ignore[union-attr]

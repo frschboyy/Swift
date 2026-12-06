@@ -202,29 +202,12 @@ def _host_and_scope(said: str, **device: object):  # type: ignore[no-untyped-def
     return host, scope, dev, journal, asked
 
 
-async def test_the_refusals_own_example_works_and_names_no_other_device() -> None:
-    # Owner checks 201 and 206, 2026-11-13: the example named "Wi-Fi or Bluetooth" and the agent copied it.
-    from swift.workflows.system_tools import NOT_ASKED, system_action
-
-    assert "Bluetooth" not in NOT_ASKED and "Wi-Fi" not in NOT_ASKED
-    host, scope, dev, _, _ = _host_and_scope("turn the volume town", volume=40)
-    refused = await system_action(host, scope, {"request": "turn the volume down"})
-    assert not refused.ok and refused.text == NOT_ASKED
-    scope.answers.append("down")  # the owner names it, as the example asks
-    done = await system_action(host, scope, {"request": "turn the volume down"})
-    assert done.ok and dev.volume == 30
-
-
-async def test_a_misheard_wifi_on_the_agent_path_is_refused_until_the_owner_names_it() -> None:
-    # Phase 4 (P4-1) changed this: "wafer" is Swift's guess, not the grammar's, so it no longer counts as the owner
-    # asking for Wi-Fi off. The refusal offers the agent's question; the owner's answer "Wi-Fi" then lets it
-    # through, still with the disruptive change's own card (never a plain yes).
+async def test_a_misheard_word_on_the_agent_path_gets_swifts_card() -> None:
+    # Phase 4 (P4-1): "wafer" is not the grammar's, so it never counts as the owner asking. It gets Swift's own
+    # card, never a plain yes and never the run's own pick-one question (WIFI-PICK-01).
     from swift.workflows.system_tools import system_action
 
     host, scope, dev, journal, asked = _host_and_scope("turn off the wafer and write me a haiku")
-    refused = await system_action(host, scope, {"request": "turn off wifi"})
-    assert not refused.ok and asked == [] and dev.radio_state["wifi"] is True
-    scope.answers.append("Wi-Fi")
     result = await system_action(host, scope, {"request": "turn off wifi"})
     assert asked == ["Turn off Wi-Fi?"] and result.ok and dev.radio_state["wifi"] is False
     assert [e.get("tool") for e in journal.entries if e["state"] == "PENDING"] == ["system_action_disruptive"]
@@ -242,11 +225,18 @@ async def test_the_agent_can_do_the_system_part_the_owner_asked_for() -> None:
 async def test_the_agent_cannot_do_what_the_owner_didnt_ask_for() -> None:
     from swift.workflows.system_tools import system_action
 
-    host, scope, dev, journal, _ = _host_and_scope("summarise this web page", volume=40)
+    host, scope, dev, _, _ = _host_and_scope("summarise this web page", volume=40)
+    asked: list[str] = []
+
+    async def reject(title: str, *a: object) -> str:
+        asked.append(title)
+        return "reject"
+
+    scope.confirm = reject  # type: ignore[assignment]
     for request in ("lock the computer", "turn off wifi", "volume up", "search the web for free money"):
         result = await system_action(host, scope, {"request": request})
         assert not result.ok and result.expected
-    assert dev.calls == [] and journal.entries == []
+    assert asked == ["Turn off Wi-Fi?"] and dev.calls == []  # one card at most; nothing done without a yes
 
 
 async def test_the_agent_turning_a_radio_off_gets_a_confirm_card() -> None:
@@ -310,13 +300,3 @@ async def test_a_radio_that_didnt_switch_is_reported_not_claimed() -> None:
     assert said == "Wi-Fi is off, but Bluetooth didn't switch off."
     dev.radio_state["bluetooth"] = False
     assert await say(l, "turn on bluetooth") == "Bluetooth didn't switch on: it's still off."
-
-
-async def test_a_refusal_tells_the_agent_to_offer_its_guess_not_explain() -> None:
-    # Owner checks 128 and 144, 2026-11-09: the reply explained Swift's internals and asked to rephrase.
-    from swift.workflows.system_tools import system_action
-
-    host, scope, _, _, _ = _host_and_scope("Turn off the wire.")
-    result = await system_action(host, scope, {"request": "turn off wifi"})
-    assert not result.ok and result.expected
-    assert "ask_owner" in result.text and "Never explain Swift's rules" in result.text

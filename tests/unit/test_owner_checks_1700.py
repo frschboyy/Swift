@@ -199,28 +199,28 @@ async def test_content_given_in_a_follow_up_goes_in_the_body_not_the_subject() -
     w.provider.script = (
         Call("draft_email", {"to": ["francis@example.com"], "subject": "Checking in",
                              "message": "How are you doing today, and what have you done today?"}, "draft_email"),
-        Call("fill_in_email", lambda done: {"draft_id": done["draft_email"].data["draft_id"], "app": "gmail"},
-             "fill_in_email"),
-        Finish("It's ready in Gmail."),
+        Call("send_email", lambda done: {"draft_id": done["draft_email"].data["draft_id"]}, "send_email"),
+        Finish("Sent."),
     )
-    second = await w.follow_up(said)
+    second = await w.follow_up(said, approve=True)  # Swift's own send card, the default (ADR-012 Q3, 2026-12-04)
     assert second["workflow"] == "email-draft" and second["thread"] == first["thread"]
     # The contact found before is still resolved: no second find_contact needed.
-    app, to, subject, body = w.desktop.filled[-1]
+    [sent] = w.mail.sent
+    to, subject, body = [c.email for c in sent.to], sent.subject, sent.body
     assert to == ["francis@example.com"] and subject == "Checking in"
     assert body == "Hello Francis,\n\nHow are you doing today, and what have you done today?\n\nRegards,"
 
 
 async def test_send_it_sends_the_draft_before_in_the_email_workflow() -> None:
-    """18:16:21: "Can you send it for me?" after a draft was filled in."""
+    """18:16:21: "Can you send it for me?" after a draft whose send card wasn't approved."""
     w = Demands()
     w.provider.script = calls(
         ("find_contact", {"query": "Francis Chianu"}),
         ("draft_email", lambda done: {"to": _me(done), "subject": "Running late",
                                       "message": "I wanted to let you know that I'm running late."}),
-        ("fill_in_email", {"draft_id": "draft-1", "app": "gmail"}),
+        ("send_email", {"draft_id": "draft-1"}),
     )
-    await w.ask("email Francis Chianu that I am running late.")
+    await w.ask("email Francis Chianu that I am running late.", approve=False)  # its send card is rejected
     w.provider.script = calls(("send_email", {"draft_id": "draft-1"}))
     record = await w.follow_up("Can you send it for me?", approve=True)
     assert record["workflow"] == "email-draft"  # not the general agent
@@ -240,16 +240,17 @@ async def test_a_correction_rewrites_the_body_and_keeps_the_subject() -> None:
         ("find_contact", {"query": "Francis Chianu"}),
         ("draft_email", lambda done: {"to": _me(done), "subject": "Running late",
                                       "message": "I wanted to let you know that I'm running late."}),
-        ("fill_in_email", {"draft_id": "draft-1", "app": "gmail"}),
+        ("send_email", {"draft_id": "draft-1"}),
     )
-    await w.ask("email Francis Chianu that I am running late.")
+    await w.ask("email Francis Chianu that I am running late.", approve=False)  # its send card is rejected
     w.provider.script = calls(
         ("draft_email", {"draft_id": "draft-1", "message": "I'm sorry, but I won't be coming."}),
-        ("fill_in_email", {"draft_id": "draft-1", "app": "gmail"}),
+        ("send_email", {"draft_id": "draft-1"}),
     )
-    record = await w.follow_up("actually say that I am not coming.")
+    record = await w.follow_up("actually say that I am not coming.", approve=True)
     assert record["workflow"] == "email-draft"
-    app, to, subject, body = w.desktop.filled[-1]
+    [sent] = w.mail.sent  # the new version, on its own card
+    to, subject, body = [c.email for c in sent.to], sent.subject, sent.body
     assert subject == "Running late" and to == ["francis@example.com"]
     assert body == "Hello Francis,\n\nI'm sorry, but I won't be coming.\n\nRegards,"
 

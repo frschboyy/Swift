@@ -11,7 +11,7 @@ recognition wrote. The scorer runs the real code with no session and no real act
 
 - ``correct``: the system lane does exactly what was meant, or nothing when nothing was meant.
 - ``slow_ok``: the agent gets it and ``system_action`` would accept the meant intents.
-- ``asks``: ``system_action`` refuses but tells the agent to offer its guess (radios off, volume): recoverable.
+- ``asks``: ``system_action`` shows Swift's own card (what Swift may guess): recoverable.
 - ``dead_end``: a system action was meant and no path accepts it (the owner's "Swift didn't accept the request").
 - ``to_agent``: no lane took it; the agent may still manage (a workflow from the catalogue, a question back).
 - ``wrong_route``: another workflow took it, or none of the system intents that were meant.
@@ -86,28 +86,11 @@ def _accepts(wants: list[dict[str, Any]], said: str) -> str:
     asked = st.owner_intents(said)
     if all(any(_same(w, a) for a in asked) for w in wants):
         return "accept"
-    # A refusal offers a guess only for what an answer may unlock (system_tools.from_answer); the slots the
-    # agent would pass are the meant ones, so build the intent the agent would send.
-    if not all(w["name"] in st.FROM_ANSWERS and (w["name"] not in ("radio", "airplane") or not w.get("slots", {}).get("on", True))
-               for w in wants):
+    # Otherwise Swift's own card asks (WIFI-PICK-01), for what it may guess and airplane mode on.
+    if st.understand(said, each_clause=True).act == "negation":
         return "refuse"
-    # The agent asks; the owner answers with the thing's name ("Wi-Fi", "down"). That answer must stand in for one
-    # word of the request (owner_intents), or the second call is refused too.
-    answers = [a for w in wants if (a := _answer(w))]
-    asked = st.owner_intents(said, answers)
-    return "ask" if all(any(_same(w, a) for a in asked) for w in wants) else "ask_refused"
-
-
-def _answer(want: dict[str, Any]) -> str:
-    """What the owner would answer to "Did you mean ...?": the name of the thing meant."""
-    s = want.get("slots", {})
-    return {
-        "radio": {"wifi": "wifi", "bluetooth": "bluetooth"}.get(s.get("kind", ""), ""),
-        "volume.step": "down" if s.get("delta", -1) < 0 else "up",
-        "volume.set": str(s.get("level", "")),
-        "theme": "dark mode" if s.get("dark", True) else "light mode",
-        "mute": "mute",
-    }.get(want["name"], "")
+    return "ask" if all(w["name"] in st.PROPOSABLE or (w["name"] == "airplane" and w.get("slots", {}).get("on"))
+                        for w in wants) else "refuse"
 
 
 def judge(row: dict[str, Any], library: Any, family: Any = None) -> tuple[str, str]:
@@ -150,7 +133,7 @@ def judge(row: dict[str, Any], library: Any, family: Any = None) -> tuple[str, s
             Grant(wf.package.name, wf.package.tools, frozenset()), text).tools & {"system_action"}:
         return "dead_end", path + " (system_action outside the workflow)"
     verdict = _accepts(wants, text)
-    return {"accept": "slow_ok", "ask": "asks", "ask_refused": "dead_end", "refuse": "dead_end"}[verdict], path + f" (system_action: {verdict})"
+    return {"accept": "slow_ok", "ask": "asks", "refuse": "dead_end"}[verdict], path + f" (system_action: {verdict})"
 
 
 def score(rows: list[dict[str, Any]], family: Any = None) -> dict[str, Any]:

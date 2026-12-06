@@ -5944,3 +5944,19 @@
     (panes.editDraft), followEdit uses panes.editFollows, and a result or error for its run closes it and drops its
     kept text (closeEdit). A held card (presence.watching) is display:none and the stack is hidden while holding, so
     its Edit can''t be clicked at all; the pill says why ("Holding n while you watch"). Re-run check 492 twice in a row.'
+- id: OC492-02
+  title: A filler word heard while Swift's send card waited ("Mm-hmm.") was taken as a change to the email, ending the
+    card and sending the words to the worker.
+  source: owner check 492, 2026-12-06 (run 0e991269, approvals[0] decision revise, change_chars 7)
+  module: src/swift/session.py
+  area: speech
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'session.py _confirm_voice: any heard text that isn''t a question or a new request goes to _revise on
+    Swift''s own card, however short; the interaction log has heard ["Mm-hmm."] for that card. Whether the hotkey was
+    held is not recorded.'
+  test: null
+  note: Not fixed here (out of scope for the edit pane fix). Needs a speech-gate change; a backchannel word
+    probably should get the "Heard ..." hint, not a revise.

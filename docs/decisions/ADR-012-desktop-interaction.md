@@ -1,6 +1,6 @@
 # ADR-012: Desktop interaction, structured first (exploration)
 
-- **Status:** Accepted. The owner decided every question in §11 on 2026-10-26; the measurements are in §9. Building still needs a go-ahead per phase (§10). D1–D2 are built (§12).
+- **Status:** Accepted. The owner decided every question in §11 on 2026-10-26 (Q3 amended 2026-12-04: the send card is the default); the measurements are in §9. Building still needs a go-ahead per phase (§10). D1–D2 are built (§12).
 - **Date:** 2026-10-25
 - **Builds on:** ADR-009 (overlay mechanics, caret-aware placement), ADR-010 (gateway, artifacts, "show me"), ADR-011 (workflow ecosystem)
 - **Probe:** [`spikes/desktop/`](../../spikes/desktop/README.md)
@@ -251,6 +251,15 @@ D1 and D2 are small and fit next to ADR-011's W1. D3 depends on what the probe f
      - **Alternative:** sending through the Gmail API after Swift's confirm card (ADR-010), when the owner says "just send it" or the browser isn't available.
      - Both routes only use recipients from the owner's contacts or `find_contact`.
      - Digests to the owner's own inbox follow ADR-011 §13.4 instead.
+   - **Amended 2026-12-04 (owner): Swift's own send card, then the Gmail API, is the default.** Filling the compose window is an option the owner picks, never the default.
+     - **Default:** "email Ada saying …" drafts the email and shows Swift's own send card (level 3, its own card, approved by a gesture or Swift's name, never typed words). Approving sends it with `GmailConnector.send` (`drafts.create`, then `drafts.send`, scope `gmail.compose`). The approval binds the draft's digest: any change before sending ("change the subject to …", spoken or typed, or Change on the card) makes a new draft version with a new digest and a new card.
+     - **Option, "Open in Gmail":** a button on the send card. It fills the compose window for that draft, as the owner's own choice, and nothing is sent by Swift. Saying "open it in Gmail" or "I'll send it myself" in the request does the same. An Outlook draft (the `app` setting or "in Outlook") is unchanged: Outlook has no API connector.
+     - **When Gmail isn't connected** (`connectors.email` isn't `gmail`, or there's no stored sign-in), Swift says so with the owner-run sign-in command, and asks whether to open the compose window instead (a level 1 question).
+     - **Why:** the fill through UI Automation kept failing on the owner's PC. Gmail took too long to be seen (CAMP1-01, fixed 2026-12-04). Moving the mouse while Swift fills breaks it (CAMP1-02). The owner's re-run of check 310 on 2026-12-04, after the CAMP1-01 fix, found the compose window but then said "couldn't place the cursor in the message body" (RA-19, cause unknown). The reason for the original default, no Google setup, no longer holds: the owner is signed in to Google for contacts and the calendar, and the API send is built and tested (ADR-010).
+     - Enforced in code, not only in the playbook: `fill_in_email` for Gmail refuses unless the owner chose it (their words, the card's button) or Gmail isn't connected and the owner said yes to Swift's question.
+     - **The fill is a fallback only (owner, 2026-12-04).** "Open in Gmail" keeps today's UI Automation fill as it is, with no new work on it. A compose URL with the fields prefilled was considered and rejected by the owner.
+     - **Hidden until then (2026-12-04, after campaign-2):** the send card offers no "Open in Gmail" (`tools.OPEN_IN_GMAIL = False`), because check 489 failed again at the body focus (RA-19) with the mouse untouched. The compose path and its tests stay; asking in words, and the not-connected question, still open the compose window.
+     - **Its planned replacement (owner, 2026-12-04; referenced here, not designed):** a Swift browser extension in Edge, the owner's default browser, that sets the page's fields directly, with no cursor, focus or mouse. It works only on sites the owner approves, and what it reads stays worker-read content. It comes in v3 step 9 (`docs/product/vision-v3.md`) and needs its own ADR. A desktop of Swift's own (a VM or a second session) is recorded as the later route.
 4. **Privacy defaults:** context tracked locally and always on; snapshots sent only when a request needs them, with redaction and a never-read list; screenshots off unless you allow them per app?
    - **Decided 2026-10-26 (owner): the proposed defaults.**
      - Context tracking is always on and local, never leaves the machine, and is never stored unless L3 is opted into (ADR-011).
@@ -313,7 +322,7 @@ Built with ADR-011 W1. The behaviour is verified by unit tests against a fake de
   - Value: the field is cleared, if it still holds Swift's text.
   - Paste or keys: Ctrl+Z once per paragraph, only while that app is in front.
 - **"Open this"** opens the one file or folder selected in the File Explorer window in front. A program or script is never opened this way. `desktop_open` from a provider opens selected files (at most 5), or names from `local`, never a path it typed. A program needs the confirm card (`desktop_open_program`).
-- **Gmail compose** (Q3):
+- **Gmail compose** (Q3; an option since 2026-12-04, see §11.3's amendment):
   - Swift opens `mail.google.com/mail/?view=cm&fs=1` in the default browser. The URL has no content in it.
   - When the To, Subject and Message Body fields appear (up to 20 s), it fills them through UIA's Value pattern, or by focus and paste.
   - A private window is refused.
@@ -328,7 +337,7 @@ Built with ADR-011 W1. The behaviour is verified by unit tests against a fake de
    - typing in the document pauses it with a card;
    - Esc stops it;
    - "undo that" removes it in one step.
-3. **Gmail compose:** "email <contact> saying …" with Gmail signed in. Check:
+3. **Gmail compose** (out of date since 2026-12-04: the default is now the send card; the compose window opens from "Open in Gmail"): "email <contact> saying …" with Gmail signed in. Check:
    - a compose window opens and fills in To, Subject and body;
    - the To address turns into a chip;
    - nothing is sent until you press Send.

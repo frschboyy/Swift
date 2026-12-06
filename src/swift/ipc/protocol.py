@@ -72,7 +72,13 @@ _INBOUND: dict[str, dict[str, tuple[type, tuple[str, ...] | None]]] = {
     "cancel": {},
     # "Try again" on an error card: re-run the request that failed (ADR-009).
     "retry": {},
-    "confirm.reply": {"request_id": (str, None), "decision": (str, ("approve", "reject"))},
+    # "compose": "Open in Gmail" on Swift's send card (ADR-012 Q3); never an approval.
+    "confirm.reply": {"request_id": (str, None), "decision": (str, ("approve", "reject", "compose"))},
+    # "Save to contacts" on Swift's send card, for a recipient from the owner's words (CAMP2-03); never an approval.
+    "contact.save": {"request_id": (str, None), "email": (str, None)},
+    # Done after Edit on Swift's send card (CAMP2-02): the owner's own subject and body for the draft that card shows.
+    # Never an approval: the backend makes a new draft version, and its new card asks again.
+    "draft.edit": {"request_id": (str, None), "subject": (str, None), "body": (str, None)},
     "debug.run": {"scenario": (str, SCENARIOS)},
     # Debug mode only: send typed text through the real executor, skipping mic and STT.
     "debug.ask": {"text": (str, None)},
@@ -123,7 +129,9 @@ _INBOUND: dict[str, dict[str, tuple[type, tuple[str, ...] | None]]] = {
 OUTBOUND_TYPES = frozenset(
     {"hello.ok", "state", "level", "transcript", "step", "confirm.request", "confirm.voice", "result", "error",
      "artifact", "view", "run.voice", "followup", "presence", "confirm.hold", "call.end", "resume.offer",
-     "runs", "stack", "heard", "speech", "live", "watch", "ask", "countdown", "timers", "next_meeting", "history"}
+     "runs", "stack", "heard", "speech", "live", "watch", "ask", "countdown", "timers", "next_meeting", "history",
+     # Done after Edit on the send card wasn't taken (CAMP2-02): its reason code; the overlay keeps the owner's text.
+     "draft.edit_refused"}
 )
 
 

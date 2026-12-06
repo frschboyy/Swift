@@ -1096,6 +1096,17 @@ code {
 .type-input { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: 17px/1 var(--font-text); caret-color: var(--accent); }
 .type-input::placeholder { color: var(--faint); }
 .type-box .hint { flex: none; }
+/* edit mode (CAMP2-02): the send card's email, to change or write; To shown, not editable */
+.edit-fields { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; margin: 0; padding: 12px 16px 4px; align-items: start; }
+.edit-fields dt { color: var(--muted); font-size: 13px; padding-top: 7px; }
+.edit-fields dd { margin: 0; min-width: 0; }
+.edit-to { overflow-wrap: anywhere; font-size: 14px; }
+.edit-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--panel-edge); border-radius: 8px; background: transparent; color: var(--text); font: 15px/1.4 var(--font-text); caret-color: var(--accent); }
+.edit-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.edit-text { resize: none; height: 230px; }
+.edit-why { margin: 0; font-size: 12px; color: var(--muted); }
+.edit-actions { display: flex; align-items: center; gap: 8px; padding: 8px 16px 12px; }
+.edit-actions .btn { height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent; }
 /* fix mode (heardfix.ts): what kind of mistake, and the hint */
 .fix-kinds { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
 .fix-kind { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--panel-edge); background: transparent; color: var(--muted); font: 13px/1 var(--font-text); cursor: pointer; }
@@ -1615,8 +1626,8 @@ code {
 }
 #stage .facts--change { grid-template-columns: 66px 1fr 14px 1fr; }
 #stage .mail-body {
-  /* 3 lines, cut at the line: never a part line showing */
-  height: calc(3 * 20px + 22px);
+  /* O-04: up to 5 lines, then the whole body scrolls ("More below" says so); never cut */
+  max-height: calc(5 * 20px + 22px);
   margin-top: 0;
   padding: 10px 12px;
   border-color: var(--rim);
@@ -1625,12 +1636,12 @@ code {
   color: var(--muted);
   font-size: 14px;
   line-height: 20px;
-  overflow: clip;
-  overflow-clip-margin: content-box;
+  overflow: hidden auto;
+  scrollbar-width: thin;
   -webkit-mask-image: none;
   mask-image: none;
 }
-#stage .mail-body--full { height: auto; overflow: hidden auto; }
+#stage .mail-body--full { max-height: none; }
 #stage .facts-text--mono { padding: 10px 12px; border-radius: 10px; background: var(--raise); }
 #stage .voice-hint { margin-top: 12px; }
 
@@ -1638,7 +1649,7 @@ code {
 #stage .card--confirm[data-compact] .band { height: 36px; margin-bottom: 10px; }
 #stage .card--confirm[data-compact] .facts { margin-top: 10px; padding: 10px 14px; }
 #stage .card--confirm[data-compact] .voice-hint { margin-top: 10px; }
-#stage .card--confirm[data-compact] .mail-body:not(.mail-body--full) { height: calc(2 * 20px + 14px); padding-block: 6px; }
+#stage .card--confirm[data-compact] .mail-body:not(.mail-body--full) { max-height: calc(2 * 20px + 14px); padding-block: 6px; }
 #stage .card--confirm[data-compact] .confirm-actions { margin-top: 6px; padding: 2px 14px 10px 22px; }
 
 /* ---- Waiting for you: 2 px accent, a 5 px ring while it waits; no ring while Swift speaks ---- */

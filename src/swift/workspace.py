@@ -43,7 +43,7 @@ class Reading:
     audio: bool = False  # the window's process (or a child of it) has an active audio session
     desktop: bool = False  # the front window is Progman/WorkerW
     d3d: bool = False  # SHQueryUserNotificationState says D3D full screen, and this is the foreground's monitor
-    busy: bool = False  # it says BUSY or APP (a full-screen app, or presentation settings), on the foreground's monitor
+    busy: bool = False  # it says BUSY or APP, on the foreground's monitor; logged by the spike, not classified (CAMP2-04)
     call: bool = False
     presenting: bool = False
 
@@ -55,8 +55,8 @@ def classify(r: Reading) -> tuple[str | None, list[str]]:
         return SHARING, [c for c, on in (("call", r.call), ("presenting", r.presenting)) if on]
     if r.fullscreen or r.d3d:
         return IMMERSIVE, ["fullscreen"] if r.fullscreen else ["d3d"]
-    if r.busy and r.near_full:  # Windows calls it full screen; BUSY alone also blinks while typing (owner run 14:38:42)
-        return IMMERSIVE, ["busy", "near_full"]
+    # BUSY is not read: it's PC-wide and goes stale (blinked while typing, 14:38:42; stuck over ordinary windows,
+    # 2026-12-06, CAMP2-04). A full-screen film reads ``fullscreen``; a near-full window needs the rule below.
     if r.near_full and r.audio and r.idle_s >= NEAR_IDLE_S:
         return IMMERSIVE, ["near_full", "audio", "no_input_20s"]
     if r.desktop:
@@ -396,8 +396,7 @@ class WatchProbe:
         zoomed = bool(win.u.IsZoomed(wt.HWND(best)))
         caption = win.u.GetWindowLongPtrW(wt.HWND(best), -16) & 0xC00000 == 0xC00000  # WS_CAPTION
         reading = Reading(idle_s=idle, fullscreen=fullscreen(covers(r, m), zoomed, caption),
-                          near_full=overlap(r, mi.rcWork) >= NEAR_FRACTION, d3d=quns.value == QUNS_D3D,
-                          busy=busy(quns.value))
+                          near_full=overlap(r, mi.rcWork) >= NEAR_FRACTION, d3d=quns.value == QUNS_D3D)
         if classify(reading)[0] == IMMERSIVE or not reading.near_full or idle < NEAR_IDLE_S:
             return reading
         return Reading(**{**reading.__dict__, "audio": self._plays(win.app_pid(fg))})

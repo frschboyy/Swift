@@ -5923,3 +5923,24 @@
   evidence: ADR-010 lines 56 and 100; docs/threat_model.md has no row for the owner's-words source.
   test: null
   note: Update with PR3-02's decision.
+- id: OC492-01
+  title: The send card's edit pane outlived its request, and the next request's send card took it over, so Edit there
+    did nothing visible and that card's Send stayed off.
+  source: owner check 492, 2026-12-06 (runs 0e991269, 9cf1d331)
+  module: overlay/src/main.ts, overlay/src/panes.ts
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'Nothing closed the edit pane (typing.edit) when its card''s run ended: in run 0e991269 a heard word ended
+    the card as a change (OC492-02) and the run finished with the pane still open. Draft ids restart per conversation
+    ("draft-1" in both runs, scope.py:95), and followEdit matched on the artifact id alone, so the next request''s
+    send card adopted the stale pane (note "The card you were editing was replaced", Send off); Edit on it re-sent the
+    same view to the already-open pane. editKept, keyed the same way, could also fill one request''s pane with text typed
+    for another. Whether the stale pane was still open at 14:11 is inferred, not seen (no overlay log of it).'
+  test: overlay/tests/panes.test.ts::"main.ts closes the edit pane when its run ends, and keys it by run"
+  note: 'Fixed 2026-12-06 (claude/fix-edit-reopen-ace270, root fix): the pane''s draft key is run/artifact
+    (panes.editDraft), followEdit uses panes.editFollows, and a result or error for its run closes it and drops its
+    kept text (closeEdit). A held card (presence.watching) is display:none and the stack is hidden while holding, so
+    its Edit can''t be clicked at all; the pill says why ("Holding n while you watch"). Re-run check 492 twice in a row.'

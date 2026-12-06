@@ -589,8 +589,7 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
       break;
     // Cancel or Esc: the edit is dropped.
     case "edit-close":
-      if (typing?.edit) editKept.delete(typing.edit.draft);
-      closeTyping();
+      closeEdit();
       break;
     case "type-tab":
       // "0": typing again puts the keyboard back in the text.
@@ -1275,6 +1274,12 @@ function openEdit(requestId: string, draftId: string, d: SendCard): void {
   redrawConfirm();  // its Send goes off while the pane is open (PR #6 review 1)
 }
 
+/** The edit pane closed and its text dropped: Cancel, Esc, or its run ended. */
+function closeEdit(): void {
+  if (typing?.edit) editKept.delete(typing.edit.draft);
+  closeTyping();
+}
+
 /** The edit pane's view changed (a note, waiting after Done): with the owner's latest text, so a redraw keeps it. */
 function setEdit(change: Partial<Panes.EditView>): void {
   const e = typing?.edit;
@@ -1288,7 +1293,7 @@ function setEdit(change: Partial<Panes.EditView>): void {
  * draft to the new card, with the owner's text. */
 function followEdit(data: Extract<Inbound, { type: "confirm.request" }>["data"], sent: SendCard | null): void {
   const e = typing?.edit;
-  if (!e || !sent || data.artifact_id !== e.draft || data.request_id === e.request) return;
+  if (!e || !sent || !Panes.editFollows(e, data)) return;
   if (e.sent) {
     editKept.delete(e.draft);
     closeTyping();
@@ -1990,7 +1995,7 @@ function drawConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data"]
         // "Change" opens the text box, where Enter sends a change; typing never approves.
         // CAMP2-02: Edit opens the subject and body to change by hand; Done there shows a new card. Never an approval.
         sent?.write ? null : el("button", { class: "btn btn--ghost btn--big", title: "Type what to change (typing never approves)", onclick: () => { if (!typing) toggleTyping(); } }, icon("edit"), "Change"),
-        sent?.edit ? el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:edit`, "data-tab": "2", title: "Change the subject and message yourself (it asks again before it sends)", onclick: () => openEdit(data.request_id, data.artifact_id!, sent) }, sent.write ? "Write" : "Edit") : null,
+        sent?.edit ? el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:edit`, "data-tab": "2", title: "Change the subject and message yourself (it asks again before it sends)", onclick: () => openEdit(data.request_id, Panes.editDraft(data.run_id, data.artifact_id!), sent) }, sent.write ? "Write" : "Edit") : null,
         // ADR-012 Q3: not sent by Swift; it opens in Gmail's compose window for the owner to send there.
         gmail ? el("button", { class: "btn btn--ghost btn--big", "data-key": `${data.request_id}:compose`, title: "Swift won't send it: you send it from Gmail", onclick: reply("compose") }, "Open in Gmail") : null,
         el("span", { class: "foot-gap" }),
@@ -2004,7 +2009,7 @@ function drawConfirm(data: Extract<Inbound, { type: "confirm.request" }>["data"]
   if (pres.held === data.request_id) card.classList.add("card--held");
   tickConfirm();
   // "I'll write it" (CAMP2-02): the owner asked to type it, so its card opens the edit pane (once, when first shown).
-  if (sent?.write && !again && !typing?.edit) openEdit(data.request_id, data.artifact_id!, sent);
+  if (sent?.write && !again && !typing?.edit) openEdit(data.request_id, Panes.editDraft(data.run_id, data.artifact_id!), sent);
 }
 
 const clock = (ms: number): string => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -2802,6 +2807,7 @@ function onMessage(msg: Inbound): void {
       break;
     case "result":
       if (asked?.runId === msg.data.run_id) asked = null;  // its request ended: the question with it
+      if (Panes.editRunEnded(typing?.edit, msg.data.run_id)) closeEdit();  // its card went with it (owner check 492)
       setLive(L.ended(live, msg.data.run_id, msg.data.status, msg.data.summary, msg.data.details ?? null, Date.now()));
       renderResult(msg.data);
       break;
@@ -2812,6 +2818,7 @@ function onMessage(msg: Inbound): void {
         break;
       }
       if (pres.runId) setLive(L.ended(live, pres.runId, "error", msg.data.title ?? msg.data.message, null, Date.now()));
+      if (Panes.editRunEnded(typing?.edit, pres.runId)) closeEdit();
       renderError(msg.data);
       break;
     case "live":

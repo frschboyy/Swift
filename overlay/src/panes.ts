@@ -44,6 +44,17 @@ export type EditView = {
   write: boolean; note?: string; sent?: boolean;
 };
 
+/** The edit pane's ``draft``: an artifact id is its run's only ("draft-1" again in the next request; owner check 492). */
+export const editDraft = (runId: string, artifactId: string): string => `${runId}/${artifactId}`;
+
+/** A new send card is the edited draft's own (a change said on it, Done's new version), not the same card or another request's. */
+export const editFollows = (edit: { draft: string; request: string }, card: { run_id: string; artifact_id?: string | null; request_id: string }): boolean =>
+  !!card.artifact_id && editDraft(card.run_id, card.artifact_id) === edit.draft && card.request_id !== edit.request;
+
+/** Its run ended: the card it edits is gone, so the pane goes too (it was left open and took the next request's card). */
+export const editRunEnded = (edit: { draft: string } | undefined, runId: string | null): boolean =>
+  !!edit && !!runId && edit.draft.startsWith(`${runId}/`);
+
 /** The tray menu (ADR-017): Swift's status, where the overlay sits, and the menu's actions. */
 export type TrayView = {
   kind: "tray";

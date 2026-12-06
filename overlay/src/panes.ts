@@ -257,6 +257,12 @@ export function noPaneWindows(err: unknown): boolean {
   return /unhandled command|not found|unknown command|not allowed|isn't available/i.test(String(err));
 }
 
+/** An error's class for overlay.log: its name and the words before any detail, never more (no content reaches it). */
+export function errorClass(err: unknown): string {
+  const text = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return text.split(/[:\n]/).slice(0, 2).join(":").replace(/[^\w :.-]/g, "").slice(0, 60);
+}
+
 export class PaneSync {
   /** What each open window shows. */
   readonly shown = new Map<string, PaneView>();
@@ -269,11 +275,14 @@ export class PaneSync {
   private readonly host: PaneHost;
   private readonly wanted: () => PaneSpec[];
   private readonly onUnavailable: (err: unknown) => void;
+  /** overlay.log (OC492-03): labels and error classes only, never what a pane shows. */
+  private readonly log: (line: string) => void;
 
-  constructor(host: PaneHost, wanted: () => PaneSpec[], onUnavailable: (err: unknown) => void = () => {}) {
+  constructor(host: PaneHost, wanted: () => PaneSpec[], onUnavailable: (err: unknown) => void = () => {}, log: (line: string) => void = () => {}) {
     this.host = host;
     this.wanted = wanted;
     this.onUnavailable = onUnavailable;
+    this.log = log;
   }
 
   get busy(): boolean {
@@ -283,6 +292,7 @@ export class PaneSync {
   sync(): Promise<void> {
     if (!this.available) return Promise.resolve();
     if (this.running) {
+      if (!this.again) this.log("sync busy: queued");
       this.again = true;
       return this.running;
     }
@@ -300,9 +310,23 @@ export class PaneSync {
     return this.running ? [] : open.filter((label) => !this.shown.has(label));
   }
 
+  /** The reverse (OC492-03): windows believed open whose window is gone (``open`` from ``pane_labels``). They are
+   * forgotten, so the next sync opens them again; returned for the log. Not while syncing. Forgetting one that is
+   * there after all only re-sends its view: ``open_pane`` leaves an open window as it is. */
+  lost(open: string[]): string[] {
+    if (this.running) return [];
+    const gone = [...this.shown.keys()].filter((label) => !open.includes(label));
+    for (const label of gone) this.shown.delete(label);
+    return gone;
+  }
+
   private async once(): Promise<void> {
     const before = new Map([...this.shown].map(([label, view]) => [label, JSON.stringify(view)]));
     const d = diffPanes(before, this.wanted());
+    if (d.close.length || d.update.length || d.create.length) {
+      const names = (specs: PaneSpec[]): string => specs.map((s) => s.label).join(",");
+      this.log(`sync close=[${d.close.join(",")}] update=[${names(d.update)}] create=[${names(d.create)}]`);
+    }
     for (const label of d.close) {
       this.shown.delete(label);
       this.host.close(label);
@@ -313,9 +337,12 @@ export class PaneSync {
     }
     for (const spec of d.create) {
       this.shown.set(spec.label, spec.view);
+      this.log(`open_pane ${spec.label} start`);
       try {
         await this.host.open(spec);
+        this.log(`open_pane ${spec.label} resolved`);
       } catch (err) {
+        this.log(`open_pane ${spec.label} rejected ${errorClass(err)}`);
         if (!noPaneWindows(err)) {
           // One window that couldn't open now (no monitor under the cursor while locked, …): tried
           // again shortly, even without another change. Turning pane windows off for good left the text box a

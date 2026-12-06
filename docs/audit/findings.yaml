@@ -5949,3 +5949,43 @@
     not from BUSY: a near-full Chromium window with a paused tab and 20 s without input reads Immersive (REPORT
     finding 4; the session peak meter would settle it). Live re-read after the first step: free, no_input_2m. Owner
     re-runs: 482 (films and slideshows still hold), 492/493 (nothing holds the card).'
+- id: OC492-01
+  title: The send card's edit pane outlived its request, and the next request's send card took it over, so Edit there
+    did nothing visible and that card's Send stayed off.
+  source: owner check 492, 2026-12-06 (runs 0e991269, 9cf1d331)
+  module: overlay/src/main.ts, overlay/src/panes.ts
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'Nothing closed the edit pane (typing.edit) when its card''s run ended: in run 0e991269 a heard word ended
+    the card as a change (OC492-02) and the run finished with the pane still open. Draft ids restart per conversation
+    ("draft-1" in both runs, scope.py:95), and followEdit matched on the artifact id alone, so the next request''s
+    send card adopted the stale pane (note "The card you were editing was replaced", Send off); Edit on it re-sent the
+    same view to the already-open pane. editKept, keyed the same way, could also fill one request''s pane with text typed
+    for another. Whether the stale pane was still open at 14:11 is inferred, not seen (no overlay log of it).'
+  test: overlay/tests/panes.test.ts::"main.ts closes the edit pane when its run ends, and keys it by run"
+  note: 'Fixed 2026-12-06 (claude/fix-edit-reopen-ace270, root fix): the pane''s draft key is run/artifact
+    (panes.editDraft), followEdit uses panes.editFollows, and a result or error for its run closes it and drops its
+    kept text (closeEdit). PR #9 review 1: a run that ends behind the card in front sends no result, only its row,
+    so an ended row closes it too (panes.editRowEnded); a reconnect closes it, keeping its text. Not changed (review 4):
+    the overlay''s artifacts map is still keyed by the bare artifact id, harmless today since a run publishes its draft
+    before it asks. A held card (presence.watching) is display:none and the stack is hidden while holding, so
+    its Edit can''t be clicked at all; the pill says why ("Holding n while you watch"). Re-run check 492 twice in a row.'
+- id: OC492-02
+  title: A filler word heard while Swift's send card waited ("Mm-hmm.") was taken as a change to the email, ending the
+    card and sending the words to the worker.
+  source: owner check 492, 2026-12-06 (run 0e991269, approvals[0] decision revise, change_chars 7)
+  module: src/swift/session.py
+  area: speech
+  severity: medium
+  product_rule: false
+  status: open
+  confidence: confirmed
+  evidence: 'session.py _confirm_voice: any heard text that isn''t a question or a new request goes to _revise on
+    Swift''s own card, however short; the interaction log has heard ["Mm-hmm."] for that card. Whether the hotkey was
+    held is not recorded. Until it is fixed, a card that ends on a heard word makes check 492 inconclusive, not failed.'
+  test: null
+  note: Not fixed here (out of scope for the edit pane fix). Needs a speech-gate change; a backchannel word
+    probably should get the "Heard ..." hint, not a revise.

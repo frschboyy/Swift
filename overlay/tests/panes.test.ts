@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import type { LiveView } from "../src/live.ts";
 import {
-  diffPanes, needsReader, openReader, paneLabel, readerTick, touchReader, wantedPanes, workingQuiet,
+  diffPanes, editDraft, editFollows, editRowEnded, editRunEnded, needsReader, openReader, paneLabel, readerTick, touchReader, wantedPanes, workingQuiet,
   workingStalled, PaneSync, READER_QUIET_MS, STALL_MS, WORKING_QUIET_MS, type PaneSpec,
 } from "../src/panes.ts";
 import { initialStack, onStack, stackView } from "../src/stack.ts";
@@ -183,4 +183,51 @@ test("owner 2026-11-24: Expand's width: text a third of the screen (560 at least
   assert.equal(workspaceWidth({ kind: "table", columns: ["a"], rows: [] }, 1920, null), 960);
   assert.equal(workspaceWidth({ kind: "table", columns: ["a"], rows: [] }, 1920, 720), 720);  // resized by hand
   assert.equal(workspaceWidth(null, 1920, 120), 640);  // too narrow to be a choice: the rule again
+});
+
+// Owner check 492, 2026-12-06: the edit pane outlived its run, and the next request's card ("draft-1" again) took it,
+// so Edit there did nothing visible and its Send stayed off.
+test("an edit pane's draft is its run's: the next request's draft-1 is another email", () => {
+  assert.notEqual(editDraft("run-a", "draft-1"), editDraft("run-b", "draft-1"));
+  const edit = { draft: editDraft("run-a", "draft-1"), request: "swift:6" };
+  assert.equal(editFollows(edit, { run_id: "run-a", artifact_id: "draft-1", request_id: "swift:7" }), true);  // its new card
+  assert.equal(editFollows(edit, { run_id: "run-b", artifact_id: "draft-1", request_id: "swift:7" }), false);  // another request
+  assert.equal(editFollows(edit, { run_id: "run-a", artifact_id: "draft-1", request_id: "swift:6" }), false);  // the same card
+  assert.equal(editFollows(edit, { run_id: "run-a", artifact_id: null, request_id: "swift:7" }), false);
+});
+
+test("an edit pane closes when its run ends, not when another does", () => {
+  const edit = { draft: editDraft("run-a", "draft-1"), request: "swift:6" };
+  assert.equal(editRunEnded(edit, "run-a"), true);
+  assert.equal(editRunEnded(edit, "run-b"), false);
+  assert.equal(editRunEnded(edit, null), false);
+  assert.equal(editRunEnded(undefined, "run-a"), false);
+});
+
+test("main.ts closes the edit pane when its run ends, and keys it by run", () => {
+  const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+  assert.match(main, /case "result":[^]*?Panes\.editRunEnded\(typing\?\.edit, msg\.data\.run_id\)\) closeEdit\(\)/);
+  assert.match(main, /case "error":[^]*?Panes\.editRunEnded\(typing\?\.edit, pres\.runId\)\) closeEdit\(\)/);
+  assert.match(main, /!Panes\.editFollows\(e, data\)/);
+  assert.doesNotMatch(main, /openEdit\(data\.request_id, data\.artifact_id/);
+});
+
+// PR #9 review 1: a run that ends behind another sends no result, only a row; its pane closes on that row.
+test("an edit pane closes when its run's row says it ended behind the card in front", () => {
+  const edit = { draft: editDraft("run-a", "draft-1") };
+  const row = (run_id: string, state: string) => ({ run_id, state });
+  assert.equal(editRowEnded(edit, [row("run-a", "result")]), true);
+  assert.equal(editRowEnded(edit, [row("run-a", "error")]), true);
+  assert.equal(editRowEnded(edit, [row("run-a", "done")]), true);
+  assert.equal(editRowEnded(edit, [row("run-a", "working")]), false);  // a change said on it: its run goes on
+  assert.equal(editRowEnded(edit, [row("run-a", "asking")]), false);
+  assert.equal(editRowEnded(edit, [row("run-b", "done")]), false);
+  assert.equal(editRowEnded(edit, []), false);  // not a row: in front, or its card set aside in the stack
+  assert.equal(editRowEnded(undefined, [row("run-a", "done")]), false);
+});
+
+test("main.ts closes the edit pane on its run's ended row, and on a reconnect", () => {
+  const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+  assert.match(main, /function onRuns[^]*?Panes\.editRowEnded\(typing\?\.edit, data\.rows\)\) closeEdit\(\)/);
+  assert.match(main, /function onStatus[^]*?was === "lost" \|\| was === "failed"[^]*?typing\?\.edit[^]*?closeTyping\(\)/);
 });

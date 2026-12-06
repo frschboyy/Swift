@@ -3697,6 +3697,8 @@ You should see: in step 2, the box shows the card's subject and the whole messag
 out with "Finish or cancel your edit first". After Done, the box says "Saving…" and closes as a new send card shows
 your subject and message exactly as you typed them, with the same To line and Send available. Nothing is sent.
 Pressing Esc or Cancel in the box instead of Done leaves the first card as it was, with Send back.
+Stay silent while the box is open: if the card ends on a word Swift heard (finding OC492-02), the check is
+inconclusive, not failed; note whether the hotkey was held. Run it twice in a row: the second card's Edit opens too.
 
 <a id="check-493"></a>**Check 493. Ask for an email you write yourself**
 1. Say "Hey Swift, email test@example.com, I'll write it myself" (or type it).

@@ -44,6 +44,22 @@ export type EditView = {
   write: boolean; note?: string; sent?: boolean;
 };
 
+/** The edit pane's ``draft``: an artifact id is its run's only ("draft-1" again in the next request; owner check 492). */
+export const editDraft = (runId: string, artifactId: string): string => `${runId}/${artifactId}`;
+
+/** A new send card is the edited draft's own (a change said on it, Done's new version), not the same card or another request's. */
+export const editFollows = (edit: { draft: string; request: string }, card: { run_id: string; artifact_id?: string | null; request_id: string }): boolean =>
+  !!card.artifact_id && editDraft(card.run_id, card.artifact_id) === edit.draft && card.request_id !== edit.request;
+
+/** Its run ended: the card it edits is gone, so the pane goes too (it was left open and took the next request's card). */
+export const editRunEnded = (edit: { draft: string } | undefined, runId: string | null): boolean =>
+  !!edit && !!runId && edit.draft.startsWith(`${runId}/`);
+
+/** Its run ended behind the card in front: no result comes for it, only its row (session.py _send_rows; PR #9 review 1).
+ * A run that isn't a row is in front, or its card waits in the stack: the pane stays. */
+export const editRowEnded = (edit: { draft: string } | undefined, rows: { run_id: string; state: string }[]): boolean =>
+  rows.some((r) => ["result", "error", "done"].includes(r.state) && editRunEnded(edit, r.run_id));
+
 /** The tray menu (ADR-017): Swift's status, where the overlay sits, and the menu's actions. */
 export type TrayView = {
   kind: "tray";

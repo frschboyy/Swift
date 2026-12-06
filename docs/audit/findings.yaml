@@ -6076,3 +6076,18 @@
     card''s own approval. The seam replay now keeps artifacts per run, as main.ts does; it shared them across runs, which
     hid this. Not fixed here: a carried calendar event (RunScope.events) may have the same gap on its card; unchecked.
     Owner check 494. A product-rule fix: needs review by another author.'
+- id: WIFI-OF-01
+  title: '"turn of wifi" went to the worker, which asked the owner to pick Wi-Fi and then did not do it.'
+  source: 'owner report, 2026-12-07 01:27 (run 3b608b65, typed)'
+  module: src/swift/system/understand.py
+  area: routing
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'The interaction log of the run: no grammar match, no guess (understood source null), route agent, two
+    system_action refusals not_asked_offer, and one choice question between them. "of" for "off" was in neither the
+    grammar nor SOUNDS_LIKE, so Swift never asked its own question.'
+  test: tests/unit/test_misheard.py::test_turn_of_wifi_asks_once_and_a_yes_turns_it_off
+  note: 'Fixed 2026-12-07 (claude/fix-wifi-off-card, root fix): "turn of" is a sound-alike of "turn off", so Swift
+    asks "Turn off Wi-Fi?". It never acts without a yes.'

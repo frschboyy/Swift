@@ -6121,3 +6121,23 @@
   note: 'Fixed 2026-12-07 (claude/fix-stop-during-grace, root): the stop path waits for the executor to stop (by then a
     send under way has finished or stopped), then reads scope.done. If an email went, it says "Already sent to <names>:
     stopping can''t undo it." and records sent_before_stop, and _park keeps nothing to pick up.'
+- id: SEND-STOP-03
+  title: On the night of SEND-STOP-01 the owner's Stop reached the run about 40 s after he clicked it.
+  source: 'owner report, 2026-12-07 01:09 (run 042ab42c)'
+  module: src/swift/ipc/server.py, src/swift/session.py, overlay/src/main.ts
+  area: actions
+  severity: high
+  product_rule: true
+  status: open
+  confidence: suspected
+  test: null
+  evidence: 'Not proven. Neither side logged it: the overlay didn''t trace Stop clicks, and swift.log on this PC was last
+    written 2026-11-19. What the code shows: (1) the backend handles overlay messages one at a time (ipc/server.py
+    awaits each handler before reading the next), so a slow handler holds a later cancel. (2) Session.cancel stops only
+    the request in front (self._focus); a send whose run isn''t in front isn''t reached by Esc or the working card''s Stop.
+    (3) _stop_run ignores a run_id it doesn''t know. The stack pane was open and updating through the countdown
+    (overlay.log 22:08:55Z to 22:09:59Z). With SEND-STOP-01 fixed, a late stop can''t send an email that a timely one
+    would have kept. But a stop that arrives after the countdown is still too late.'
+  note: 'Overlay trace lines added 2026-12-07 for the working card''s Stop ("stop clicked: cancel, stage ..."), the
+    live view''s Stop ("stop clicked: run.stop <run id>") and Esc ("esc: cancel, stage ..."), so the next occurrence
+    shows when the click was made. Owner check fix-stop-during-grace-1 asks for the overlay.log lines if it happens again.'

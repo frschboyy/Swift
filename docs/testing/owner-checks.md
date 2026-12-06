@@ -3724,3 +3724,20 @@ About 2 minutes. Nothing is sent: you stop the first send in time and reject the
 You should see: in step 2, "You stopped it in time: it wasn't sent", and the request waits in the stack. In step 3,
 the card that comes up is the email's own send card: the To line, the subject and the whole message, with **Edit**
 and **Send**, exactly as before. It is never a card with Send and no email on it. Nothing is sent.
+
+### Stop during "Sending in 5 seconds" (claude/fix-stop-during-grace, 2026-12-07)
+
+About 3 minutes. Use test@example.com: part B does send one email, to that address.
+
+<a id="check-fix-stop-during-grace-1"></a>**Check fix-stop-during-grace-1. Stop during the countdown keeps the email, every way**
+1. Type: "email test@example.com that this is a test".
+2. On the send card, click **Send**. While it says "Sending in 5 seconds", click **Stop** on the card.
+3. Do steps 1 and 2 again, but press **Esc** instead of Stop. Then once more, saying "stop" with the hotkey held.
+4. Do steps 1 and 2 again, but open the stack first (so it is showing) before you click **Send**, and then click **Stop**.
+5. Part B: do step 1 again, click **Send** and let the countdown end. Once it says "Sent", click **Stop** or press Esc.
+
+You should see: in steps 2 to 4, within a second of the Stop, "You stopped it in time: it wasn't sent", and nothing
+arrives at test@example.com (look in Sent: no new email). In step 5 the email goes once, and the Stop shows
+"Already sent to test@example.com: stopping can't undo it." Nothing for it waits in the stack. If any stop in steps
+2 to 4 doesn't take effect at once, the check fails: note the time, and copy the overlay.log lines starting
+"stop clicked" or "esc:" around then (finding SEND-STOP-03).

@@ -942,6 +942,7 @@ function liveAction(action: string, runId: string): void {
       client.send({ type: "watch", data: { run_id: runId, open: false } });
       break;
     case "live-stop":
+      trace(`stop clicked: run.stop ${runId}`);
       client.send({ type: "run.stop", data: { run_id: runId } });
       break;
     case "live-app":
@@ -1841,6 +1842,7 @@ function hintOnAnswer(text: string): void {
 }
 
 function cancelRun(): void {
+  trace(`stop clicked: cancel, stage ${stageNow()}`);  // SEND-STOP-01: when a Stop was pressed, and what it sent
   client.send({ type: "cancel", data: {} });
   card.querySelectorAll("button").forEach((b) => (b.disabled = true));
 }
@@ -2773,7 +2775,10 @@ async function syncEscape(): Promise<void> {
 /** Esc: Swift stops talking first, then the request stops, then the open stack folds up. */
 function onEscape(): void {
   if (speaking) stopSpeaking();
-  else if (ACTIVE.has(stageNow())) client.send({ type: "cancel", data: {} });
+  else if (ACTIVE.has(stageNow())) {
+    trace(`esc: cancel, stage ${stageNow()}`);
+    client.send({ type: "cancel", data: {} });
+  }
   else if (stack.expanded) collapseStack();
   else if (expanded) foldExpanded();
 }

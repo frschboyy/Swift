@@ -5923,3 +5923,29 @@
   evidence: ADR-010 lines 56 and 100; docs/threat_model.md has no row for the owner's-words source.
   test: null
   note: Update with PR3-02's decision.
+- id: CAMP2-04
+  title: Swift said "Holding 1 while you watch" with nothing playing and held the send card, because Windows' PC-wide
+    BUSY state plus any near-full window read as Immersive.
+  source: owner, during checks 492/493, 2026-12-06
+  module: src/swift/workspace.py
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'WatchProbe read idle 13 s, near_full, busy (quns 2), no audio, no d3d, not fullscreen; classify gave
+    immersive [busy, near_full]. Re-read while fixing it: quns 2 with the front window an ordinary maximised app with a
+    title bar (work area = whole monitor on both monitors), still immersive. Why Windows says BUSY is unproven (the
+    TextInputHost CoreWindow that covers monitor 2 is shell-cloaked; maximised windows with an auto-hidden taskbar are
+    the other candidate). The rule only needed BUSY to mean this window, and QUNS is PC-wide.'
+  test: tests/unit/test_workspace_probe.py::test_a_stale_busy_does_not_hold_a_chromium_window_with_an_open_stream_while_typed_in
+  note: 'Fix label: root (of the false hold; the stale BUSY itself is Windows''). classify no longer reads BUSY or APP:
+    a near-full window is Immersive only with its own sound and 20 s without input (no_input_20s), the rule that was
+    already there. A first step (31700c86) kept BUSY + near_full + audio; the PR #8 review found that a Chromium
+    window holds a stream open for a paused or background tab (audio_match=tree), so typing in a maximised browser
+    still held. Kept: full-screen films and slideshows (fullscreen), D3D, a maximised film after 20 s without input.
+    Lost: a maximised (not full-screen) game or Store app while it is played, like the Sudoku of the final run
+    04:18:51; it reads Working, then Free. WatchProbe reads audio only after 20 s without input again. Still open,
+    not from BUSY: a near-full Chromium window with a paused tab and 20 s without input reads Immersive (REPORT
+    finding 4; the session peak meter would settle it). Live re-read after the first step: free, no_input_2m. Owner
+    re-runs: 482 (films and slideshows still hold), 492/493 (nothing holds the card).'

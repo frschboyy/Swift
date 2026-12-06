@@ -134,6 +134,22 @@ test("TYPE-02: pressing again while the box is still opening doesn't close it", 
   assert.deepEqual(o.shell, ["open pane-type"], "the box was closed the moment it opened");
 });
 
+test("TYPE-11: presses while the window exists but nothing is drawn yet don't close the box", async () => {
+  // open_pane has answered, the page hasn't said "ready": the owner sees nothing and presses again, and again.
+  const o = await overlay();
+  o.press();
+  await wait(20);
+  o.press();
+  await wait(20);
+  o.press();
+  await wait(20);
+  assert.ok(!o.shell.includes("close pane-type"), "the box was closed before it was ever on screen");
+  o.box("ready", "");
+  o.press();
+  await wait(20);
+  assert.equal(o.shell.at(-1), "close pane-type", "a drawn box with the keyboard still closes on a press");
+});
+
 test("TYPE-03: words already sent don't come back in the box", async () => {
   // Enter closes the window; the window loses the keyboard as it goes, and reports its words as unsent.
   const o = await overlay();

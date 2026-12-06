@@ -9,7 +9,7 @@ it as artifacts, and runs anything with a side effect through the gateway.
 | ``find_contact(query)`` | none: resolves a person from the owner's contacts; with several matches it asks the owner which |
 | ``ask_owner(question, kind, options?)`` | none: asks the owner and waits for the answer (ADR-016 §5.1) |
 | ``draft_email(to, subject, message, draft_id?)`` | none: a draft held by Swift, written as the owner; a revision keeps what it leaves out |
-| ``send_email(draft_id)`` | external: through ``ActionGateway`` and the confirm card |
+| ``send_email(draft_id)`` | external: through ``ActionGateway`` and the confirm card; the default way to send |
 | ``present(kind, title, data)`` | none: shows a text, list or table |
 | ``undo_last_action()`` | external: reverses the last action the owner approved, if it can be, with its own card |
 
@@ -23,8 +23,8 @@ A draft reads as the owner wrote it: the provider writes a short subject and the
 and Swift puts "Hello Janet," above it and "Regards," and the owner's name under it. The name
 is ``owner_name`` in ``config.yaml``, else the name on the owner's Google account. A subject
 that is a sentence to the recipient ("I am not coming") is the message, and is refused. A
-revision (``draft_id``) keeps the subject and recipients it doesn't give: "actually say I'm not
-coming" rewrites the message, never the subject.
+revision (``draft_id``) keeps what it doesn't give: "actually say I'm not coming" rewrites the
+message, never the subject; "change the subject to Friday" keeps the message.
 
 A ``ToolResult`` that is ``expected`` didn't go ahead for a reason that isn't the provider
 struggling (the owner said no or asked for a change; nobody matched): Swift doesn't count it
@@ -59,7 +59,9 @@ from swift.connectors.base import (
     EmailConnector,
     OutgoingEmail,
 )
-from swift.security.gateway import UNDO_WINDOW_S, Action, ActionGateway
+from swift import clock
+from swift.connectors.google import SIGNIN_HINT
+from swift.security.gateway import UNDO_WINDOW_S, Action, ActionGateway, Outcome
 from swift.security.web_scope import spoken_addresses
 from swift.workflows import names
 from swift.workflows.scope import Asker, Confirmer, Draft, Grant, Liver, Publisher, RunScope, Stepper
@@ -160,7 +162,7 @@ async def find_contact(host: ToolHost, scope: RunScope, args: dict[str, Any]) ->
     query = _normal(raw)
     if not query:
         return ToolResult(False, "Say who to look for, e.g. 'lecturer' or 'Ada Lovelace'.")
-    found = [Contact(k.name, k.email, "config") for k in host.contacts if _matches(query, k)]
+    found = [Contact(k.name, k.email, "config") for k in host.known_contacts() if _matches(query, k)]
     problem = ""
     if host.connector is not None:
         try:
@@ -169,6 +171,17 @@ async def find_contact(host: ToolHost, scope: RunScope, args: dict[str, Any]) ->
             logger.info("contacts read failed", code=exc.code, reason=exc.reason)
             problem = f"{exc} {exc.hint}".strip()
     candidates = _unique(found)
+    if not candidates and len(typed := said_addresses(raw) & own_addresses(scope)) == 1:
+        # Check 490: an address the owner said or typed, looked up as the playbook says. It's theirs: a recipient,
+        # marked on the send card as from their words (foundation decision 5). Never one only a worker read.
+        address = next(iter(typed))
+        contact = scope.resolved[address] = Contact(address, address, said_source(scope, address))
+        logger.info("recipient from the owner's words")  # never the address
+        await scope.publish("recipient", "recipient", "resolving", f"Looking up “{raw}”",
+                            {"query": raw, "candidates": [contact.as_dict()], "chosen": 0})
+        return ToolResult(True, f"{address} isn't in the owner's contacts, but it's an address they gave, so use it "
+                          "with draft_email. The send card shows it as from their words.",
+                          {"candidates": [contact.as_dict()]})
     guessed = False
     if not candidates and host.connector is not None and 2 <= len(names.words(raw)) <= 4:
         # Nobody by the whole name as heard ("Francis Chernu"): each name alone, then those close to all of it.
@@ -368,6 +381,8 @@ _SPOKEN_AT = re.compile(r"\b([\w.+-]+)\s+at\s+((?:[\w-]+\.)+[a-z]{2,24})\b", re.
 _ADDRESS = re.compile(r"[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,24}\b", re.IGNORECASE)
 # The source of a recipient taken from the owner's own words: the send card marks it (foundation decision 5).
 SAID = "said"
+# The same, from the owner's words earlier in the conversation, not this request's (PR3-03): marked as earlier words.
+EARLIER = "said_earlier"
 
 
 def said_addresses(*texts: str) -> set[str]:
@@ -379,56 +394,169 @@ def said_addresses(*texts: str) -> set[str]:
     return {a for a in found if _EMAIL.match(a)}
 
 
+# How long an address the owner gave earlier in the conversation still counts as theirs (C3, 2026-11-14).
+RECENT_ADDRESS_S = 600.0
+
+
+def own_addresses(scope: RunScope) -> set[str]:
+    """The addresses in the owner's own words: this request, their answers, and what they said or typed in this
+    conversation in the last ``RECENT_ADDRESS_S`` (``RunScope.earlier``: "no, it's the exact address" goes on from
+    the request that had it, check 490). Never the agent's text or anything a tool read."""
+    now = clock.now()
+    recent = [words for heard, words in scope.earlier if now - heard <= RECENT_ADDRESS_S]
+    return said_addresses(scope.said, *scope.answers, *recent)
+
+
+# A contact the owner saved from a send card (swift/saved_contacts.py, CAMP2-03): a record in the memory store.
+SAVED_TEXT = "{} is in my contacts"
+_SAVED = re.compile(r"^(\S+@\S+) is in my contacts$")
+
+
+def saved_contacts(store: Any) -> list[str]:
+    """The addresses the owner saved from a send card (read only: ``ToolHost.memories``)."""
+    records = store.all("memory") if store is not None else []
+    return [m.group(1).lower() for r in records if r.source == "approved" and (m := _SAVED.match(r.text))]
+
+
+def said_source(scope: RunScope, address: str) -> str:
+    """``SAID`` for an address in this request's words or the owner's answers, else ``EARLIER`` (PR3-03)."""
+    return SAID if address in said_addresses(scope.said, *scope.answers) else EARLIER
+
+
+# The owner's words asking to write the email themselves (CAMP2-02): "email Ada, I'll write it", "let me write it".
+# "I'll type it", "I'll do it myself", "I'll write to her myself" too; never "I'll write it up later" (PR #6 review 9).
+_WRITE_MYSELF = re.compile(
+    r"\b(?:i'?ll|i will|let me|i want to|i'd like to|i'm going to|i am going to)\s+"
+    r"(?:(?:write|type)\s+(?:it|this|that|the (?:e-?mail|message|text))\b(?!\s+up\b)"
+    r"|(?:write|type)\s+(?:to\s+\w+\s+)?(?:it\s+)?(?:myself|my ?self)\b|do (?:it|this|that) (?:myself|my ?self)\b)"
+    r"|\b(?:write|type) (?:it|this|that|the (?:e-?mail|message)) (?:myself|my ?self)\b",
+    re.IGNORECASE,
+)
+# The owner's own subject on the send card (CAMP2-02): one line, theirs, so not held to MAX_SUBJECT's "few words".
+MAX_EDIT_SUBJECT = 200
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def owner_writes_it(scope: RunScope) -> bool:
+    """The owner's words for this request ask to write the email themselves (their words or answers only)."""
+    return any(_WRITE_MYSELF.search(t.replace("’", "'")) for t in (scope.said, *scope.answers))
+
+
+async def edit_draft(scope: RunScope | None, request_id: str, subject: Any, body: Any) -> Draft | str:
+    """Done after Edit on Swift's send card (CAMP2-02): the owner's own subject and body become the next version of the
+    draft that card shows, published so the new card shows it. The same draft and recipients (To isn't editable, and
+    an address in the body never becomes one); a new version, so a new digest, and the old card's approval is void.
+    Otherwise nothing changes, and the reason code comes back ("not_on_card", "empty", "too_long", "unchanged")."""
+    previous = scope.drafts.get(scope.send_card) if scope is not None and scope.send_request == request_id else None
+    subject = " ".join(_CONTROL.sub(" ", subject).split()) if isinstance(subject, str) else ""
+    body = _CONTROL.sub("", body.replace("\r\n", "\n").replace("\r", "\n")).strip() if isinstance(body, str) else ""
+    reason = ("not_on_card" if previous is None else "empty" if not subject or not body
+              else "too_long" if len(subject) > MAX_EDIT_SUBJECT or len(body) > SHOWN_BODY
+              else "unchanged" if (subject, body) == (previous.subject, previous.body) else "")
+    if reason:
+        logger.info("draft edit refused", reason=reason)  # never the words
+        return reason
+    assert scope is not None and previous is not None
+    draft = scope.drafts[previous.id] = replace(previous, subject=subject, body=body, version=previous.version + 1,
+                                                by_owner=True)
+    logger.info("owner edited the draft on the card", subject_chars=len(subject), body_chars=len(body),
+                version=draft.version)
+    shown = scope.artifacts.get(draft.id)
+    gmail = shown is None or shown.data.get("gmail", True) is not False
+    await scope.publish(draft.id, "email_draft", "drafting", _draft_title(draft), _draft_data(draft, gmail))
+    return draft
+
+
 async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> ToolResult:
     draft_id = str(args.get("draft_id") or "").strip()
     previous = scope.drafts.get(draft_id) if draft_id else None
     if draft_id and previous is None:
         return ToolResult(False, f"There is no draft {draft_id}.")
+    if args.get("write_myself") and (previous is not None or not owner_writes_it(scope)):
+        return ToolResult(False, "write_myself is only for a new draft the owner said they'll write themselves "
+                          "(\"I'll write it\"). Write the message yourself.", expected=True)
+    blank = bool(args.get("write_myself"))  # the owner writes it on the send card (CAMP2-02)
     to_arg = args.get("to") or ([c.email for c in previous.to] if previous else [])
     addresses = [to_arg] if isinstance(to_arg, str) else [str(a) for a in to_arg or []]
     # A revision keeps its subject unless it gives a new one: a correction changes what is said.
     subject = " ".join(str(args.get("subject") or (previous.subject if previous else "")).split())
     # ``body`` is the older name; either way it's the message, and Swift adds the greeting and sign-off.
-    message = str(args.get("message") or args.get("body") or "").strip()
-    if not addresses or not message_only(message):
+    # A revision that changes only the subject or recipients keeps the message ("change the subject to Friday").
+    kept = message_only(previous.body) if previous else ""
+    # The owner's own body from the card stays theirs, greeting and sign-off too, unless the revision rewrites it.
+    owners = previous is not None and previous.by_owner and not (args.get("message") or args.get("body"))
+    message = str(args.get("message") or args.get("body") or kept).strip()
+    if not addresses or not (blank or message_only(message)):
         return ToolResult(False, "A draft needs at least one recipient, a subject and a message.")
-    if problem := subject_problem(subject, message):
+    if not blank and (problem := subject_problem(subject, message)):
         return ToolResult(False, problem)
     if len(message) > MAX_BODY:
         return ToolResult(False, f"The message is too long (over {MAX_BODY} characters).")
     recipients = []
-    own = said_addresses(scope.said, *scope.answers)
+    own = own_addresses(scope)
     for address in addresses:
         key = address.strip().lower()
         contact = scope.resolved.get(key)
-        if contact is None and key in own:
+        if (contact is None and key in own) or (contact is not None and contact.source in (SAID, EARLIER)):
             # Foundation decision 5: an address the owner said or typed for this request, never one a worker read.
-            # The send card marks it as from their words, not their contacts.
-            contact = scope.resolved[key] = Contact(key, key, SAID)
-            logger.info("recipient from the owner's words")  # never the address
+            # The send card marks it as from their words, unless it's one of their contacts, saved since too (CAMP2-03).
+            known = next((k for k in host.known_contacts() if k.email.lower() == key), None)
+            contact = scope.resolved[key] = (Contact(known.name, known.email, "config") if known is not None
+                                             else contact or Contact(key, key, said_source(scope, key)))
+            logger.info("recipient from the owner's words", contact=known is not None)  # never the address
         if contact is None:
             return ToolResult(False, f"{address} isn't a contact Swift has resolved, or an address the owner said "
-                              "in this request. Use find_contact first; never type an address yourself.")
+                              "or typed. Use find_contact first; never type an address yourself.")
         recipients.append(contact)
     signer = await owner_name(host)
-    body = compose(tuple(recipients), message, signer)
+    # Written by the owner on the card: empty until they do, and never sendable empty (send_email's write card).
+    body, subject = ("", "") if blank else (previous.body if owners and previous else compose(tuple(recipients), message, signer), subject)
     logger.info("draft written", subject_words=len(subject.split()), greeted=greeting(tuple(recipients)) != "Hello,",
                 signed=bool(signer), revision=bool(args.get("draft_id")))
     if previous is not None:
-        draft = replace(previous, to=tuple(recipients), subject=subject, body=body, version=previous.version + 1)
+        draft = replace(previous, to=tuple(recipients), subject=subject, body=body, version=previous.version + 1, by_owner=owners)
     else:
         draft = Draft(f"draft-{next(scope.ids)}", tuple(recipients), subject, body)
     scope.drafts[draft.id] = draft
-    await scope.publish(draft.id, "email_draft", "drafting", _draft_title(draft), _draft_data(draft))
+    await scope.publish(draft.id, "email_draft", "drafting", _draft_title(draft), _draft_data(draft, gmail_offered(host, scope)))
+    if blank:
+        return ToolResult(True, "An empty draft for the owner to write. Call send_email with it now: Swift's send card "
+                          "opens for them to type the subject and message, and asks before it sends. Don't write it.",
+                          {"draft_id": draft.id, "version": draft.version})
     return ToolResult(True, "Draft ready, with the owner's greeting and sign-off added. Send it with send_email; "
                       "Swift will ask the owner first.", {"draft_id": draft.id, "version": draft.version})
+
+
+async def show_draft(host: ToolHost, scope: RunScope, draft: Draft) -> None:
+    """Before a card about ``draft``: a draft carried from an earlier run of the thread (reopened from the stack, or
+    "send it") was never shown in this run, and the overlay keeps each run's artifacts apart, so the card would offer
+    Send without showing what it sends (SEND-REOPEN-01). Show it in this run first."""
+    if scope.artifacts.get(draft.id) is None:
+        await scope.publish(draft.id, "email_draft", "drafting", _draft_title(draft), _draft_data(draft, gmail_offered(host, scope)))
+
+
+async def email_connected(host: ToolHost) -> bool:
+    """Whether Swift can send email from its own card: a connector, and for Gmail a stored sign-in."""
+    if host.connector is None:
+        return False
+    check = getattr(host.connector, "connected", None)
+    return True if check is None else bool(await check())
+
+
+def not_connected_text(host: ToolHost) -> str:
+    """What a provider is told when Swift can't send email itself (ADR-012 Q3, amended 2026-12-04)."""
+    how = SIGNIN_HINT if host.connector is not None else f"Set connectors.email to gmail in config.yaml. {SIGNIN_HINT}"
+    return (f"Email isn't connected in Swift, so it can't send this from its own card. Nothing was sent. Tell the "
+            f"owner plainly, with how to connect it (they do this themselves): {how} Then offer Gmail's compose "
+            "window instead: call fill_in_email with this draft_id, and Swift asks the owner first.")
 
 
 async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> ToolResult:
     draft_id = str(args.get("draft_id", "")).strip()
     connector = host.connector
-    if connector is None:
-        return ToolResult(False, "Email isn't connected in Swift (connectors.email in config.yaml). Nothing was sent.")
+    if connector is None or not await email_connected(host):
+        logger.info("send refused: email not connected", connector=connector is not None)
+        return ToolResult(False, not_connected_text(host), expected=True)
 
     def current() -> Draft | None:
         return scope.drafts.get(draft_id)
@@ -466,28 +594,69 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
             f"Email to {names}", {"state": state, "draft_id": draft_id, **extra},
         )
 
-    names = ", ".join(c.name for c in draft.to) if draft else "?"
-    action = Action(
-        tool="send_email",
-        targets=draft.to if draft else (),
-        title=f"Send this email to {names}",
-        detail=f"Subject: {draft.subject}" if draft else "",
-        artifact_id=draft_id if draft else None,
-        digest=digest,
-        perform=perform,
-        validate=validate,
-        on_status=on_status,  # type: ignore[arg-type]
-    )
-    outcome = await host.gateway.execute(scope, action)
+    if draft is not None:
+        await show_draft(host, scope, draft)
+    scope.send_card = draft_id if draft else ""  # Save to contacts and Edit check against it while the card is up
+    # What the provider is told when the owner wrote or edited it on the card (PR #6 review 5): never the content.
+    note, retried = "", False
+    try:
+        while True:
+            draft = current()
+            names = ", ".join(c.name for c in draft.to) if draft else "?"
+            shown = draft.version if draft else 0
+            writing = draft is not None and not draft.body.strip()
+            if writing:
+                assert draft is not None
+                outcome = await _write_card(scope, draft, names)  # "I'll write it": the owner types it on the card
+            else:
+                action = Action(
+                    tool="send_email",
+                    targets=draft.to if draft else (),
+                    title=f"Send this email to {names}",
+                    detail=f"Subject: {draft.subject}" if draft else "",
+                    artifact_id=draft_id if draft else None,
+                    digest=digest,
+                    perform=perform,
+                    validate=validate,
+                    on_status=on_status,  # type: ignore[arg-type]
+                )
+                outcome = await host.gateway.execute(scope, action)
+            # Edited on the card (CAMP2-02): its next version, on a new card that needs its own approval.
+            if outcome.status == "edited":
+                note = (f" (the owner {'wrote' if writing else 'edited'} the subject and message on the card, so it "
+                        "isn't the draft you wrote; don't repeat or describe its words as yours)")
+                continue
+            # A yes that crossed the owner's edit was for the old version, so nothing went (T3): show theirs once (review 6).
+            if outcome.status == "denied" and not retried and (d := current()) is not None and d.version > shown and d.by_owner:
+                retried = True
+                continue
+            break
+    finally:
+        scope.send_card = scope.send_request = ""  # the card is closed: nothing more to save or edit from it
     match outcome.status:
         case "done":
-            return ToolResult(True, f"Sent to {names}.", {"message_id": outcome.receipt})
+            return ToolResult(True, f"Sent to {names}{note}.", {"message_id": outcome.receipt})
         case "rejected":
-            return ToolResult(False, f"{outcome.reason}: the email was NOT sent. Don't retry or try another way; "
+            return ToolResult(False, f"{outcome.reason}{note}: the email was NOT sent. Don't retry or try another way; "
                               "stop and tell the owner it wasn't sent.", expected=True)
         case "revise":
-            return ToolResult(False, revise_text(outcome.reason, "draft_email and then send_email", "sent"),
+            return ToolResult(False, revise_text(outcome.reason, "draft_email and then send_email", "sent") + note,
                               expected=True)
+        case "compose":
+            # "Open in Gmail" on the card: the owner's own choice, so the compose window is filled for this draft.
+            from swift.workflows.desktop_tools import fill_in_email
+
+            d = current()
+            if not gmail_offered(host, scope):  # the card offered no Open in Gmail
+                return ToolResult(False, "The card didn't offer Open in Gmail, so it wasn't opened there, and nothing "
+                                  "was sent.", expected=True)
+            if d is None or d.digest() != outcome.receipt:  # revised while the card was up: not the version shown
+                return ToolResult(False, "The draft changed after the owner saw the card, so it wasn't opened in Gmail "
+                                  "and nothing was sent. Show them the new version with send_email.", expected=True)
+            scope.compose_chosen.add(outcome.receipt)
+            filled = await fill_in_email(host, scope, {"draft_id": draft_id, "app": "gmail"})
+            return replace(filled, text="The owner chose Open in Gmail on the send card, so Swift didn't send it. "
+                           + filled.text + " Don't call send_email for it again.", expected=True)
         case "denied":
             return ToolResult(False, f"Not sent: {outcome.reason}")
         case "unknown":
@@ -495,6 +664,20 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
                               "way; tell the owner to look in their Gmail Sent folder.")
         case _:
             return ToolResult(False, f"Sending failed: {outcome.reason} Don't retry; tell the owner.")
+
+
+async def _write_card(scope: RunScope, draft: Draft, names: str) -> Outcome:
+    """The send card for an empty draft the owner writes themselves (CAMP2-02): it opens with the fields to type in and
+    Send off. Nothing on it can be approved, since there is nothing to send: Done makes the version a new card asks
+    about. A yes to it anyway (voice, Swift's name) or Open in Gmail is no answer: it asks again (PR #6 review 3).
+    The card has no detail, which keeps its title out of the approved list (``Session._swift_confirm``)."""
+    while (decision := await scope.confirm(f"Write your email to {names}", "", "send_email", draft.id)) in ("approve", "compose"):
+        logger.info("write card answered with nothing to send: asking again", decision=decision)
+    if decision in ("edited", "revise"):
+        return Outcome(decision, scope.feedback if decision == "revise" else "")
+    logger.info("write card closed unwritten", decision=decision)
+    return Outcome("rejected", "The owner didn't answer in time" if decision == "no_answer"
+                   else "The owner didn't write it")
 
 
 def revise_text(feedback: str, tool: str, done: str) -> str:
@@ -639,10 +822,32 @@ def _draft_title(draft: Draft) -> str:
     return "Email to " + ", ".join(c.name for c in draft.to)
 
 
-def _draft_data(draft: Draft) -> dict[str, Any]:
+# Open in Gmail is parked until the planned Edge extension replaces the compose-window fill (ADR-012, amended
+# 2026-12-04): the fill failed at body focus again on the real PC (check 489, RA-19). The compose path stays, tested.
+OPEN_IN_GMAIL = False
+
+
+def gmail_offered(host: ToolHost, scope: RunScope) -> bool:
+    """Whether the send card offers Open in Gmail: not while it's parked (``OPEN_IN_GMAIL``); then only when the email
+    app is Gmail (the workflow's ``app`` setting) and the owner's own words don't name Outlook (PR #2 review, finding 5)."""
+    if not OPEN_IN_GMAIL:
+        return False
+    package = host.library.packages.get(scope.grant.workflow) if host.library is not None and scope.grant else None
+    spec = package.settings.get("app") if package is not None else None
+    if spec is not None and str(spec.default).lower() != "gmail":
+        return False
+    return not re.search(r"\boutlook\b", " ".join((scope.said, *scope.answers)), re.IGNORECASE)
+
+
+def _draft_data(draft: Draft, gmail: bool = True) -> dict[str, Any]:
     body = draft.body if len(draft.body) <= SHOWN_BODY else draft.body[:SHOWN_BODY] + "…"
-    to = [{"name": c.name, "email": c.email, **({"said": True} if c.source == SAID else {})} for c in draft.to]
-    return {"to": to, "subject": draft.subject, "body": body}
+    to = [{"name": c.name, "email": c.email, **({"said": True} if c.source in (SAID, EARLIER) else {}),
+           **({"earlier": True} if c.source == EARLIER else {})} for c in draft.to]
+    # "gmail": false: the send card offers no Open in Gmail (cardtext.sendCard). CAMP2-02: "write": an empty draft the
+    # owner writes on the card (it opens to edit, Send off); "editable": false when the card can't show all of it.
+    return {"to": to, "subject": draft.subject, "body": body, **({} if gmail else {"gmail": False}),
+            **({"write": True} if not draft.body.strip() else {}),
+            **({"editable": False} if len(draft.body) > SHOWN_BODY else {})}
 
 
 async def read_workflow(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> ToolResult:
@@ -660,7 +865,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "find_contact",
         "Look up a person in the owner's contacts ('my lecturer', 'Ada'). Returns name and email. "
-        "The only way to get an address Swift will email.",
+        "The only way to get an address Swift will email; an address the owner said or typed comes back as theirs.",
         _obj(["query"], query={"type": "string", "description": "Who, as the owner said it"}),
         "none", find_contact,
     ),
@@ -668,24 +873,30 @@ TOOLS: tuple[ToolSpec, ...] = (
         "draft_email",
         "Write or revise an email draft held by Swift; the owner can see it. Nothing is sent. "
         "Swift adds the greeting (\"Hello Janet,\") and the owner's sign-off and name. "
-        "Pass draft_id to revise an existing draft: what you leave out (to, subject) stays as it was, so a "
-        "correction (\"actually say I'm not coming\") passes only the new message.",
+        "Pass draft_id to revise an existing draft: what you leave out (to, subject, message) stays as it was, so a "
+        "correction (\"actually say I'm not coming\") passes only the new message, and \"change the subject to "
+        "Friday\" only the new subject.",
         _obj(
-            ["message"],
+            [],
             to={"type": "array", "items": {"type": "string"},
                 "description": "Addresses from find_contact, or one the owner said or typed in this request "
                 "(a new draft needs them)"},
             subject={"type": "string", "description": "A short summary of what it's about, e.g. 'Meeting cancelled'; "
                      "never the message or a sentence to the recipient (a new draft needs it)"},
             message={"type": "string", "description": "What the owner says to the recipient, in the first person "
-                     "and their plain voice, in full sentences. Plain text; no greeting, no sign-off."},
+                     "and their plain voice, in full sentences. Plain text; no greeting, no sign-off. "
+                     "A new draft needs it; a revision keeps the old one if left out."},
             draft_id={"type": "string"},
+            write_myself={"type": "boolean", "description": "Only when the owner said they'll write it themselves "
+                          "(\"I'll write it\"): a new draft with just `to`; Swift's send card opens for them to type "
+                          "the subject and message."},
         ),
         "none", draft_email,
     ),
     ToolSpec(
         "send_email",
-        "Send a draft. Swift shows the owner the draft on a confirm card and sends only if they approve.",
+        "Send a draft: the default way to send an email. Swift shows the owner the whole draft on its own send card "
+        "and sends it only if they approve; they can change it there.",
         _obj(["draft_id"], draft_id={"type": "string"}),
         "external", send_email,
     ),
@@ -782,6 +993,11 @@ class ToolHost:
         self.event_titles: set[str] = set()
         self._titles_at = 0.0
         self._titles_task: asyncio.Task[None] | None = None
+
+    def known_contacts(self) -> list[KnownContact]:
+        """The owner's contacts: ``config.yaml``'s, then those saved from a send card (CAMP2-03); config wins."""
+        mine = {k.email.lower() for k in self.contacts}
+        return [*self.contacts, *(KnownContact(a, a) for a in saved_contacts(self.memories) if a not in mine)]
 
     def written_by(self, scope: RunScope) -> WriteReceipt | None:
         """What ``scope``'s request is writing in an app now, else what it wrote last: "show me" brings that app forward."""

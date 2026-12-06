@@ -11,8 +11,10 @@ Owner's principle: **"Swift adapts to the user, not the user to Swift."**
 - **Git:**
   - Work on a branch in a worktree; commit there only. If git has no identity on this PC, commit with
     `git -c user.name=... -c user.email=...` with the identity from `git log -1 --format="%an <%ae>" main` (never guessed) *(foundation decision 14)*.
-  - **Never push.** To move work to another PC, make a `git bundle` of the named branches when the owner asks
-    *(foundation decision 13)*. Merge into `main` only when the owner says so.
+  - **Never push `main`.** Pushing any other branch to `origin` is allowed, so work is backed up and reviewed in a
+    pull request; `main` changes only through a reviewed merge the owner approves *(foundation decision 13, amended
+    2026-12-03)*. Merge into `main` only when the owner says so. A `git bundle` still works for moving branches
+    between PCs.
   - End commit messages with a `Co-Authored-By:` line.
 - **Never enter credentials or sign in for the owner.** Google sign-in is owner-run:
   ```bash

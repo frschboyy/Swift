@@ -21,6 +21,7 @@ mod panes;
 mod placement;
 mod prefs;
 mod theme;
+mod trace;
 mod watchdog;
 mod win;
 
@@ -556,6 +557,20 @@ fn area_at(window: &WebviewWindow, point: Option<(i32, i32)>) -> Option<(placeme
 async fn open_pane(
     app: AppHandle, label: String, kind: String, index: u32, w: f64, h: f64, card: Option<(f64, f64)>,
 ) -> Result<(), String> {
+    trace::line(&format!("rs open_pane {label} {kind} {w}x{h} card={}", card.is_some()));
+    let out = open_pane_now(app, &label, kind, index, w, h, card);
+    match &out {
+        Ok(how) => trace::line(&format!("rs open_pane {label} ok {how}")),
+        Err(e) => trace::line(&format!("rs open_pane {label} err {}", e.split(':').next().unwrap_or(""))),
+    }
+    out.map(|_| ())
+}
+
+/// `open_pane`'s work; Ok says what it did, for overlay.log: "live" (already open), or where it built the window.
+fn open_pane_now(
+    app: AppHandle, label: &str, kind: String, index: u32, w: f64, h: f64, card: Option<(f64, f64)>,
+) -> Result<String, String> {
+    let label = label.to_string();
     let kind = PaneKind::from_id(&kind).ok_or("unknown pane kind")?;
     if !label.starts_with("pane-") || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("bad pane label".into());
@@ -569,7 +584,7 @@ async fn open_pane(
                     let _ = window.set_focus();
                 }
             }
-            return Ok(());
+            return Ok(format!("live registered={registered}"));
         }
         Existing::Stale => {
             // HA-UI-06: the register says open but its window is gone and never said so: forget it, open a new one.
@@ -652,7 +667,8 @@ async fn open_pane(
         // Opened by a hotkey or the tray menu, so Windows lets Swift take the foreground.
         let _ = window.set_focus();
     }
-    Ok(())
+    let a = area;
+    Ok(format!("built at {x},{y} {}x{} area {},{},{}x{} scale {scale}", size.0, size.1, a.x, a.y, a.w, a.h))
 }
 
 /// What `open_pane` finds under a label: a window that is there, a register entry whose window is gone, or nothing.
@@ -667,10 +683,10 @@ fn existing_pane(registered: bool, window: bool) -> Existing {
     }
 }
 
-/// A line for the overlay's log: timings only, from the overlay's own page, never content.
+/// A line for the overlay's log (overlay.log, OC492-03): structure and timings only, from the overlay's own page, never content.
 #[tauri::command]
 async fn log_line(line: String) {
-    eprintln!("[overlay] {}", line.chars().take(120).collect::<String>());
+    trace::line(&line);
 }
 
 /// B9: the watch's Dock button (or the last place reused, D3): beside the card, docked on the orb's edge as an app
@@ -715,6 +731,8 @@ async fn place_watch(app: AppHandle, label: String, place: String) -> Result<(),
 
 #[tauri::command]
 async fn close_pane(app: AppHandle, label: String) -> Result<(), String> {
+    let registered = app.state::<Panes>().0.lock().unwrap().contains_key(&label);
+    trace::line(&format!("rs close_pane {label} registered={registered} window={}", app.get_webview_window(&label).is_some()));
     if let Some(hwnd) = app.state::<AppBars>().0.lock().unwrap().remove(&label) {
         win::appbar_remove(hwnd);
         place_on_main(&app, Place::Smart);  // the orb back out to the edge it had

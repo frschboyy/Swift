@@ -6104,3 +6104,20 @@
     in time: it wasn''t sent." and the worker is told it was not sent. The cancel path is still there for a call under
     the run''s task. Not fixed here: why the Stop reached the run 40 s late on the night (SEND-STOP-03). Owner check
     fix-stop-during-grace-1. A product-rule fix: needs review by another author.'
+- id: SEND-STOP-02
+  title: A Stop after the email had gone said "Cancelled." and parked the run as unfinished; reopened, the worker
+    spent 37 s discovering the email had gone.
+  source: 'owner report, 2026-12-07 01:09 (run 042ab42c, ended cancelled, parked "stopped")'
+  module: src/swift/session.py
+  area: actions
+  severity: high
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'Session._interaction''s stop path always sent ExecResult("cancelled", "Cancelled."), and Session._park
+    parks every cancelled record as "stopped", even when the run''s scope.done already held the sent email. Reproduced
+    by the test below, which fails without the fix.'
+  test: tests/unit/test_stop_in_grace.py::test_a_stop_once_it_has_gone_says_so_and_isn_t_kept_to_pick_up
+  note: 'Fixed 2026-12-07 (claude/fix-stop-during-grace, root): the stop path waits for the executor to stop (by then a
+    send under way has finished or stopped), then reads scope.done. If an email went, it says "Already sent to <names>:
+    stopping can''t undo it." and records sent_before_stop, and _park keeps nothing to pick up.'

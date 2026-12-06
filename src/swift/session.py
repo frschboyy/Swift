@@ -4335,8 +4335,8 @@ class Session:
         """A run stopped, or with a card nobody answered: keep it to pick up later (swift/parked.py)."""
         if self.parked is None or self._request is None or self._run_started is None:
             return
-        if record.get("ended"):
-            return  # ended from the stack: the owner said it's gone
+        if record.get("ended") or record.get("sent_before_stop"):
+            return  # ended from the stack: the owner said it's gone; or what it was for has gone (SEND-STOP-02)
         decisions = [a.get("decision") for a in record["approvals"]]
         if record.get("status") == "cancelled":
             reason = "stopped"

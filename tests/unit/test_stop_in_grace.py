@@ -66,3 +66,24 @@ async def test_a_stop_during_the_countdown_keeps_the_email(stop: str) -> None:
     assert session.tools.connector.sent == []
     await finish_all(session, agent)
 
+
+@pytest.mark.parametrize("stop", ["cancel", "run.stop"])
+async def test_a_stop_once_it_has_gone_says_so_and_isn_t_kept_to_pick_up(stop: str) -> None:
+    """SEND-STOP-02: after the send, a Stop said "Cancelled." and parked the run as unfinished; reopened, a new run
+    spent 37 s finding the email had gone. It says it was sent and can't be undone, and nothing waits in the stack."""
+    from swift.parked import ParkedThreads
+
+    session, out, records, agent, stt = make(SdkLike, parked=ParkedThreads(None))
+    session.tools.gateway.send_grace_s = 0.2
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    run_id = out.last("confirm.request")["run_id"]
+    await session.handle(Message("confirm.reply", {"request_id": out.last("confirm.request")["request_id"], "decision": "approve"}))
+    await asyncio.wait_for(agent.runs[run_id]["tool"], 3)
+    assert len(session.tools.connector.sent) == 1
+    await session.handle(Message(stop, {"run_id": run_id} if stop == "run.stop" else {}))
+    await until(lambda: out.last("result")["status"] == "done")
+    assert out.last("result")["summary"] == "Already sent to Dr Ada Lovelace: stopping can't undo it."
+    await until(lambda: records)
+    assert "parked" not in records[-1] and session.parked.get(records[-1]["thread"]) is None
+    await finish_all(session, agent)

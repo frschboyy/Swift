@@ -25,9 +25,21 @@ def line(words: str | None, short: Any) -> str:
 
 
 async def worker(session: Any, run: Any, record: dict[str, Any], executor: Any, run_id: str, said: str) -> None:
-    """A stopped request's worker is stopped first, then the card says ``said``."""
+    """A stopped request's worker is stopped first, so a send it had under way has finished or stopped, then the card
+    says what happened: ``said``, or that the email had already gone (SEND-STOP-02)."""
     await executor.cancel(run_id)
-    await session._send_result(run_id, ExecResult("cancelled", said), session._agent())
+    gone = None if record.get("paused") else sent_before(run.scope, record)
+    result = ExecResult("done", gone) if gone else ExecResult("cancelled", said)
+    await session._send_result(run_id, result, session._agent())
+
+
+def sent_before(scope: Any, record: dict[str, Any]) -> str | None:
+    """An email the run sent before the stop came: what to say, and the run isn't kept to pick up (Session._park)."""
+    gone = [title for tool, title in (scope.done if scope is not None else ()) if tool == "send_email"]
+    if not gone:
+        return None
+    record["sent_before_stop"] = True
+    return f"Already sent to {gone[-1].removeprefix('Send this email to ')}: stopping can't undo it."  # send_email's title
 
 
 async def at_rest(session: Any, action: str) -> bool:

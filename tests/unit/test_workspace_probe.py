@@ -22,10 +22,14 @@ def test_recorded_on_this_pc_a_full_screen_chromium_app_is_immersive_not_sharing
 
 
 def test_owner_run_full_screen_films_read_immersive_not_sharing() -> None:
-    # Owner run 14:41:34, 14:46:31, 14:54:48: flags=near_full,audio quns=2, idle 1-43 s. They read Sharing.
+    # Owner run 14:41:34, 14:46:31, 14:54:48: flags=near_full,audio quns=2, idle 1-43 s. They read Sharing. They were
+    # never `fullscreen` only because of the IsZoomed test, since fixed: the re-run's film read `fullscreen` (15:32:16).
     for idle in (1, 7, 43):
-        r = R(idle_s=idle, near_full=True, audio=True, busy=True, presenting=probe.presenting(2))
-        assert classify(r) == (probe.IMMERSIVE, ["busy", "near_full", "audio"])
+        r = R(idle_s=idle, fullscreen=True, near_full=True, audio=True, busy=True, presenting=probe.presenting(2))
+        assert classify(r) == (probe.IMMERSIVE, ["fullscreen"])
+    # As logged (no `fullscreen`), BUSY isn't trusted (CAMP2-04): only 20 s without input makes it Immersive.
+    assert classify(R(idle_s=7, near_full=True, audio=True, busy=True)) == (probe.WORKING, ["typing"])
+    assert classify(R(idle_s=43, near_full=True, audio=True, busy=True))[0] == probe.IMMERSIVE
 
 
 def test_owner_run_a_busy_blink_while_typing_stays_working() -> None:
@@ -63,8 +67,10 @@ def test_owner_rerun_full_screen_store_game_reads_immersive_while_played() -> No
     assert classify(as_logged) == (probe.WORKING, ["typing"])
     # Measured on the app's largest window, it covers the monitor: full screen beats typing.
     assert classify(R(idle_s=0, fullscreen=True, audio=True, busy=True)) == (probe.IMMERSIVE, ["fullscreen"])
-    # Near-full with Windows' full-screen state beats typing too.
-    assert classify(R(idle_s=0, near_full=True, audio=True, busy=probe.busy(7))) == (probe.IMMERSIVE, ["busy", "near_full", "audio"])
+    # Near-full (a maximised game) with Windows' full-screen state no longer beats typing (CAMP2-04: BUSY and APP go
+    # stale), with or without sound.
+    assert classify(R(idle_s=0, near_full=True, busy=probe.busy(7))) == (probe.WORKING, ["typing"])
+    assert classify(R(idle_s=0, near_full=True, audio=True, busy=probe.busy(2))) == (probe.WORKING, ["typing"])
 
 
 def test_busy_and_app_mean_a_full_screen_app() -> None:
@@ -153,3 +159,11 @@ def test_a_stale_busy_does_not_make_a_silent_window_immersive() -> None:
     assert classify(R(idle_s=13.3, near_full=True, busy=probe.busy(2))) == (probe.WORKING, ["typing"])
     # Re-read on the same PC while fixing it: the Claude app maximised with a title bar, quns 2, 108 s idle.
     assert classify(R(idle_s=108, near_full=True, busy=True)) == (None, ["between"])
+
+
+def test_a_stale_busy_does_not_hold_a_chromium_window_with_an_open_stream_while_typed_in() -> None:
+    # PR #8 review: BUSY stuck at 2, Chrome maximised with a paused or background tab (its audio service keeps a stream
+    # open: audio_match=tree), the owner typing. Only 20 s without input makes a near-full window with sound Immersive.
+    assert classify(R(idle_s=0, near_full=True, audio=True, busy=True)) == (probe.WORKING, ["typing"])
+    assert classify(R(idle_s=20, near_full=True, audio=True, busy=True)) == (probe.IMMERSIVE,
+                                                                             ["near_full", "audio", "no_input_20s"])

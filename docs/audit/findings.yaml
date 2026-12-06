@@ -5942,7 +5942,10 @@
   test: overlay/tests/panes.test.ts::"main.ts closes the edit pane when its run ends, and keys it by run"
   note: 'Fixed 2026-12-06 (claude/fix-edit-reopen-ace270, root fix): the pane''s draft key is run/artifact
     (panes.editDraft), followEdit uses panes.editFollows, and a result or error for its run closes it and drops its
-    kept text (closeEdit). A held card (presence.watching) is display:none and the stack is hidden while holding, so
+    kept text (closeEdit). PR #9 review 1: a run that ends behind the card in front sends no result, only its row,
+    so an ended row closes it too (panes.editRowEnded); a reconnect closes it, keeping its text. Not changed (review 4):
+    the overlay''s artifacts map is still keyed by the bare artifact id, harmless today since a run publishes its draft
+    before it asks. A held card (presence.watching) is display:none and the stack is hidden while holding, so
     its Edit can''t be clicked at all; the pill says why ("Holding n while you watch"). Re-run check 492 twice in a row.'
 - id: OC492-02
   title: A filler word heard while Swift's send card waited ("Mm-hmm.") was taken as a change to the email, ending the
@@ -5956,7 +5959,7 @@
   confidence: confirmed
   evidence: 'session.py _confirm_voice: any heard text that isn''t a question or a new request goes to _revise on
     Swift''s own card, however short; the interaction log has heard ["Mm-hmm."] for that card. Whether the hotkey was
-    held is not recorded.'
+    held is not recorded. Until it is fixed, a card that ends on a heard word makes check 492 inconclusive, not failed.'
   test: null
   note: Not fixed here (out of scope for the edit pane fix). Needs a speech-gate change; a backchannel word
     probably should get the "Heard ..." hint, not a revise.

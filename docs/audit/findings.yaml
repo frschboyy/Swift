@@ -6076,3 +6076,29 @@
     card''s own approval. The seam replay now keeps artifacts per run, as main.ts does; it shared them across runs, which
     hid this. Not fixed here: a carried calendar event (RunScope.events) may have the same gap on its card; unchecked.
     Owner check 494. A product-rule fix: needs review by another author.'
+- id: WAKE-DEBUG-01
+  title: After a bare "hey Swift", Swift kept listening after the owner stopped talking, until he pressed the hotkey
+    or the 60 s limit; only in debug mode, where his Swift has run since 2026-12-05 16:55.
+  source: 'owner report, 2026-12-07 ("keeps listening after I finish talking", wake phrase only)'
+  module: src/swift/backend/__main__.py, src/swift/speech.py
+  area: speech
+  severity: high
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'swift.log: every backend since 2026-12-05 16:55 started with debug=True and speech device=''fake''. Every
+    bare wake capture on those backends ran 26.8 s, 31.0 s and 60.0 s (the limit). The first two ended only when he
+    pressed the hotkey ("ptt while recording: the recording goes on"); the 26.8 s one had about 14 s of silence at
+    -50 to -60 dBFS at its end. Every bare wake capture on the debug=False backends of 2026-12-03 and -04 ended by
+    itself, 1.5 to 3 s after his last speech. Replaying those clips through NoiseGate releases the 26.8 s one at
+    3.8 s. Cause: in debug mode _make_speaker used FakeSpeaker, a test double that stays "speaking" until a test calls
+    finish(). It said the greeting "Hello" to the bare wake phrase and never finished, so speaker.recently() stayed
+    True. _capture_voice treats every level as Swift''s own hello still in the room while nothing has been heard
+    from the owner (greeted, last_speech None), so it never heard him start or stop. The hotkey path ends on key
+    release and never greets, so it was not affected. Reproduced by the test below, which times out without the fix.'
+  test: tests/unit/test_wake_debug_voice.py::test_a_bare_wake_phrase_in_debug_mode_ends_when_the_owner_stops
+  note: 'Fixed 2026-12-07 (claude/fix-wake-endless-listen, root fix): debug mode uses DebugSpeaker, which records
+    what it would say like FakeSpeaker and is done at once (finish() on the loop), so speaking ends and speech_done
+    runs. Tests keep FakeSpeaker. The same stuck "speaking" also kept _may_record_answer false (answers not
+    recorded by voice) and the next bare wake phrase without a greeting in debug mode; those follow from the same
+    cause and are fixed with it, but were not checked separately. Owner check fix-wake-endless-listen-1.'

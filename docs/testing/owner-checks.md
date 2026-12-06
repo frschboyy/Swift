@@ -3724,3 +3724,16 @@ About 2 minutes. Nothing is sent: you stop the first send in time and reject the
 You should see: in step 2, "You stopped it in time: it wasn't sent", and the request waits in the stack. In step 3,
 the card that comes up is the email's own send card: the To line, the subject and the whole message, with **Edit**
 and **Send**, exactly as before. It is never a card with Send and no email on it. Nothing is sent.
+
+### A bare "hey Swift" stops listening when you stop (claude/fix-wake-endless-listen, 2026-12-07)
+
+About 2 minutes, with Swift in debug mode, as you've been running it since 2026-12-05. Nothing is sent or changed.
+
+<a id="check-fix-wake-endless-listen-1"></a>**Check fix-wake-endless-listen-1. After "hey Swift", Swift stops listening by itself**
+1. Say "Hey Swift", stop, and wait for Swift to show it's listening.
+2. Say "what time is it", then stay quiet. Don't touch the hotkey.
+3. Do steps 1 and 2 again, right away.
+
+You should see: each time, Swift stops listening by itself within about 2 seconds of your last word and answers
+with the time. It never keeps listening until you press the hotkey.
+

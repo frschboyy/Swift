@@ -547,9 +547,10 @@ window.addEventListener("blur", () => {
 
 void listen<{ label: string; view: PaneView }>("pane", ({ payload }) => {
   if (payload.label !== label) return;  // events reach every window: only ours
+  if (!view) void invoke("log_line", { line: `pane ${label} first view ${payload.view.kind} after ${Math.round(performance.now())} ms` }).catch(() => {});
   view = payload.view;
   draw();
-});
+}).then(() => askForView());
 
 // The owner resized the workspace by hand: the main window remembers the width for the next Expand.
 let resized = 0;
@@ -566,5 +567,12 @@ window.setInterval(() => {
   if (node) node.textContent = V.elapsed(view.startedMs);
 }, 1000);
 
-// The main window sends what to show once this window is listening.
-act("ready");
+/** OC492-04: the main window sends what to show in reply to "ready", so this asks only once the "pane" listener above
+ * is registered (asked before, the reply could reach no listener and was never sent again: Edit, Cancel, Edit showed
+ * an empty pane), and asks again while no view has come. */
+function askForView(tries = 0): void {
+  if (view) return;
+  if (tries > 0) void invoke("log_line", { line: `pane ${label} no view after ready: asking again (${tries})` }).catch(() => {});
+  act("ready");
+  if (tries < 5) window.setTimeout(() => askForView(tries + 1), 1000);
+}

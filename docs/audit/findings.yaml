@@ -6075,4 +6075,4 @@
     hasn''t shown is published in it (tools.show_draft), so the card shows the whole email and Edit, and Send needs this
     card''s own approval. The seam replay now keeps artifacts per run, as main.ts does; it shared them across runs, which
     hid this. Not fixed here: a carried calendar event (RunScope.events) may have the same gap on its card; unchecked.
-    Owner check fix-parked-send-reopen-1. A product-rule fix: needs review by another author.'
+    Owner check 494. A product-rule fix: needs review by another author.'

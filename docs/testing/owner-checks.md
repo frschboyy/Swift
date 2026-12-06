@@ -3715,7 +3715,7 @@ kept"). After Done, a new send card shows your subject and message, with Send av
 
 About 2 minutes. Nothing is sent: you stop the first send in time and reject the second card.
 
-<a id="check-fix-parked-send-reopen-1"></a>**Check fix-parked-send-reopen-1. The reopened send card shows the whole email**
+<a id="check-494"></a>**Check 494. The reopened send card shows the whole email**
 1. Type: "email test@example.com that this is a test".
 2. On the send card, click **Send**. While it says "Sending in 5 seconds", click **Cancel** (or press Esc).
 3. Open the request from the stack.

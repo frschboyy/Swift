@@ -1069,6 +1069,7 @@ class ToolHost:
 
     def close(self, scope: RunScope) -> None:
         scope.closed = True
+        scope.stopped.set()
         if scope in self.scopes:
             self.scopes.remove(scope)
         for run_id in [r for r, s in self._bound.items() if s is scope]:

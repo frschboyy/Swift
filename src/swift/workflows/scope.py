@@ -11,6 +11,7 @@ capabilities its manifest declares. The tool host refuses every other tool.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import itertools
 import json
@@ -94,6 +95,9 @@ class RunScope:
     sent: set[str] = field(default_factory=set)
     ids: itertools.count[int] = field(default_factory=lambda: itertools.count(1))
     closed: bool = False
+    # Set the moment the owner stops this run (any Stop, Esc, a spoken "stop"): the gateway's send countdown waits
+    # on it, because a cancel of the run doesn't reach a tool call the agent SDK runs in its own task (SEND-STOP-01).
+    stopped: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
     # What the owner said to change on the last confirm card answered "revise".
     feedback: str = ""
     # The digests of draft versions the owner chose to open in Gmail's compose window ("Open in Gmail" on the send

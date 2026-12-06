@@ -149,7 +149,7 @@ from loguru import logger
 from swift import background, calls, captions, card_edit, clock, folders, frames, held_answer, identity, intake, memory, onscreen, recent, refused, retrying, saved_contacts, seen, stops, threadrun, timers
 from swift import suggest  # P2: the tools a request's words suggest, a note only
 from swift.answer_window import AnswerWindow
-from swift.cleanup import in_turn, to_the_end  # a stop's clean-up runs to its end, even if stopped again meanwhile
+from swift.cleanup import to_the_end  # a stop's clean-up runs to its end, even if stopped again meanwhile
 from swift.attention import Attention, wait_answer
 from swift.audio.recorder import MAX_SECONDS, SAMPLE_RATE, MicError, Recorder, save_wav
 from swift.connectors.base import ConnectorError
@@ -2943,11 +2943,11 @@ class Session:
                 self._remember(record, decision.text, result)
         except asyncio.CancelledError:
             record["status"] = "cancelled"
+            if run.scope is not None: run.scope.stopped.set()  # first: a send counting down stops now, in whatever task (SEND-STOP-01)
             if self._active is not None:
                 self._last_exchange = None
                 active_executor, run_id = self._active
-                said = ExecResult("cancelled", PAUSED_HINT if record.get("paused") else "Cancelled.")
-                await to_the_end(in_turn(active_executor.cancel(run_id), self._send_result(run_id, said, self._agent())))
+                await to_the_end(stops.worker(self, run, record, active_executor, run_id, PAUSED_HINT if record.get("paused") else "Cancelled."))
             elif run.said_stop:  # stopped before it started (F6): a Stopped card, never a silent idle
                 await to_the_end(self._send_result(f"local-{next(self._local_ids)}", ExecResult("cancelled", stops.line(record.get("transcript"), _short_title))))
             else:

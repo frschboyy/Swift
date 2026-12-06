@@ -6076,3 +6076,31 @@
     card''s own approval. The seam replay now keeps artifacts per run, as main.ts does; it shared them across runs, which
     hid this. Not fixed here: a carried calendar event (RunScope.events) may have the same gap on its card; unchecked.
     Owner check 494. A product-rule fix: needs review by another author.'
+- id: SEND-STOP-01
+  title: A Stop during "Sending in 5 seconds" didn't keep the email; it went at the end of the countdown.
+  source: 'owner report, 2026-12-07 01:09 (run 042ab42c, journal DONE at 01:09:15.518)'
+  module: src/swift/security/gateway.py, src/swift/session.py, src/swift/workflows/scope.py
+  area: actions
+  severity: critical
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'The gateway''s countdown (X-08) could be stopped only by a CancelledError reaching
+    asyncio.sleep(send_grace_s). With Claude Code, Swift''s tool call doesn''t run under the run''s task: the agent SDK
+    runs each control request in a detached task (claude_agent_sdk _internal/query.py spawn_task, spawn_detached), and
+    the in-process MCP server runs the tool in its own task (sdk_mcp_bridge.py). Session.cancel and _stop_run cancel the
+    run''s task; that reaches the countdown only at the end of ClaudeCodeExecutor.cancel, through the CLI kill and the
+    SDK''s disconnect, which cancels the MCP server''s handlers. So anything that delays or misses that chain lets the
+    countdown run out and the email go. On the night the journal has PENDING 01:09:10.079, DONE 01:09:15.518 and no
+    CANCELLED, and the run ended (cancelled, parked "stopped") at 01:09:55.2: the Stop reached the run about 40 s after
+    the email had gone. Two stops earlier the same evening (20:19, 21:26) went through the same SDK chain and journaled
+    CANCELLED within 3 s. Reproduced by the test below (a fake worker that runs send_email in its own task, as the SDK
+    does): the overlay''s own cancel and run.stop messages left the email sent before the fix.'
+  test: tests/unit/test_stop_in_grace.py::test_a_stop_during_the_countdown_keeps_the_email
+  note: 'Fixed 2026-12-07 (claude/fix-stop-during-grace, root fix for the gateway): each run''s RunScope has a
+    stopped event. The session sets it first thing when the run''s task is stopped (Esc, either Stop, a spoken "stop",
+    pause, quitting), and ToolHost.close sets it too. The countdown waits on it, so the stop takes effect at once
+    whatever task the tool call runs in. The journal records CANCELLED stopped_in_time, the card says "You stopped it
+    in time: it wasn''t sent." and the worker is told it was not sent. The cancel path is still there for a call under
+    the run''s task. Not fixed here: why the Stop reached the run 40 s late on the night (SEND-STOP-03). Owner check
+    fix-stop-during-grace-1. A product-rule fix: needs review by another author.'

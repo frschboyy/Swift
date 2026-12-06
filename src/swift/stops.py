@@ -13,6 +13,7 @@ import contextlib
 from typing import Any
 
 from swift import clock
+from swift.executors.base import ExecResult
 
 # How long after a Stopped card a "stop" with nothing running brings it back instead of clearing it.
 KEEP_S = 10.0
@@ -21,6 +22,12 @@ KEEP_S = 10.0
 def line(words: str | None, short: Any) -> str:
     """The Stopped card's words: the request's, if they were heard."""
     return f"Stopped “{short(words)}”." if words else "Stopped. Nothing was sent."
+
+
+async def worker(session: Any, run: Any, record: dict[str, Any], executor: Any, run_id: str, said: str) -> None:
+    """A stopped request's worker is stopped first, then the card says ``said``."""
+    await executor.cancel(run_id)
+    await session._send_result(run_id, ExecResult("cancelled", said), session._agent())
 
 
 async def at_rest(session: Any, action: str) -> bool:

@@ -6014,3 +6014,41 @@
     (not a root fix): Edit with the box believed open checks pane_labels and reopens a lost window, and sweepPanes
     (every 3 s) forgets lost windows too (PaneSync.lost). Next: re-run check 492 and read overlay.log; the first line
     to look for is "openEdit". The root cause stays open until the trace shows it.'
+- id: OC492-04
+  title: 'Edit, then Cancel (or Esc) in the edit pane, then Edit again opened an empty pane, and every later Edit did
+    nothing.'
+  source: owner repro with overlay.log, 2026-12-06 16:30-16:31 UTC (request swift:4, draft cc-1/draft-2)
+  module: overlay/src/pane.ts, overlay/src/main.ts
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: suspected
+  evidence: 'overlay.log: the reopened pane was built and sent "ready", and main sent its view in reply, but the pane
+    never logged drawing it (the first open did, 7 ms after ready). The window was there, so the OC492-03 check said
+    "there" and changed nothing; a later Edit set the same view, the diff found no change, and nothing was sent again.
+    The pane page announced "ready" before its "pane" listener was registered (void listen(...) then act("ready")), so
+    the reply could reach no listener, and nothing ever sent the view again. Tauri itself (2.12.5 listener.rs,
+    manager on_window_close) delivers to a page that reuses a label once its listener is registered; the old window
+    was gone (open_pane built a new one). That the reply beat the listener on the PC is inferred, not seen: the new
+    trace lines say so next time ("first view", "no view after ready: asking again"). Esc in the edit pane sends the
+    same edit-close as Cancel, so it had the same problem.'
+  test: 'overlay/tests/panes.test.ts::"OC492-04: a pane asks for its view only once it listens for it, and asks again until one comes"'
+  note: 'Fixed 2026-12-06 (claude/edit-cancel-reopen, root fix for the ordering, plus a safeguard): the pane asks for
+    its view only after its listener is registered, and asks again each second (5 times) while none has come; Edit on
+    a box believed open and there sends its view again. Trace: the pane''s first view, each ask again, and what main
+    did on ready.'
+- id: OC492-05
+  title: The pane sweep (strays and lost windows, every 3 s) never ran while anything waited in the stack.
+  source: 'owner repro with overlay.log, 2026-12-06 ("panes sweep skipped: busy" every 3 s for minutes)'
+  module: overlay/src/main.ts
+  area: screen
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'The once-a-second tick called syncPanes() for the stack''s glow and then, in the same tick, sweepPanes().
+    PaneSync.sync sets running at once and clears it only after its microtasks, so sweepPanes always saw busy and
+    returned while the stack had items. Strays and lost windows (OC492-03) were then never swept.'
+  test: 'overlay/tests/panes.test.ts::"OC492-05: the once-a-second tick sweeps before it syncs the stack, so the sweep isn''t always busy"'
+  note: 'Fixed 2026-12-06 (claude/edit-cancel-reopen, root fix) by sweeping before the stack''s sync in the tick.'

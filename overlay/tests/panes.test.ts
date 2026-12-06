@@ -217,6 +217,42 @@ test("OC492-03 (cause b): an open_pane that never settles holds every later sync
   assert.equal(lines.filter((l) => l === "sync busy: queued").length, 1);
 });
 
+// ---- OC492-04: Edit, Cancel, Edit showed an empty edit pane, and every later Edit did nothing -------------
+
+const paneSrc = readFileSync(new URL("../src/pane.ts", import.meta.url), "utf8");
+const mainSrc = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+
+test("OC492-04: a pane asks for its view only once it listens for it, and asks again until one comes", () => {
+  // "ready" before the listener was registered: the view sent in reply could arrive at no listener, and was never sent again.
+  assert.doesNotMatch(paneSrc, /^act\("ready"\);/m, "a bare ready at load races the pane listener");
+  assert.match(paneSrc, /listen<\{ label: string; view: PaneView \}>\("pane"[^]*?\}\)\.then\(\(\) => askForView\(\)\)/);
+  const ask = paneSrc.match(/function askForView\([^]*?\n\}/)?.[0] ?? "";
+  assert.match(ask, /act\("ready"/);
+  assert.match(ask, /if \(view\) return/, "it stops once a view came");
+  assert.match(ask, /setTimeout\(/, "and asks again otherwise");
+});
+
+test("OC492-04: Edit on a box believed open sends its view again, even when nothing changed", () => {
+  const open = mainSrc.match(/function openEdit\([^]*?\n\}/)?.[0] ?? "";
+  assert.match(open, /there[^]*sendPane\(label/, "a repeated Edit re-sends the view to the window that's there");
+});
+
+// ---- OC492-05: the sweep never ran while anything waited in the stack --------------------------------------
+
+test("OC492-05: a sync is busy until its microtasks run, even with nothing to open", async () => {
+  const sync = new PaneSync({ open: async () => {}, close: () => {}, send: () => {} }, () => []);
+  void sync.sync();
+  assert.ok(sync.busy, "a sweep checked right after a sync, in the same tick, is always skipped");
+  await tick();
+  assert.ok(!sync.busy);
+});
+
+test("OC492-05: the once-a-second tick sweeps before it syncs the stack, so the sweep isn't always busy", () => {
+  const sweep = mainSrc.indexOf("if (++sweepTick % 3 === 0) void sweepPanes();");
+  const stackSync = mainSrc.indexOf("if (paneWindows && stack.items.length) void syncPanes();");
+  assert.ok(sweep > 0 && stackSync > 0 && sweep < stackSync);
+});
+
 // ---- the stack and the text box are panes too ------------------------------------------------
 
 test("the stack is a pane while something waits; the text box while it's open", () => {

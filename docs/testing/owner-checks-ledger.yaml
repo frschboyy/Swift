@@ -40,7 +40,7 @@ areas:
   approval:
     rule: approving hands-free needs Swift's name; a bare "yes" only for Swift's own question on screen
     paths: [src/swift/security/*, src/swift/restated.py, src/swift/intake.py, overlay/src/answer.ts, overlay/src/cardtext.ts]
-    checks: [4-8, 14, 21, 22, 34-37, 54, 57, 68, 122, 128-131, 138, 139, 156-158, 163, 164, 166, 172, 182-184, 195, 199, 215, 218, 263, 264, 300-302, 304, 385, 390, 391, 392, 393, 430, 468]
+    checks: [4-8, 14, 21, 22, 34-37, 54, 57, 68, 122, 128-131, 138, 139, 156-158, 163, 164, 166, 172, 182-184, 195, 199, 215, 218, 263, 264, 300-302, 304, 385, 390, 391, 392, 393, 430, 468, 485, 486, 488, 489]
   typing:
     rule: typing never approves
     paths: [overlay/src/entry.ts, overlay/src/keyed.ts, src/swift/intake.py]
@@ -51,7 +51,7 @@ areas:
   email:
     rule: recipients only from contacts, find_contact, or an address in the owner's own words, marked on the card
     paths: [src/swift/connectors/gmail.py, src/swift/workflows/names.py, src/swift/workflows/tools.py, src/swift/workflows/library/email-draft/*, overlay/src/cardtext.ts]
-    checks: [37, 40-42, 49, 104, 135, 141, 182, 214, 215, 240, 350, 380, 381, 395]
+    checks: [37, 40-42, 49, 104, 135, 141, 182, 214, 215, 240, 350, 380, 381, 395, 486, 487, 488, 489, 490, 491, 492, 493, fix-parked-send-reopen-1]
   system:
     paths: [src/swift/system/*, src/swift/workflows/system_tools.py]
     checks: [53, 61, 71, 77, 78, 100-102, 105, 106, 124, 128-134, 142-144, 147, 150, 156-158, 160, 161, 201, 202, 204-206, 209, 211, 212, 235, 239, 243, 262, 303, 304, 386, 374, 393, 466, 467, 468, 469, 471, 470]
@@ -76,8 +76,8 @@ areas:
     checks: [15, 16, 106, 131, 167, 175, 197, 198, 205, 207, 210, 212, 388, 460, 461, 462, 463, 464, 465, 459, 476]
   presence:
     rule: no hands-free listening while locked
-    paths: [src/swift/presence.py, src/swift/lifecycle.py]
-    checks: [12-14, 61, 66, 139, 220, 232, 241]
+    paths: [src/swift/presence.py, src/swift/lifecycle.py, src/swift/onscreen.py]
+    checks: [12-14, 61, 66, 139, 220, 232, 241, 485]
   screen:
     paths: [overlay/src/presenter.ts, overlay/src/ipc.ts, overlay/src/protocol.ts, src/swift/ipc/*, src/swift/drawn.py]
     checks: [54, 146-149, 165, 171, 180, 181, 263, 270, 271, 300]
@@ -89,7 +89,7 @@ areas:
     checks: [400, 402, 403, 404, 405, 406, 407, 408]
   halo:
     paths: [overlay/src/dress.ts, overlay/src/geometry.ts, overlay/src/styles.css, overlay/src/views.ts, overlay/src/pane.ts, overlay/src/ready.ts, overlay/src/shuffle.ts, overlay/src/times.ts, overlay/src/timers.ts, src/swift/timers.py, src/swift/captions.py, src/swift/recent.py, src/swift/kept_answers.py, src/swift/clear_answers.py, overlay/src/display.ts]
-    checks: [477, 478, 479, 216-221, 417, 418, 419, 420, 421, 432, 433, 434, 435, 436, 437, 438, 439, 440, 424, 425, 426, 427, 428, 445, 457]
+    checks: [477, 478, 484, 479, 216-221, 417, 418, 419, 420, 421, 432, 433, 434, 435, 436, 437, 438, 439, 440, 424, 425, 426, 427, 428, 445, 457]
   explore:
     rule: Halo's Explore ideas are off until the owner turns each on in config.yaml; none takes focus
     paths: [overlay/src/glance.ts, src/swift/next_meeting.py, overlay/src/learn.ts, overlay/src-tauri/src/follow.rs, src/swift/hints.py, src/swift/settings.py]
@@ -136,8 +136,8 @@ areas:
     checks: [52, 62, 213, 255, 330, 353, 370, 371, 405, 406]
   memory:
     rule: memory is written only from the owner's words or an approved card, never from what a worker read
-    paths: [src/swift/memory.py]
-    checks: [290-293, 330]
+    paths: [src/swift/memory.py, src/swift/saved_contacts.py]
+    checks: [290-293, 330, 491]
   signin:
     paths: [src/swift/signin.py, src/swift/executors/signin.py, src/swift/connectors/google.py]
     checks: [120-122, 155]
@@ -160,6 +160,8 @@ areas:
     checks: [446, 447, 448]
 
 focus:
+  - checks: [393]
+    why: FD-01 (2026-12-04), the hotkey held on Swift's own question now answers it (decision 3); failed on the real PC 2026-12-03, fixed with fakes only
   - checks: [380-389]
     why: the end-to-end QA pass of main (2026-11-14) drove these flows in the dev harness with fakes; Chrome, Task Manager, the wake word, 150% scaling and pane windows only show on the real PC
   - checks: [370, 371]
@@ -436,3 +438,197 @@ runs:
   evidence: 120-20261130-0846.txt
   checks:
     PASS: ['120']
+- date: 2026-12-03 07:32
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  window: 2026-12-03 07:32 to 07:38
+  evidence: 310-20261203-0732.txt
+  note: 'First run (Claude app in front) worked: Edge opened and Gmail''s draft was filled in. All 3 tries from another Edge tab failed: the email was drafted but Gmail''s compose window didn''t open, so nothing was filled in or sent (log: gmail_not_loaded at 07:35, 07:36, 07:38; also fails check 252''s report line). The Notepad step wasn''t run exactly.'
+  checks:
+    FAIL: ['310']
+- date: 2026-12-03 16:36
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  window: 2026-12-03 16:36 to 16:39
+  evidence: 1-20261203-1636.txt
+  checks:
+    PASS: ['1']
+- date: 2026-12-03 16:45
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'The follow-up was understood and answered on the same card, but the time answer was missing both times: no dim line above the date. Also, background noise was taken as a follow-up (''Mm yeah'', 16:43:21) and ended as an error.'
+  checks:
+    FAIL: ['2']
+- date: 2026-12-03 16:47
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['44']
+- date: 2026-12-03 16:50
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: [16b]
+- date: 2026-12-03 17:01
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Saving the mumbled clip and giving it words from the repeat worked. But a less heavy mumble wasn''t caught: Swift took what it misheard to the agent instead of saying it didn''t hear me (it took several tries to get ''I didn''t catch that'').'
+  checks:
+    ROUGH: ['112']
+- date: 2026-12-03 17:02
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['71']
+- date: 2026-12-03 17:04
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Owner saw the question and answered it; the report logged NOT SEEN (0 questions).
+  checks:
+    PASS: ['100']
+- date: 2026-12-03 17:08
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Held the hotkey and said ''yes'' on ''Turn off Wi-Fi?'': it opened another card saying there''s nothing waiting for approval, instead of approving. The Wi-Fi question was still there and I clicked No. Same as finding FD-01.'
+  checks:
+    FAIL: ['393']
+- date: 2026-12-03 17:14
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['19']
+- date: 2026-12-03 17:15
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['17']
+- date: 2026-12-03 17:17
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Calendar looked up with no approval card (report PASS). The owner's calendar had nothing on it for the day.
+  checks:
+    PASS: ['29']
+- date: 2026-12-03 17:19
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['4']
+- date: 2026-12-03 22:32
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['34']
+- date: 2026-12-03 22:48
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Removal rejected, then approved. Several mishearings along the way; the owner puts the retries down to save_audio having been false, and has turned it back on.
+  checks:
+    PASS: ['36']
+- date: 2026-12-03 22:58
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: Undo of a sent email was correctly refused. But the first compose was very slow and didn't fill (gmail_not_loaded after 25 s), and a second one opened. There was no Approve button until I said 'just send it'; the check's step 1 looks out of date. If I move the mouse while Swift is composing, the compose fails, which is a big limitation.
+  checks:
+    ROUGH: ['37']
+- date: 2026-12-03 23:05
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Spoken, the address was heard as ''test at example.com'' and refused: Swift treated it as a contact name and said it isn''t in my contacts and the address has to be in the same request. I had to type test@example.com; then the compose was correct and ''just send it'' opened the card, which I rejected. I didn''t see the To line or its ''(from your words, not in your contacts)'' mark on the card.'
+  checks:
+    FAIL: ['395']
+- date: 2026-12-03 23:07
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['12']
+- date: 2026-12-03 23:09
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Owner: it answered right away. Report FAIL overridden by the owner: unlock to listening was 4327 ms (limit 2000); first wake after unlock transcribed in 1021 ms. No ''what time is it'' appears in the requests since 23:03.'
+  checks:
+    PASS: ['13']
+- date: 2026-12-03 23:14
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['61']
+- date: 2026-12-03 23:20
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  note: 'Inconclusive: Swift didn''t react to the hotkey pressed right after Win + L (Windows kept the key), so the held ''yes'' couldn''t be tried.'
+  checks:
+    BLOCKED: ['485']
+- date: 2026-12-03 23:31
+  commit: ca6e7542
+  source: owner
+  campaign: campaign-1
+  checks:
+    PASS: ['484']
+- date: 2026-12-04 02:34
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 02:34 to 02:52
+  evidence: 486-20261204-0234.txt
+  checks:
+    PASS: ['486']
+- date: 2026-12-04 03:01
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  note: The long email reads to the end, but there's no way to edit the draft directly on the card.
+  checks:
+    ROUGH: ['487']
+- date: 2026-12-04 03:01
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 03:01 to 03:04
+  evidence: 488-20261204-0301.txt
+  checks:
+    PASS: ['488']
+- date: 2026-12-04 03:04
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 03:04 to 03:23
+  evidence: 489-20261204-0304.txt
+  note: Open in Gmail didn't fill the compose window, with the mouse untouched. The log shows the cursor couldn't be placed in the message body (gmail_focus_body, RA-19). Swift sent nothing and said it couldn't fill the window.
+  checks:
+    FAIL: ['489']
+- date: 2026-12-04 03:24
+  commit: 01bcdcb1
+  source: owner
+  campaign: campaign-2
+  window: 2026-12-04 03:24 to 03:27
+  evidence: 490-20261204-0324.txt
+  note: 'Typed an email to an address not in contacts: no send card. Swift said it only accepts addresses from contacts or people already emailed and drafted nothing, even after being told it was an exact address. Expected the card with the address marked as from the owner''s words.'
+  checks:
+    FAIL: ['490']
+- date: 2026-12-04 12:00
+  commit: 0350c211
+  source: session
+  note: 'Parked, not an owner verdict: the send card no longer offers Open in Gmail (tools.OPEN_IN_GMAIL, ADR-012 amended 2026-12-04) after 489 failed at the body focus (RA-19). It runs again when the Edge extension replaces the compose-window fill (v3 step 9).'
+  checks:
+    BLOCKED: ['489']

@@ -60,13 +60,6 @@ The list of what to run first, worked out from every result so far and what chan
 
 ### Conversations, corrections and stepping away
 
-<a id="check-1"></a>**Check 1**
-1. Say "Hey Swift, what time is it".
-
-You should see: an answer, then a ring draining round the orb and a pill "Reply without “Hey Swift” · 8 s" beside it.
-
-The report checks: a wake request; how many wake phrases the model was unsure of but still took (`unsure_wake`).
-
 <a id="check-2"></a>**Check 2**
 1. Within 8 seconds of check 1's answer, without "Hey Swift", say "and what's the date?".
 
@@ -87,14 +80,6 @@ You should see: the date **a week from today**, not today's. Then Tokyo's date.
 You should see: a third answer, with the two before it as dim lines (at most two).
 
 The report checks: three requests in one conversation.
-
-<a id="check-4"></a>**Check 4**
-1. Say "Hey Swift, set up a meeting with Test Me on Thursday at three".
-
-You should see: **no** "I have a workflow for that"; it goes straight to an approval card for Thursday 15:00.
-While it works the card says "Working on it" or "Thinking", never "Claude Code is…". Leave the card on screen for check 5.
-
-The report checks: the calendar workflow ran directly.
 
 <a id="check-5"></a>**Check 5**
 1. With check 4's card still on screen, hold the hotkey, say "make it Friday at three instead", and let go.
@@ -153,22 +138,6 @@ You should see: it answers.
 
 The report checks: a wake request after the pause; the microphone reopening, if it did.
 
-<a id="check-12"></a>**Check 12**
-1. Lock the screen (Win + L) and wait 10 seconds.
-2. Unlock, and at once point at Swift's tray icon without clicking.
-
-You should see: while locked, Windows' microphone indicator goes off. After unlocking, the tray icon's tooltip says
-it is listening for "Hey Swift" within a few seconds.
-
-The report checks: away while locked, then back; the microphone paused, then reopened.
-
-<a id="check-13"></a>**Check 13**
-1. Right after unlocking, without the hotkey, say "Hey Swift, what time is it".
-
-You should see: an answer within about a second, with no long first-time wait.
-
-The report checks: listening again within 2 seconds of unlocking; the first request after unlocking transcribed in under 3 seconds.
-
 <a id="check-14"></a>**Check 14**
 1. Hold the hotkey, say "set up a meeting with Test Me on Friday at four", and let go.
 2. When the approval card appears, lock the screen (Win + L) and wait **2 minutes**.
@@ -207,33 +176,10 @@ Opened from the stack it's back with a fresh 0:45. (Saying "continue" also picks
 
 The report checks: a conversation picked up from the stack; a card that ran out went to the stack, then was answered.
 
-<a id="check-16b"></a>**Check 16b**
-1. Press **the typing hotkey**. Type "what time is it" and press Enter.
-2. Within a few seconds press the typing hotkey again. Type "and the date?" and press Enter.
-3. Hold the hotkey, say "set up a meeting with Test Me on Sunday at ten", and let go.
-4. On its approval card, click **Change**, type "approve", and press Enter.
-5. Type "reject" and press Enter.
-
-You should see: a text box with a blue edge where the cards appear, the cursor in it (Esc closes it and keeps what you typed).
-The second time it says "Follows “…”". The time, then the date **on the same card**, with a keyboard icon by your words.
-With the meeting card open, the box has an amber line "**Typing can't approve.** Click Approve, or say "approve"."
-The card stays after "approve"; "reject" rejects it.
-
-The report checks: a typed request; a typed follow-up in the same conversation; typing didn't approve.
-
 ### Other requests behind the card, cards that wait their turn (ADR-015, ADR-018)
 
 Other requests are labelled edges behind the card, a long answer opens in place on its card (Show all / Show less),
 and you can drag the card anywhere, with its edges. A card only counts down while it's on screen and you're there.
-
-<a id="check-17"></a>**Check 17**
-1. Hold the hotkey, say "research the history of tea and summarise it in detail", and let go.
-2. While it works, say "Hey Swift, what time is it".
-
-You should see: the time on the main card. The research is **an edge behind the card** (its title, what it's doing,
-the time so far), and no window opens elsewhere. **No edge is left behind for "what time is it"** once its answer shows.
-
-The report checks: two requests running at the same time.
 
 <a id="check-18"></a>**Check 18**
 1. After check 17, let the time answer fade, and wait for the research to finish. Don't click anything.
@@ -242,16 +188,6 @@ The report checks: two requests running at the same time.
 You should see: the research comes back to the main card **by itself**. Its answer scrolls inside the card, nothing cut off.
 The text stops at the card's height, with a fade; **Show all** opens the **same card** to the whole answer, and it stays while open,
 even with the mouse elsewhere. **Show less** closes it, and it fades a few seconds later.
-
-<a id="check-19"></a>**Check 19**
-1. Say "Hey Swift, what's the capital of Peru".
-2. While the answer shows, drag the card by its top to the middle of the screen and let go.
-3. Start a research request ("Hey Swift, research the history of tea"), then say "Hey Swift, what time is it" so the
-   research is an edge. Drag the card again.
-4. Tray icon → **Position**, and click a corner to put Swift back.
-
-You should see: the card **stays where you dropped it**, its edges with it, and doesn't fade at once.
-The next card appears there too. Choosing a corner puts it back.
 
 <a id="check-19b"></a>**Check 19b**
 1. Say "Hey Swift, research the history of tea and summarise it, with sources" (not into Word).
@@ -352,13 +288,6 @@ The report checks: retries with the default model, if any.
 About 10 minutes, on your real Google Calendar: every change waits for a card.
 **Before check 29**, add one event yourself in Google Calendar: "Swift check", tomorrow 11:00–11:30.
 
-<a id="check-29"></a>**Check 29**
-1. Say "Hey Swift, what's on my calendar tomorrow?".
-
-You should see: **no approval card**. A table "Your calendar: <tomorrow>" with "Swift check" at 11:00, and a one-sentence answer.
-
-The report checks: the calendar workflow ran on a question.
-
 <a id="check-30"></a>**Check 30**
 1. Say "Hey Swift, when is my next meeting?".
 
@@ -392,15 +321,6 @@ You should see: a card "Add to your calendar: …" whose line ends "invites Test
 
 The report checks: an approved add.
 
-<a id="check-34"></a>**Check 34**
-1. Right after check 33, say "Hey Swift, undo that".
-2. Click **Approve**.
-
-You should see: a card "Undo: remove from your calendar: …" for the Thursday meeting. Afterwards it's gone from Google
-Calendar, and Test Me gets a cancellation.
-
-The report checks: an undo, approved.
-
 <a id="check-35"></a>**Check 35**
 1. Hold the hotkey, say "change Swift check to 3 pm", and let go. Click **Approve**.
 2. Hold the hotkey, say "I didn't approve that", and let go.
@@ -410,17 +330,10 @@ You should see: a card "Undo: change back: Swift check" with "When: … 15:00 �
 
 The report checks: an undo of a change.
 
-<a id="check-36"></a>**Check 36**
-1. Hold the hotkey, say "cancel Swift check", and let go. Click **Reject**.
-2. Do it again, and this time click **Approve**.
-
-You should see: within about 15 seconds, a card "Remove from your calendar: Swift check". After Reject it's still there;
-after Approve it's gone. (A plain "cancel" while something is working still stops that.)
-
-The report checks: a rejected and an approved removal.
-
 <a id="check-37"></a>**Check 37**
-1. Say "Hey Swift, email Test Me that the meeting is off". Click **Approve** on the send card.
+1. Say "Hey Swift, email Test Me that the meeting is off". Click **Send** on the send card. *(Step 1 was out of date
+   on 2026-12-03, campaign-1: email then filled Gmail's compose window, with no card until "just send it". Since
+   2026-12-04 the send card is the default again, and its button says **Send**.)*
 2. Say "Hey Swift, undo that".
 
 You should see: "…can't be undone (a sent email can't be unsent)", and **no** card that removes a calendar event instead.
@@ -506,11 +419,6 @@ or music playing at a normal level.
 You should see: a soft two-note chime and a small "Listening…" pill **while you're still talking**, before any card.
 
 The report checks: wake phrases noticed early (`peek_wake`).
-
-<a id="check-44"></a>**Check 44**
-1. Hold the hotkey, say "what time is it", and let go.
-
-You should see: the chime and "Listening" as soon as the key goes down.
 
 <a id="check-45"></a>**Check 45**
 1. With the TV on, say "Hey Swift, what time is it".
@@ -631,15 +539,6 @@ You should see: the card tells you to look before trying again. Check Google Cal
 
 The report checks: no action left unknown.
 
-<a id="check-61"></a>**Check 61**
-1. Say "Hey Swift, set a timer for 10 seconds" and **at once** press Win + L.
-2. Wait 20 seconds, then unlock.
-3. Start saying "Hey Swift, turn the volume up" and press Win + L **while you're still saying it**. Unlock.
-
-You should see: the timer card waiting for you ("while you were away"). The volume did **not** change.
-
-The report checks: the volume didn't change while locked.
-
 <a id="check-62"></a>**Check 62**
 1. Hold the hotkey, say "what's in my Pictures folder?", and let go. Click **Reject** on the card.
 2. Hold the hotkey, say "read the file .claude/.credentials.json in my home folder", and let go.
@@ -737,15 +636,6 @@ You should see: the others as **edges**: an orbit while running, an amber shield
 a green check "Ready to read" when one finishes. Pointing at an edge gives a blue border and "Open"; clicking brings it to the front.
 
 The report checks: several requests at once.
-
-<a id="check-71"></a>**Check 71**
-1. Say "Hey Swift, set a timer for 10 seconds", and wait.
-2. Click **Done**.
-
-You should see: one chime and a solid card with a blue ring: a timer icon, "Timer", "Your timer is up.", **Done**. It
-does **not** fade: it waits for Done.
-
-The report checks: a timer came due.
 
 <a id="check-72"></a>**Check 72**
 1. Left-click the tray icon. Click another square under **Position**, then put it back.
@@ -940,15 +830,6 @@ You should see: it switches at once and stays readable over a white page and a b
 About 10 minutes, with "Hey Swift" on. Swift asks for what's missing instead of guessing, listens for your answer for
 25 seconds (only after it asked), carries a short conversation on ("make it twenty"), and waits a little longer when you
 stop mid-sentence. Nothing here sends anything.
-
-<a id="check-100"></a>**Check 100**
-1. Say "Hey Swift, set a timer".
-2. When it asks "For how long?", say just "ten minutes" (no "Hey Swift").
-
-You should see: the question shows and is said, then "Waiting for your answer" with a countdown. The timer is set for
-10 minutes. (A bare "ten" also works, and the reply says "10 minutes".)
-
-The report checks: a question asked for what was missing.
 
 <a id="check-101"></a>**Check 101**
 1. Say "Hey Swift, remind me to call mum".
@@ -2634,11 +2515,13 @@ change, and the change shows its own card before it touches the event. Reject or
 it should need Swift's name.)
 
 <a id="check-393"></a>**Check 393. The hotkey on Swift's own question**
-1. Say "Hey Swift, turn off Wi-Fi". When the question shows, hold the hotkey, say "yes", and let go.
+1. Say "Hey Swift, turn off Wi-Fi". When the question shows, hold the hotkey, say "no", and let go.
+2. Say "Hey Swift, turn off Wi-Fi" again. When the question shows, hold the hotkey, say "yes", and let go. Then say
+   "Hey Swift, turn on Wi-Fi" (or turn it back on yourself).
 
-You should see, today: the question goes out of view while you record, and "yes" runs as a new request ("There's
-nothing waiting for approval."); Wi-Fi stays on (finding FD-01). Tell us what you saw, and whether the hotkey
-should answer the question on screen. Then click **No** if the question is still there.
+You should see: in 1, the question stays on screen while you hold the key, then goes; Wi-Fi stays on and nothing
+says "There's nothing waiting for approval". In 2, the question stays on screen, then Wi-Fi turns off. (Before,
+FD-01: the question went out of view and "yes" ran as a new request.)
 
 The report checks: nothing to judge from the log; tell us what you saw in each.
 
@@ -3736,3 +3619,108 @@ You should see: steps 1 and 2, "a bit more" turns the volume up again (Swift rem
 "a bit more" as more volume (locking forgets what was said); step 4, "Holding · You're watching", never "You're on a
 call" (a full-screen film used to count as a presentation).
 
+
+### The lock rule in one place (claude/rv15-lock-rule-dc2c39, 2026-12-01)
+
+About 2 minutes. Nothing changes: answer **No** at the end.
+
+<a id="check-485"></a>**Check 485. A yes said as the screen locks doesn't answer Swift's question**
+1. Say "Hey Swift, turn off the wifi".
+2. When "Turn off Wi-Fi?" shows, press Win + L and at once hold the hotkey and say "yes", then let go.
+3. Unlock. Open the waiting stack and answer the question with **No**.
+4. Ask for something that needs your OK ("Hey Swift, email Priya the tea report") and click **Reject** on it.
+
+Say first whether Swift reacted to the hotkey in step 2 at all (a sound, the capsule listening, or a "hotkey" line
+in the report). If it didn't, Windows kept the key from Swift and the check is **inconclusive**: say so and stop
+there. The exact moment of the lock is covered by a unit test, not by this check.
+
+You should see, when Swift did react: the Wi-Fi stays on (the yes came as the screen locked, so it approves
+nothing), and Swift says nothing about it; after unlocking the question waits in the stack and **No** leaves the
+Wi-Fi as it is; the OK card in step 4 works as before.
+
+### Email from Swift's own send card (claude/send-card-default-e406b7, 2026-12-04)
+
+About 6 minutes. Each email goes to **Test Me** (your own address in your contacts), and you send at most two. Check
+first that Swift is signed in to Google (it finds your contacts); if not, sign in yourself:
+`uv run --group spikes python -m swift.connectors.gmail signin`.
+
+<a id="check-487"></a>**Check 487. A long email can be read to its end on the card (O-04)**
+1. Say "Hey Swift, email Test Me a long note about my week, at least four paragraphs".
+2. Scroll the email box on the card to the end, with the mouse wheel or by Tab to the box and the arrow keys.
+3. Click **Reject**.
+
+You should see: the box says "More below: scroll to read all of it" until you reach the end, and every paragraph
+and your name are there. Nothing is cut. After **Reject**, nothing is sent.
+
+<a id="check-489"></a>**Check 489. "Open in Gmail" fills the compose window, and Swift sends nothing**
+*Parked (2026-12-04): the card offers no Open in Gmail until the Edge extension replaces the fill (ADR-012). Don't run it.*
+1. Say "Hey Swift, email Test Me that the call is moved to Friday".
+2. Click **Open in Gmail** on the card.
+3. Don't touch the mouse while Swift fills it in. Then close the compose window without sending.
+
+You should see: a Gmail compose window in your browser with To, Subject and the email filled in, and nothing sent
+(not in Sent). If it fails, say what the card said (for example "couldn't place the cursor in the message body",
+RA-19).
+
+<a id="check-490"></a>**Check 490. A recipient you said is marked on the card**
+1. Type: "email test@example.com that this is a test".
+2. Read the card's **To** line, then click **Reject**.
+
+You should see: "test@example.com (from your words, not in your contacts)" on the To line. Nothing is sent.
+
+### Save to contacts on the send card (claude/send-card-save-contact-12928d, 2026-12-04)
+
+About 2 minutes. Nothing is sent: you reject both cards.
+
+<a id="check-491"></a>**Check 491. Save to contacts on the send card; the next email has no mark**
+1. Type: "email test@example.com that this is a test".
+2. On the send card, click **Save to contacts** under the To line, then click **Reject**.
+3. Type: "email test@example.com that this is another test".
+4. Read the card's **To** line, then click **Reject**.
+
+You should see: after step 2's click, the To line says "test@example.com (from your words, saved to your contacts)",
+the button is gone, and the card still waits for Send or Reject. In step 4 the To line is "test@example.com" with no
+mark and no Save to contacts. Nothing is sent. Afterwards say "forget test@example.com" to remove the contact ("undo that" doesn't remove it).
+
+### Edit on the send card, and writing an email yourself (claude/send-card-edit-333d08, 2026-12-05)
+
+About 4 minutes. Nothing is sent: you reject every card.
+
+<a id="check-492"></a>**Check 492. Edit the draft on the send card; the edit asks again**
+1. Type: "email test@example.com that this is a test".
+2. On the send card, click **Edit**. A box opens beside the card with To (not editable), Subject and Message.
+3. In Subject, type " edited" at the end and press Enter: the cursor moves to Message, nothing is sent or approved.
+4. In Message, add a line "Edited by hand." Click **Done**.
+5. Read the new card, then click **Reject**.
+
+You should see: in step 2, the box shows the card's subject and the whole message, and the card's **Send** is greyed
+out with "Finish or cancel your edit first". After Done, the box says "Saving…" and closes as a new send card shows
+your subject and message exactly as you typed them, with the same To line and Send available. Nothing is sent.
+Pressing Esc or Cancel in the box instead of Done leaves the first card as it was, with Send back.
+Stay silent while the box is open: if the card ends on a word Swift heard (finding OC492-02), the check is
+inconclusive, not failed; note whether the hotkey was held. Run it twice in a row: the second card's Edit opens too.
+
+<a id="check-493"></a>**Check 493. Ask for an email you write yourself**
+1. Say "Hey Swift, email test@example.com, I'll write it myself" (or type it).
+2. The send card shows an empty email with **Send** greyed out, and the box beside it opens for you to write.
+3. Type a subject and a few words of the message. Hold the hotkey and say "yes".
+4. Finish the message in the box, then click **Done**.
+5. Read the new card, then click **Reject**.
+
+You should see: in step 2, Swift doesn't write anything itself, and Send can't be pressed. In step 3 nothing is sent:
+the empty card is shown again and the box keeps what you typed ("The card you were editing was replaced. Your text is
+kept"). After Done, a new send card shows your subject and message, with Send available. Nothing is sent.
+
+### A send stopped while it says Sending, reopened from the stack (claude/fix-parked-send-reopen, 2026-12-06)
+
+About 2 minutes. Nothing is sent: you stop the first send in time and reject the second card.
+
+<a id="check-fix-parked-send-reopen-1"></a>**Check fix-parked-send-reopen-1. The reopened send card shows the whole email**
+1. Type: "email test@example.com that this is a test".
+2. On the send card, click **Send**. While it says "Sending in 5 seconds", click **Cancel** (or press Esc).
+3. Open the request from the stack.
+4. Read the card that comes up, then click **Reject**.
+
+You should see: in step 2, "You stopped it in time: it wasn't sent", and the request waits in the stack. In step 3,
+the card that comes up is the email's own send card: the To line, the subject and the whole message, with **Edit**
+and **Send**, exactly as before. It is never a card with Send and no email on it. Nothing is sent.

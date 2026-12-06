@@ -32,7 +32,9 @@ let deck = D.initialDeck;
 // The confirm card's frame, as main.ts keeps it (lastConfirm).
 let confirmData: Record<string, any> | null = null;
 // Swift's artifacts by id, the newest version of each, as main.ts keeps them (onArtifact): a send card draws its draft.
+// Per run, as main.ts's resetRun forgets the last run's (SEND-REOPEN-01: a reopened run's card found nothing).
 const artifacts = new Map<string, Record<string, any>>();
+const shownIn = (run: unknown, id: unknown) => artifacts.get(`${run}:${id}`);
 // The words on the card, as main.ts keeps them, and their saved clip (heardClip: the flag corrects it).
 let words = "";
 let clip: string | null = null;
@@ -75,7 +77,7 @@ for (const { type, data: d, n } of frames) {
       asked = Q.onAsk(asked, d as Q.AskData, now);
       break;
     case "artifact":
-      if ((artifacts.get(d.id)?.version ?? 0) < d.version) artifacts.set(d.id, d);
+      if ((shownIn(d.run_id, d.id)?.version ?? 0) < d.version) artifacts.set(`${d.run_id}:${d.id}`, d);
       break;
     case "confirm.request":
       pres = P.onConfirm(pres, d.request_id, d.run_id, now);
@@ -158,8 +160,8 @@ process.stdout.write(JSON.stringify({
   // ADR-012 Q3 / O-04: Swift's send card as main.ts draws it (cardtext sendCard): To with its marks, the subject,
   // the whole body, and whether it offers Open in Gmail; null on any other card.
   sendCard: P.confirmVisible(pres) && confirmData?.request_id === pres.pendingConfirm
-    && artifacts.get(confirmData.artifact_id)?.kind === "email_draft"
-    ? sendCard(confirmData.tool, artifacts.get(confirmData.artifact_id)!.data) : null,
+    && shownIn(confirmData.run_id, confirmData.artifact_id)?.kind === "email_draft"
+    ? sendCard(confirmData.tool, shownIn(confirmData.run_id, confirmData.artifact_id)!.data) : null,
   confirmPlan: P.confirmVisible(pres) && confirmData?.request_id === pres.pendingConfirm && confirmData.facts?.plan
     ? planView(confirmData.facts.plan) : null,
   // B4: the answer card on screen, as its blocks give it in words (answer.ts detailsText), the kind of block,

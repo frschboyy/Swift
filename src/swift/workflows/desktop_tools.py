@@ -71,7 +71,7 @@ from swift.security.gateway import Action
 from swift.security.web_scope import WebScope
 from swift.workflows.owner_address import remembered
 from swift.workflows.scope import RunScope
-from swift.workflows.tools import RECENT_ADDRESS_S, ToolHost, ToolResult, ToolSpec, _obj, email_connected
+from swift.workflows.tools import RECENT_ADDRESS_S, ToolHost, ToolResult, ToolSpec, _obj, email_connected, show_draft
 
 MAX_WRITE = 50_000
 MAX_SELECTION = 4000
@@ -523,6 +523,7 @@ async def fill_in_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
                  **({"reason": extra["reason"]} if "reason" in extra else {})},
             )
 
+    await show_draft(host, scope, draft)
     action = Action(
         tool="fill_in_email",
         targets=draft.to,

@@ -51,7 +51,7 @@ areas:
   email:
     rule: recipients only from contacts, find_contact, or an address in the owner's own words, marked on the card
     paths: [src/swift/connectors/gmail.py, src/swift/workflows/names.py, src/swift/workflows/tools.py, src/swift/workflows/library/email-draft/*, overlay/src/cardtext.ts]
-    checks: [37, 40-42, 49, 104, 135, 141, 182, 214, 215, 240, 350, 380, 381, 395, 486, 487, 488, 489, 490, 491, 492, 493]
+    checks: [37, 40-42, 49, 104, 135, 141, 182, 214, 215, 240, 350, 380, 381, 395, 486, 487, 488, 489, 490, 491, 492, 493, fix-parked-send-reopen-1]
   system:
     paths: [src/swift/system/*, src/swift/workflows/system_tools.py]
     checks: [53, 61, 71, 77, 78, 100-102, 105, 106, 124, 128-134, 142-144, 147, 150, 156-158, 160, 161, 201, 202, 204-206, 209, 211, 212, 235, 239, 243, 262, 303, 304, 386, 374, 393, 466, 467, 468, 469, 471, 470]

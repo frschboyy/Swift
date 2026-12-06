@@ -3710,3 +3710,17 @@ inconclusive, not failed; note whether the hotkey was held. Run it twice in a ro
 You should see: in step 2, Swift doesn't write anything itself, and Send can't be pressed. In step 3 nothing is sent:
 the empty card is shown again and the box keeps what you typed ("The card you were editing was replaced. Your text is
 kept"). After Done, a new send card shows your subject and message, with Send available. Nothing is sent.
+
+### A send stopped while it says Sending, reopened from the stack (claude/fix-parked-send-reopen, 2026-12-06)
+
+About 2 minutes. Nothing is sent: you stop the first send in time and reject the second card.
+
+<a id="check-fix-parked-send-reopen-1"></a>**Check fix-parked-send-reopen-1. The reopened send card shows the whole email**
+1. Type: "email test@example.com that this is a test".
+2. On the send card, click **Send**. While it says "Sending in 5 seconds", click **Cancel** (or press Esc).
+3. Open the request from the stack.
+4. Read the card that comes up, then click **Reject**.
+
+You should see: in step 2, "You stopped it in time: it wasn't sent", and the request waits in the stack. In step 3,
+the card that comes up is the email's own send card: the To line, the subject and the whole message, with **Edit**
+and **Send**, exactly as before. It is never a card with Send and no email on it. Nothing is sent.

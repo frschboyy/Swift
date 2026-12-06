@@ -379,6 +379,7 @@ function onRuns(data: Extract<Inbound, { type: "runs" }>["data"]): void {
     heardClip = null;  // another request's words: its clip isn't known here
     forward = { runId: data.focus!, startedMs: started };
   }
+  if (Panes.editRowEnded(typing?.edit, data.rows)) closeEdit();  // its run ended behind, so no result comes (PR #9 review 1)
   pres = P.onRuns(pres, data.focus, rows, data.waiting);
   checkPresenter();
   setLive(L.onRows(live, rows, Date.now()));
@@ -2818,7 +2819,7 @@ function onMessage(msg: Inbound): void {
         break;
       }
       if (pres.runId) setLive(L.ended(live, pres.runId, "error", msg.data.title ?? msg.data.message, null, Date.now()));
-      if (Panes.editRunEnded(typing?.edit, pres.runId)) closeEdit();
+      if (Panes.editRunEnded(typing?.edit, pres.runId)) closeEdit();  // the run in front: an error frame has no run id
       renderError(msg.data);
       break;
     case "live":
@@ -2929,7 +2930,11 @@ function onStatus(status: ConnectionStatus): void {
   refreshTray();
   if (status.phase === "connected") {
     // Clear a connection card, and say hello once per launch.
-    if (was === "lost" || was === "failed") setStage("idle");
+    if (was === "lost" || was === "failed") {
+      setStage("idle");
+      // No frame will end its run (a restarted backend has new ones); its text stays kept for a card that comes back.
+      if (typing?.edit) closeTyping();
+    }
     if (!everConnected) void sayReadyIfNew();
     everConnected = true;
     return;

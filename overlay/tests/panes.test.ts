@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import type { LiveView } from "../src/live.ts";
 import {
-  diffPanes, editDraft, editFollows, editRunEnded, needsReader, openReader, paneLabel, readerTick, touchReader, wantedPanes, workingQuiet,
+  diffPanes, editDraft, editFollows, editRowEnded, editRunEnded, needsReader, openReader, paneLabel, readerTick, touchReader, wantedPanes, workingQuiet,
   workingStalled, PaneSync, READER_QUIET_MS, STALL_MS, WORKING_QUIET_MS, type PaneSpec,
 } from "../src/panes.ts";
 import { initialStack, onStack, stackView } from "../src/stack.ts";
@@ -210,4 +210,24 @@ test("main.ts closes the edit pane when its run ends, and keys it by run", () =>
   assert.match(main, /case "error":[^]*?Panes\.editRunEnded\(typing\?\.edit, pres\.runId\)\) closeEdit\(\)/);
   assert.match(main, /!Panes\.editFollows\(e, data\)/);
   assert.doesNotMatch(main, /openEdit\(data\.request_id, data\.artifact_id/);
+});
+
+// PR #9 review 1: a run that ends behind another sends no result, only a row; its pane closes on that row.
+test("an edit pane closes when its run's row says it ended behind the card in front", () => {
+  const edit = { draft: editDraft("run-a", "draft-1") };
+  const row = (run_id: string, state: string) => ({ run_id, state });
+  assert.equal(editRowEnded(edit, [row("run-a", "result")]), true);
+  assert.equal(editRowEnded(edit, [row("run-a", "error")]), true);
+  assert.equal(editRowEnded(edit, [row("run-a", "done")]), true);
+  assert.equal(editRowEnded(edit, [row("run-a", "working")]), false);  // a change said on it: its run goes on
+  assert.equal(editRowEnded(edit, [row("run-a", "asking")]), false);
+  assert.equal(editRowEnded(edit, [row("run-b", "done")]), false);
+  assert.equal(editRowEnded(edit, []), false);  // not a row: in front, or its card set aside in the stack
+  assert.equal(editRowEnded(undefined, [row("run-a", "done")]), false);
+});
+
+test("main.ts closes the edit pane on its run's ended row, and on a reconnect", () => {
+  const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+  assert.match(main, /function onRuns[^]*?Panes\.editRowEnded\(typing\?\.edit, data\.rows\)\) closeEdit\(\)/);
+  assert.match(main, /function onStatus[^]*?was === "lost" \|\| was === "failed"[^]*?typing\?\.edit[^]*?closeTyping\(\)/);
 });

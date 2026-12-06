@@ -55,6 +55,11 @@ export const editFollows = (edit: { draft: string; request: string }, card: { ru
 export const editRunEnded = (edit: { draft: string } | undefined, runId: string | null): boolean =>
   !!edit && !!runId && edit.draft.startsWith(`${runId}/`);
 
+/** Its run ended behind the card in front: no result comes for it, only its row (session.py _send_rows; PR #9 review 1).
+ * A run that isn't a row is in front, or its card waits in the stack: the pane stays. */
+export const editRowEnded = (edit: { draft: string } | undefined, rows: { run_id: string; state: string }[]): boolean =>
+  rows.some((r) => ["result", "error", "done"].includes(r.state) && editRunEnded(edit, r.run_id));
+
 /** The tray menu (ADR-017): Swift's status, where the overlay sits, and the menu's actions. */
 export type TrayView = {
   kind: "tray";

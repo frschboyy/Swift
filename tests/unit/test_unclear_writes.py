@@ -89,10 +89,10 @@ async def test_filling_in_an_email_the_words_didnt_ask_for_is_asked_about() -> N
     draft = await host.call("draft_email", {"to": [found.data["candidates"][0]["email"]], "subject": "Thursday",
                                             "message": "I'll miss Thursday."})
     questions = _answering(host, "yes")
-    filled = await host.call("fill_in_email", {"draft_id": draft.data["draft_id"]})
+    filled = await host.call("fill_in_email", {"draft_id": draft.data["draft_id"], "app": "outlook"})
     [(question, approval, quote)] = questions
     to, subject, body = desktop.filled[0][1:]
-    assert (question, approval) == ("Fill in this email in Gmail?", True)
+    assert (question, approval) == ("Fill in this email in Outlook?", True)
     assert quote == f"To: {', '.join(to)}\nSubject: {subject}\n\n{body}"  # all of what it fills in
     assert filled.ok and len(desktop.filled) == 1
 

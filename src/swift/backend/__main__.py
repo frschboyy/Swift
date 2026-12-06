@@ -267,7 +267,7 @@ def _make_system(settings: Settings, session: Session) -> tuple[SystemLane, asyn
 
 def _make_speaker(settings: Settings, session: Session, loop: asyncio.AbstractEventLoop) -> None:
     """Swift's voice (ADR-016 §4). Debug mode records instead of speaking, like the fake device."""
-    from swift.speech import FakeSpeaker, WindowsSpeaker
+    from swift.speech import DebugSpeaker, WindowsSpeaker
 
     cfg = settings.speech
     session.speech_replies = cfg.replies if cfg.enabled else "never"
@@ -277,7 +277,7 @@ def _make_speaker(settings: Settings, session: Session, loop: asyncio.AbstractEv
     if not cfg.enabled or (cfg.replies == "never" and not cfg.greeting):
         return
     session.wake_greeting = cfg.greeting
-    speaker = FakeSpeaker() if settings.debug else WindowsSpeaker(cfg.voice, cfg.rate, cfg.volume, loop=loop)
+    speaker = DebugSpeaker(loop) if settings.debug else WindowsSpeaker(cfg.voice, cfg.rate, cfg.volume, loop=loop)
     speaker.on_done = session.speech_done
     session.speaker = speaker
     logger.info("speech", replies=cfg.replies, voice=cfg.voice or "default", device="fake" if settings.debug else "windows")

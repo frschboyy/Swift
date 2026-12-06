@@ -113,25 +113,38 @@ def calls(*items: tuple[str, dict[str, Any] | Callable[[dict[str, Any]], dict[st
 # ---- email-draft ---------------------------------------------------------------------
 
 
-async def test_email_draft_fills_in_gmail_for_the_owner_to_send() -> None:
+async def test_email_draft_sends_from_swifts_own_card_by_default() -> None:
+    """ADR-012 Q3, amended 2026-12-04: "email X saying …" shows Swift's send card; approving sends it through the
+    connector, and Gmail's compose window is never touched."""
+    w = World()
+    w.provider.script = calls(
+        ("find_contact", {"query": "my lecturer"}), ("draft_email", draft),
+        ("send_email", lambda done: {"draft_id": draft_id(done)}),
+    )
+    record = await w.ask("Email my lecturer saying I'll miss Thursday's lecture", approve=True)
+    assert record["workflow"] == "email-draft" and record["status"] == "done"
+    request = w.provider.requests[0]
+    # Swift chose the workflow and passed its playbook, inputs and the request.
+    assert request.startswith("[Swift workflow: Draft an email (email-draft 1.2.0)]")
+    assert "draft_email, fill_in_email, find_contact, send_email" in request
+    assert "Send it with `send_email`" in request
+    assert "person (contact): my lecturer" in request and "message (text): I'll miss Thursday's lecture" in request
+    assert "app: gmail" in request
+    assert w.out.last("confirm.request")["tool"] == "send_email"
+    body = "Hello Dr Lovelace,\n\nI'll miss Thursday's lecture.\n\nRegards,"
+    assert [(m.subject, m.body) for m in w.mail.sent] == [("Missing Thursday", body)]
+    assert w.desktop.filled == []
+
+
+async def test_email_draft_never_fills_gmail_unless_the_owner_chose_it() -> None:
+    """A worker that fills Gmail anyway is refused in code, not only by the playbook."""
     w = World()
     w.provider.script = calls(
         ("find_contact", {"query": "my lecturer"}), ("draft_email", draft),
         ("fill_in_email", lambda done: {"draft_id": draft_id(done), "app": "gmail"}),
     )
-    record = await w.ask("Email my lecturer saying I'll miss Thursday's lecture")
-    assert record["workflow"] == "email-draft" and record["status"] == "done"
-    request = w.provider.requests[0]
-    # Swift chose the workflow and passed its playbook, inputs and the request.
-    assert request.startswith("[Swift workflow: Draft an email (email-draft 1.1.0)]")
-    assert "draft_email, fill_in_email, find_contact, send_email" in request
-    assert "Fill it in with `fill_in_email`" in request
-    assert "person (contact): my lecturer" in request and "message (text): I'll miss Thursday's lecture" in request
-    assert "app: gmail" in request
-    body = "Hello Dr Lovelace,\n\nI'll miss Thursday's lecture.\n\nRegards,"
-    assert w.desktop.filled == [("gmail", ["ada.lovelace@example.edu"], "Missing Thursday", body)]
-    assert w.mail.sent == [] and w.of("confirm.request") == []  # the owner presses Send
-    assert w.of("artifact")[-1]["data"]["state"] == "filled_in"
+    await w.ask("Email my lecturer saying I'll miss Thursday's lecture")
+    assert w.desktop.filled == [] and w.mail.sent == []
 
 
 async def test_email_draft_just_send_it_uses_the_confirm_card() -> None:

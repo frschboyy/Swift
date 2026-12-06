@@ -6052,3 +6052,27 @@
     returned while the stack had items. Strays and lost windows (OC492-03) were then never swept.'
   test: 'overlay/tests/panes.test.ts::"OC492-05: the once-a-second tick sweeps before it syncs the stack, so the sweep isn''t always busy"'
   note: 'Fixed 2026-12-06 (claude/edit-cancel-reopen, root fix) by sweeping before the stack''s sync in the tick.'
+- id: SEND-REOPEN-01
+  title: A send stopped in its grace window and reopened from the stack came back as a card with Send and no email
+    (no To, subject, body or Edit).
+  source: 'owner report, 2026-12-06 21:26 (run db67acb2, its reopened run f86a18c9, source "stack")'
+  module: src/swift/workflows/tools.py, src/swift/workflows/scope.py
+  area: actions
+  severity: critical
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'The run log of the reopened run has send_status "confirming" and an asked send_email, and no email_draft
+    artifact. Opening a parked thread starts a new run (Session._resume_parked); its scope takes the earlier run''s
+    drafts (RunScope.carry_from) but not its artifacts, and the parked context tells the worker that "send it" sends
+    that draft with send_email, which it did at once. send_email published only send_status, so the confirm card''s
+    artifact_id named a draft this run had never shown; the overlay keeps each run''s artifacts apart (resetRun), found
+    nothing, and drew the plain confirm card: the yellow Approve button and Reject, no email, no Edit. Approving it
+    would have sent a draft the card didn''t show, against "an approval covers exactly what its card showed". The same
+    gap was in fill_in_email''s card. Reproduced by the seam test below, which fails without the fix.'
+  test: tests/unit/test_seam_replay.py::test_a_send_stopped_in_its_grace_and_reopened_from_the_stack_shows_the_whole_email
+  note: 'Fixed 2026-12-06 (claude/fix-parked-send-reopen, root fix): before a send or fill-in card, a draft this run
+    hasn''t shown is published in it (tools.show_draft), so the card shows the whole email and Edit, and Send needs this
+    card''s own approval. The seam replay now keeps artifacts per run, as main.ts does; it shared them across runs, which
+    hid this. Not fixed here: a carried calendar event (RunScope.events) may have the same gap on its card; unchecked.
+    Owner check fix-parked-send-reopen-1. A product-rule fix: needs review by another author.'

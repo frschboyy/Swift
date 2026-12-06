@@ -2483,3 +2483,46 @@ async def test_write_it_yourself_card_opens_to_write_and_done_shows_the_written_
     await until(lambda: not session._swift_pending)
     assert agent.tools.connector.sent == []  # type: ignore[union-attr]
     await finish_all(session, agent)
+
+
+async def test_a_send_stopped_in_its_grace_and_reopened_from_the_stack_shows_the_whole_email() -> None:
+    """SEND-REOPEN-01 (owner, 2026-12-06): Send, then stop while it said "Sending"; reopened from the stack, the worker
+    sent the draft it carried straight to send_email. The new run had never shown that draft, so its card had Send and
+    no email (no To, subject, body or Edit). The card must show exactly what its Send sends, with Edit."""
+    from test_runs import Agent
+    from test_runs import make as session_make
+
+    from swift.executors.base import ExecResult
+
+    class SendsTheCarriedDraft(Agent):
+        async def _work(self, run_id, run):  # type: ignore[no-untyped-def]
+            if run_id == "a-1":
+                return await super()._work(run_id, run)
+            try:  # reopened: "send it" with the draft it was told about, as the real worker did
+                assert self.tools is not None
+                await self.tools.call("send_email", {"draft_id": "draft-1"}, run=run_id)
+                await run["go"].wait()
+                return ExecResult("done", f"Done {run_id}.")
+            finally:
+                run["queue"].put_nowait(None)
+
+    session, out, _records, agent, stt = session_make(SendsTheCarriedDraft, parked=ParkedThreads(None))
+    session.tools.gateway.send_grace_s = 5.0
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday")
+    await until(lambda: out.last("confirm.request")["tool"] == "send_email")
+    await session.handle(Message("confirm.reply", {"request_id": out.last("confirm.request")["request_id"], "decision": "approve"}))
+    await until(lambda: any(m.type == "artifact" and m.data["kind"] == "send_status" and m.data["data"]["state"] == "sending"
+                            for m in out.messages))
+    await session.cancel()  # stopped in the grace: nothing sent
+    await session._send_stack()
+    [item] = out.last("stack")["items"]
+    assert item["kind"] == "parked"
+    await session.handle(Message("stack.action", {"id": item["id"], "action": "open"}))
+    await until(lambda: out.last("confirm.request")["run_id"] == "a-2")
+    screen = agree(session, out)
+    card = screen["sendCard"]
+    assert card is not None, "the reopened send card shows no email"
+    assert card["to"].startswith("Dr Ada Lovelace <") and card["subject"] == "Thursday" and "I'll miss it." in card["body"]
+    assert card["edit"] is True
+    assert session.tools.connector.sent == []
+    await finish_all(session, agent)

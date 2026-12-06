@@ -527,6 +527,14 @@ async def draft_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> 
                       "Swift will ask the owner first.", {"draft_id": draft.id, "version": draft.version})
 
 
+async def show_draft(host: ToolHost, scope: RunScope, draft: Draft) -> None:
+    """Before a card about ``draft``: a draft carried from an earlier run of the thread (reopened from the stack, or
+    "send it") was never shown in this run, and the overlay keeps each run's artifacts apart, so the card would offer
+    Send without showing what it sends (SEND-REOPEN-01). Show it in this run first."""
+    if scope.artifacts.get(draft.id) is None:
+        await scope.publish(draft.id, "email_draft", "drafting", _draft_title(draft), _draft_data(draft, gmail_offered(host, scope)))
+
+
 async def email_connected(host: ToolHost) -> bool:
     """Whether Swift can send email from its own card: a connector, and for Gmail a stored sign-in."""
     if host.connector is None:
@@ -586,6 +594,8 @@ async def send_email(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
             f"Email to {names}", {"state": state, "draft_id": draft_id, **extra},
         )
 
+    if draft is not None:
+        await show_draft(host, scope, draft)
     scope.send_card = draft_id if draft else ""  # Save to contacts and Edit check against it while the card is up
     # What the provider is told when the owner wrote or edited it on the card (PR #6 review 5): never the content.
     note, retried = "", False

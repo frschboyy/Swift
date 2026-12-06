@@ -895,8 +895,6 @@ async def test_system_action_from_an_answer_still_shows_its_card() -> None:
     from swift.workflows.system_tools import system_action
 
     host, scope, dev, _, asked = _host_and_scope("Turn off the wire.")
-    refused = await system_action(host, scope, {"request": "turn off wifi"})
-    assert not refused.ok and asked == [] and dev.radio_state["wifi"] is True
     scope.answers.append("I meant the Wi-Fi")
     done = await system_action(host, scope, {"request": "turn off wifi"})
     assert asked == ["Turn off Wi-Fi?"] and done.ok and dev.radio_state["wifi"] is False
@@ -924,17 +922,54 @@ def test_an_answer_never_switches_a_radio_on_or_airplane_mode_off() -> None:
     assert [i.name for i in owner_intents("Western.", ["turn off the Wi-Fi"])] == ["radio"]  # off: carded
 
 
-async def test_the_guess_is_offered_only_when_an_answer_could_unlock_it() -> None:
+@pytest.mark.parametrize(("said", "request_", "question"), [
+    ("turn off the wifie", "turn off wifi", "Turn off Wi-Fi?"),  # a typo no list has
+    ("Turn off the wire.", "turn off wifi", "Turn off Wi-Fi?"),
+    ("time me for two minutes", "set a timer for 2 minutes", "Set a timer for 2 minutes?"),
+    ("make it less loud", "turn the volume down", "Turn the volume down by 10?"),
+])
+async def test_what_the_words_dont_clearly_ask_gets_swifts_card_and_a_yes_runs_it(said: str, request_: str, question: str) -> None:
+    # WIFI-PICK-01 (owner, 2026-12-07): the run asked them to pick Wi-Fi, and the pick could never unlock it.
     from test_system_phase_a2 import _host_and_scope
 
-    from swift.workflows.system_tools import NOT_ASKED, NOT_ASKED_PLAIN, system_action
+    from swift.workflows.system_tools import system_action
 
-    host, scope, _, _, _ = _host_and_scope("lock the bc")
-    assert (await system_action(host, scope, {"request": "lock the computer"})).text == NOT_ASKED_PLAIN
-    host, scope, _, _, _ = _host_and_scope("Turn off the wire.")
-    assert (await system_action(host, scope, {"request": "turn off wifi"})).text == NOT_ASKED
-    scope.answers.append("purple")
-    assert (await system_action(host, scope, {"request": "turn off wifi"})).text == NOT_ASKED_PLAIN  # once
+    host, scope, _, journal, asked = _host_and_scope(said)
+    assert (await system_action(host, scope, {"request": request_})).ok and asked == [question]
+    assert [e.get("tool") for e in journal.entries if e["state"] == "PENDING"] == ["system_action_disruptive"]
+
+
+@pytest.mark.parametrize(("said", "request_"), [
+    ("lock the bc", "lock the computer"),
+    ("don't turn off the wifi, just check it", "turn off wifi"),
+    ("", "turn off wifi"),
+])
+async def test_some_things_get_no_card(said: str, request_: str) -> None:
+    from test_system_phase_a2 import _host_and_scope
+
+    from swift.workflows.system_tools import NOT_ASKED, system_action
+
+    host, scope, dev, _, asked = _host_and_scope(said)
+    assert (await system_action(host, scope, {"request": request_})).text == NOT_ASKED
+    assert asked == [] and dev.radio_state["wifi"] is True
+
+
+async def test_a_declined_card_is_not_shown_again() -> None:
+    from test_system_phase_a2 import _host_and_scope
+
+    from swift.workflows.system_tools import NOT_ASKED, system_action
+
+    host, scope, dev, _, _ = _host_and_scope("Turn off the wire.")
+    asked: list[str] = []
+
+    async def reject(title: str, *a: object) -> str:
+        asked.append(title)
+        return "reject"
+
+    scope.confirm = reject  # type: ignore[assignment]
+    assert not (await system_action(host, scope, {"request": "turn off wifi"})).ok
+    assert (await system_action(host, scope, {"request": "turn off bluetooth"})).text == NOT_ASKED
+    assert asked == ["Turn off Wi-Fi?"] and dev.radio_state == {"wifi": True, "bluetooth": True}
 
 
 @pytest.mark.parametrize(("said", "kind"), [

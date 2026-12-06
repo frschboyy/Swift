@@ -16,20 +16,20 @@ from swift.workflows.system_tools import system_action
 SAID = "time me for two minutes"
 
 
-async def test_a_system_action_the_grammar_misses_is_recorded_as_not_asked() -> None:
+async def test_a_system_action_swift_wont_card_is_recorded_as_not_asked() -> None:
     host, scope, _, _, _ = _host_and_scope(SAID)
     record: dict = {"transcript": SAID}
     scope.on_refusal = lambda e: note_refusal(record, e)
     lines: list[str] = []
     sink = logger.add(lambda m: lines.append(str(m) + json.dumps(m.record["extra"])), level="INFO")
     try:
-        result = await system_action(host, scope, {"request": "set a timer for 2 minutes"})
+        result = await system_action(host, scope, {"request": "lock the computer"})
     finally:
         logger.remove(sink)
     assert not result.ok
-    assert record["tool_refusals"] == [{"tool": "system_action", "code": "not_asked", "intents": ["timer.set"]}]
+    assert record["tool_refusals"] == [{"tool": "system_action", "code": "not_asked", "intents": ["lock"]}]
     logged = [line for line in lines if "tool refused" in line]
-    assert logged and "not_asked" in logged[0] and "time me" not in logged[0] and "2 minutes" not in logged[0]
+    assert logged and "not_asked" in logged[0] and "time me" not in logged[0] and "computer" not in logged[0]
     line = summary(record)  # what swift.log's interaction line may say
     assert line["tool_refusals"] == record["tool_refusals"] and "transcript" not in line
 
@@ -38,10 +38,10 @@ async def test_each_refusal_has_its_own_reason() -> None:
     host, scope, _, _, _ = _host_and_scope("turn the wifey off")
     seen: list[dict] = []
     scope.on_refusal = seen.append
-    await system_action(host, scope, {"request": "turn off wifi"})  # the agent may offer its guess
+    await system_action(host, scope, {"request": "lock the computer"})
     await system_action(host, scope, {"request": "make me a sandwich"})
     await system_action(host, scope, {"request": "set a timer"})
-    assert [e["code"] for e in seen] == ["not_asked_offer", "unknown", "missing_slot"]
+    assert [e["code"] for e in seen] == ["not_asked", "unknown", "missing_slot"]
 
 
 async def test_a_tool_outside_the_workflow_is_recorded() -> None:

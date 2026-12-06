@@ -4,14 +4,19 @@ The lane answers the owner's own words directly. A request that mixes a system a
 for the agent ("turn the volume down and write a haiku about tea") goes to the agent, which
 can then do the system part with this tool.
 
-**Only what the owner asked for.** The phrase the agent passes is parsed with the same grammar
-as the lane, and each intent must also be found, with the same details, in a clause of the
+**Done directly only what the owner asked for.** The phrase the agent passes is parsed with the same grammar
+as the lane, and an intent runs as asked when it is found, with the same details, in a clause of the
 owner's own request (``RunScope.said``), or of their own answer to one of the run's questions
 (``RunScope.answers``: said aloud, or typed in the text box; an answer typed on the card arrives as a
 click and doesn't count; never a click on an option the run wrote, never a bare yes). An answer asks
-only for a switch the owner can see and put back (``FROM_ANSWERS``). So a web page, a file or the model itself can never
-lock the PC, switch off Wi-Fi or open a search the owner didn't ask for: the tool answers
-"not asked for" and does nothing.
+only for a switch the owner can see and put back (``FROM_ANSWERS``).
+
+**Anything else is Swift's own card, not a refusal** (WIFI-PICK-01): a typo or a mishear the grammar misses
+shows "Turn off Wi-Fi?", and only a gesture or the name on that card runs it. So a web page, a file or the model
+itself can at most make a card appear. Only for what Swift may guess (``understand.PROPOSABLE``, and airplane
+mode on): never lock, a search, a window, a settings page or a screenshot. Never for words that say not to, and
+no second such card once one was declined,
+and never in a workflow run, which reads other people's words and keeps to what the owner named.
 
 Through the gateway like every tool: ``system_action`` is reversible and journaled; switching
 Wi-Fi or Bluetooth off, or airplane mode on, is ``system_action_disruptive`` and needs the
@@ -30,7 +35,7 @@ from loguru import logger
 from swift.connectors.base import ConnectorError
 from swift.security.gateway import Action
 from swift.system import intents as it
-from swift.system.understand import understand
+from swift.system.understand import PROPOSABLE, understand
 from swift.workflows.scope import RunScope
 from swift.workflows.tools import ToolHost, ToolResult, ToolSpec, _obj
 
@@ -79,20 +84,12 @@ _NOT = re.compile(r"\b(?:not|don't|dont|never|no)\b")
 MAX_STAND_IN = 3
 
 
-# Its example once named Wi-Fi and Bluetooth, and the agent copied it word for word, offering Bluetooth the owner
-# never said (owner checks 201 and 206, 2026-11-13).
-# The refusal is the agent's to recover from, not to explain (owner checks 128 and 144, 2026-11-09: "Swift
-# blocked the action because your original request said 'wafer'... say 'turn off Wi-Fi' again").
 NOT_ASKED = (
-    "Not done yet: the owner's words don't name that. Speech recognition often mishears one word, so if it is "
-    "a likely reading of what they said, offer it: call ask_owner with kind 'choice', a short question naming your "
-    "best guess, and as the other option only another reading of the same misheard word, never a thing they "
-    "didn't mention (e.g. heard 'turn the volume town': 'Did you mean down or up?', options ['down', 'up']). When "
-    "they answer by naming it, call system_action again: their answer counts. "
-    "If it isn't a likely reading, say in one short sentence that you didn't do it. Never explain Swift's "
-    "rules or tell them to say it again. Ask once: a yes to your own question isn't the owner asking."
+    "Not done: the owner didn't ask for that. Say in one short sentence that you didn't do it. "
+    "Never explain Swift's rules or tell them to say it again."
 )
-NOT_ASKED_PLAIN = "Not done: the owner didn't ask for that. Say in one short sentence that you didn't do it."
+# The quiet line on a card for an action the owner's words didn't clearly ask for.
+UNSURE = "I'm not sure this is what you asked for."
 
 
 def _same(a: it.Intent, b: it.Intent) -> bool:
@@ -118,11 +115,12 @@ async def system_action(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
     missing = [i for i in wanted if not any(_same(i, a) for a in asked)]
     if not missing and any(not any(_same(i, a) for a in owner_intents(scope.said)) for i in wanted):
         logger.info("system action asked for in an answer")  # owner check 201: only the answer named it
-    if missing:
-        # Offer a guess only when an answer could unlock it, and only once (second review of 20ff906).
-        offer = not scope.answers and all(from_answer(i) for i in missing)
-        scope.refused("system_action", "not_asked_offer" if offer else "not_asked", [i.name for i in missing])
-        return ToolResult(False, NOT_ASKED if offer else NOT_ASKED_PLAIN, expected=True)
+    if missing and (
+        not scope.said or scope.grant is not None or scope.card_declined or understand(scope.said, each_clause=True).act == "negation"
+        or not all(i.name in PROPOSABLE or (i.name == "airplane" and it.disruptive(i)) for i in missing)
+    ):
+        scope.refused("system_action", "not_asked", [i.name for i in missing])
+        return ToolResult(False, NOT_ASKED, expected=True)
     said: list[str] = []
     for intent in wanted:
         disruptive = it.disruptive(intent)
@@ -136,11 +134,20 @@ async def system_action(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
             return intent.name  # the receipt: the intent only, never its words
 
         token = uuid.uuid4().hex  # each call is its own action: "volume up" twice is two changes
+        unsure = intent in missing
+        carded = disruptive or unsure
         question, note = (await lane.question([intent])) if disruptive else ("", "")
+        if unsure:
+            note = f"{UNSURE} {note}".strip()
+            if not disruptive:
+                question = lane.guess_question(intent)  # names every detail a yes runs
+                if question is None:
+                    return ToolResult(False, "That time has already passed. Nothing was done.", expected=True)
         action = Action(
-            tool="system_action_disruptive" if disruptive else "system_action",
+            # The confirm tool: for a disruptive change, and for one the owner didn't clearly ask for.
+            tool="system_action_disruptive" if carded else "system_action",
             targets=(),
-            title=question if disruptive else intent.name,
+            title=question if carded else intent.name,
             detail=note,
             artifact_id=None,
             digest=lambda token=token: hashlib.sha256(token.encode()).hexdigest(),
@@ -150,6 +157,8 @@ async def system_action(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
         )
         outcome = await host.gateway.execute(scope, action)
         if outcome.status != "done":
+            if unsure and outcome.status == "rejected":
+                scope.card_declined = True
             scope.refused("system_action", f"gateway_{outcome.status}", [intent.name])
             reason = outcome.reason or "It wasn't done."
             done = " ".join(said)

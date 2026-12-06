@@ -3724,3 +3724,18 @@ About 2 minutes. Nothing is sent: you stop the first send in time and reject the
 You should see: in step 2, "You stopped it in time: it wasn't sent", and the request waits in the stack. In step 3,
 the card that comes up is the email's own send card: the To line, the subject and the whole message, with **Edit**
 and **Send**, exactly as before. It is never a card with Send and no email on it. Nothing is sent.
+
+### Turning Wi-Fi off asks once (claude/fix-wifi-off-card, 2026-12-07)
+
+About 2 minutes. Wi-Fi really goes off in this one: turn it back on at the end.
+
+<a id="check-fix-wifi-off-card-1"></a>**Check fix-wifi-off-card-1. One question, and yes turns Wi-Fi off**
+1. Type "turn of wifi" (with one f). Read the question, then click **No**.
+2. Say "Hey Swift, turn off the Wi-Fi". Answer "yes".
+3. Say "undo that" (or switch Wi-Fi on from the taskbar).
+4. Type "turn off the wifie". If a card comes up, click **Reject**.
+
+You should see: in steps 1 and 2, one question, "Turn off Wi-Fi?", straight away. Swift never asks you to pick Wi-Fi
+first and never says it didn't accept the request. In step 1 Wi-Fi stays on. In step 2 it goes off. In
+step 4, after a moment's work, a card "Turn off Wi-Fi?" with "I'm not sure this is what you asked for", never a
+pick-one question.

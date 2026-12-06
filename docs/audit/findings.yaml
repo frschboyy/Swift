@@ -11,7 +11,7 @@
   area: routing
   severity: high
   product_rule: false
-  status: open
+  status: fixed
   confidence: confirmed
   evidence: 'Root cause: the provenance check that keeps a worker from choosing a system action (owner_intents) is
     the same narrow grammar as the lane (intents.parse). A request the grammar misses goes to the agent, whose
@@ -40,7 +40,10 @@
     change (R4, R5): needs a review by someone other than its author before merge. Its review (2026-11-25) approved
     it with conditions F1, F2, applied with F3 (the owner: guesses off means no guess, from a sound-alike either; this also
     fixed the phase 2 gap where enabled with guesses off still guessed), F4 and F5 (no "waffle"), one commit each.
-    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite.'
+    Rechecked 2026-11-28, still reproduces, its strict xfail still fails in the full suite. 2026-12-07
+    (claude/fix-wifi-off-card, root fix of the agent path, WIFI-PICK-01): an action the words don''t clearly ask for
+    gets Swift''s own card instead of a refusal, and the xfail passes. Left: lock, search, windows, settings pages and
+    screenshots stay refused, and a workflow run whose system part the grammar misses has no system_action.'
 - id: EX-04
   title: A cancel (Esc, or Swift quitting) that lands while a Claude Code run closes never finishes; the request hangs
     and keeps one of the three run slots until Swift restarts.
@@ -6091,3 +6094,20 @@
   test: tests/unit/test_misheard.py::test_turn_of_wifi_asks_once_and_a_yes_turns_it_off
   note: 'Fixed 2026-12-07 (claude/fix-wifi-off-card, root fix): "turn of" is a sound-alike of "turn off", so Swift
     asks "Turn off Wi-Fi?". It never acts without a yes.'
+- id: WIFI-PICK-01
+  title: A worker's system action the owner's words didn't match was refused, and the owner's click on the worker's
+    own pick-one question could never allow it.
+  source: 'owner report, 2026-12-07 01:26-01:28 (runs 109e874a and 3b608b65)'
+  module: src/swift/workflows/system_tools.py
+  area: actions
+  severity: high
+  product_rule: true
+  status: fixed
+  confidence: confirmed
+  evidence: 'system_action refused with a text telling the worker to ask a choice and that the answer counts. A click
+    on an option the run wrote is never added to RunScope.answers, so the second call was refused too, for any typo or
+    mishear.'
+  test: tests/unit/test_dialogue.py::test_what_the_words_dont_clearly_ask_gets_swifts_card_and_a_yes_runs_it
+  note: 'Fixed 2026-12-07 (claude/fix-wifi-off-card, root fix; the owner chose it over a word-list fix): Swift shows
+    its own confirm card, which takes a gesture or the name, never a plain yes (intake.approves unchanged). A
+    product-rule change: a worker can now make such a card appear, so it needs review by another author.'

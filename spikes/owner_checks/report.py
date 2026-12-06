@@ -524,6 +524,7 @@ def _checks(rows: list[dict[str, Any]], log: list[str], runs_dir: Path | None = 
         ("492 Edit the draft on the send card; the edit asks again", LOOK, "check: Enter in Subject moved to Message; a new card with your text; rejected, nothing sent"),
         ("493 an email you write yourself", LOOK, "check: empty card, Send off, the box opened; Done shows your text on a new card; rejected"),
         ("494 a send stopped while Sending, reopened from the stack, shows the whole email", LOOK, "check: To, subject, message and Edit on the reopened card; rejected, nothing sent"),
+        ("fix-wifi-off-card-1 'turn off wifi' and 'turn of wifi' ask once; yes turns it off", LOOK, "check: one question, Turn off Wi-Fi?, no pick-one first; Wi-Fi went off; then back on"),
         ("485 a yes said as the screen locks answers nothing", LOOK, "first: did Swift react to the hotkey? if not, inconclusive; then the Wi-Fi stayed on, the question waited in the stack"),
         ("452 the orb grows with your voice at rest, never while paused", LOOK, "check on screen: blue dot, grey off, still while paused"),
         ("453 the card's mic button and Space: one follow-up, same conversation", LOOK, "check: ends by itself; no mic on an OK card"),

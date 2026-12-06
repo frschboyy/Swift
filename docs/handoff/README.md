@@ -180,7 +180,11 @@ replaces the v2 order of 2026-11-06 (product-direction §8). Every item that ord
    adaptation-decision class. Also the ADRs for decisions 4a-4c (I8 for all sensing, the adaptation class, learning
    presentation from overrides), each with a second reviewer. This is the one new design document allowed.
    **Drafted 2026-12-05 (PR into `v3`):** [`module-3-presentation-policy.md`](../design/module-3-presentation-policy.md)
-   and ADR-024 to ADR-026 (Proposed); Francis's decisions D1-D11 are at the end of the design.
+   and ADR-024 to ADR-026 (Proposed); Francis's decisions D1-D11 are at the end of the design. **Revised
+   2026-12-06** from his architecture questions (who started it first, R1b, the sharing rule, timing by score, the
+   Why? button and Why page, ADR-024 and ADR-025 rewritten); what doesn't belong in module 3 (system shape, window
+   experiment, Space, screen awareness, watchers and mail, build order) is in
+   [`v3-architecture-direction.md`](../design/v3-architecture-direction.md).
 5. **On `v3`, build modules 3 and 6** (2 to 3 weeks): one presentation-policy owner outside `session.py`
    (`TAKES_FRONT`, the shrink, due timing, call holds and the anchor move into it); `intake.approves` asks it
    "shown and present?" instead of taking `in_front=`; the adaptation log and a weekly report; built-in comparisons
@@ -283,14 +287,16 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 | 19 | Offline: a local model (Ollama), or local lanes only | Offline (G) |
 | 20 | Voice ID enrolment | H |
 | 21 | Phone companion (tunnel), or leave it out | H |
-| 22 | Which two watchers or nudges first (boss emails, tech news, opportunities, meeting soon, morning brief) | Watchers (v3 step 9) |
+| 22 | Which two watchers or nudges first (boss emails, tech news, opportunities, meeting soon, morning brief). Recommended 2026-12-06: **emails from specific people** first ([`v3-architecture-direction.md`](../design/v3-architecture-direction.md) §6b) | Watchers (v3 step 9) |
 | 23 | Personal index of mail, calendar and folders (local); which first | ADR-016 §6.1 |
 | 24 | ~~Parity target~~: superseded by the product direction (2026-10-28): parity only where daily use asks for it | Answered |
 | 25 | A plain privacy statement in settings (AI work in Claude's cloud; speech, system lane and index local) | Step 7 |
-| 26 | Screenshots to a cloud model as a fallback (ADR-012 D5) | Deferred |
+| 26 | Screenshots to a cloud model as a fallback (ADR-012 D5). Replaced 2026-12-06 by decision 30 (ADR-024 option b) | See 30 |
 | 27 | Other AI providers (Codex, Hermes), and which tasks they'd take | A second worker (Later) |
 | 28 | Learning by watching PC use (ADR-011 L3), a strong privacy decision | Never without a yes |
 | 29 | Keep Windows first but make the core not depend on Windows, and put provider independence ahead of it? Saved 2026-11-15, not studied: [`cross-platform-readiness.md`](../explorations/cross-platform-readiness.md) | When the owner is ready; not before Swift is stable on Windows |
+| 30 | **Attaching a screen image to a cloud request yourself** (ADR-024 §2.5): (a) strict, pixels never leave; or (b) attached by you with a gesture, shown on the card like a file, never automatic, never the agent's choice, never from an excluded app. Recommended (b); a product-rule change, reviewed by someone other than its author | C9 (screen), or any feature that reads an image |
+| 31 | **A freeze exception for reading mail on demand** ("reply to Janet" needs Swift to read her thread): the `gmail.readonly` scope (Francis signs in again), a privacy-doc update, and a product-rule review of recipients from a thread ([`v3-architecture-direction.md`](../design/v3-architecture-direction.md) §6a) | Reading mail before step 5 merges; otherwise after it |
 
 ## 6. Branches, sessions and folders
 
@@ -298,7 +304,7 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 
 | Branch | What | State |
 |---|---|---|
-| `claude/v3-module3-design-0a0fe5` | Module 3 design and ADR-024 to ADR-026 (docs only), PR into `v3` | Waiting for the ADRs' second review and Francis's decisions D1-D11 |
+| `claude/v3-module3-design-0a0fe5` | Module 3 design and ADR-024 to ADR-026 (docs only), PR into `v3` | Revised 2026-12-06 (direction doc added); waiting for the ADRs' second review and Francis's decisions D1-D11 |
 | `v3` | Long-lived branch for Vision v3, cut from `main` at `174cf692` on 2026-12-03; on GitHub | v3 work branches off it and merges back by pull request |
 | `backup/v2-2026-12-03` | Today's v2, backed up on GitHub (same commit as `v3`'s start) | Keep; never change it |
 | `claude/c9-screen-awareness-design` | C9 screen-awareness design, `docs/design/c9-screen-awareness.md` only (from `3fa5c2eb`, its stale handoff edits dropped); worktree `Swift.worktrees/c9-design-privacy-scope-swift` | Docs only. Not reviewed, not merged |

@@ -55,8 +55,10 @@ def classify(r: Reading) -> tuple[str | None, list[str]]:
         return SHARING, [c for c, on in (("call", r.call), ("presenting", r.presenting)) if on]
     if r.fullscreen or r.d3d:
         return IMMERSIVE, ["fullscreen"] if r.fullscreen else ["d3d"]
-    if r.busy and r.near_full:  # Windows calls it full screen; BUSY alone also blinks while typing (owner run 14:38:42)
-        return IMMERSIVE, ["busy", "near_full"]
+    # BUSY is PC-wide and goes stale (blinks while typing, 14:38:42; held over a silent window, 2026-12-06): it counts
+    # only for a near-full window that plays sound itself, like the full-screen Sudoku (final run 04:18:51).
+    if r.busy and r.near_full and r.audio:
+        return IMMERSIVE, ["busy", "near_full", "audio"]
     if r.near_full and r.audio and r.idle_s >= NEAR_IDLE_S:
         return IMMERSIVE, ["near_full", "audio", "no_input_20s"]
     if r.desktop:
@@ -368,7 +370,7 @@ _local = threading.local()  # per thread: the COM objects stay in the thread (an
 class WatchProbe:
     """For ``calls.CallWatch``: is the foreground window's monitor Immersive? (``in_call`` is that watch's name for
     "the hold is on".) Reads only that monitor; the audio sessions only when a near-full window has had no input for
-    ``NEAR_IDLE_S`` and nothing else already decides it (§5.2 Cost)."""
+    ``NEAR_IDLE_S`` or Windows says BUSY, and nothing else already decides it (§5.2 Cost)."""
 
     def in_call(self) -> bool:
         if sys.platform != "win32":
@@ -398,7 +400,7 @@ class WatchProbe:
         reading = Reading(idle_s=idle, fullscreen=fullscreen(covers(r, m), zoomed, caption),
                           near_full=overlap(r, mi.rcWork) >= NEAR_FRACTION, d3d=quns.value == QUNS_D3D,
                           busy=busy(quns.value))
-        if classify(reading)[0] == IMMERSIVE or not reading.near_full or idle < NEAR_IDLE_S:
+        if classify(reading)[0] == IMMERSIVE or not reading.near_full or (idle < NEAR_IDLE_S and not reading.busy):
             return reading
         return Reading(**{**reading.__dict__, "audio": self._plays(win.app_pid(fg))})
 

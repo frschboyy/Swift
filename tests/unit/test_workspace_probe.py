@@ -25,7 +25,7 @@ def test_owner_run_full_screen_films_read_immersive_not_sharing() -> None:
     # Owner run 14:41:34, 14:46:31, 14:54:48: flags=near_full,audio quns=2, idle 1-43 s. They read Sharing.
     for idle in (1, 7, 43):
         r = R(idle_s=idle, near_full=True, audio=True, busy=True, presenting=probe.presenting(2))
-        assert classify(r) == (probe.IMMERSIVE, ["busy", "near_full"])
+        assert classify(r) == (probe.IMMERSIVE, ["busy", "near_full", "audio"])
 
 
 def test_owner_run_a_busy_blink_while_typing_stays_working() -> None:
@@ -64,7 +64,7 @@ def test_owner_rerun_full_screen_store_game_reads_immersive_while_played() -> No
     # Measured on the app's largest window, it covers the monitor: full screen beats typing.
     assert classify(R(idle_s=0, fullscreen=True, audio=True, busy=True)) == (probe.IMMERSIVE, ["fullscreen"])
     # Near-full with Windows' full-screen state beats typing too.
-    assert classify(R(idle_s=0, near_full=True, busy=probe.busy(7))) == (probe.IMMERSIVE, ["busy", "near_full"])
+    assert classify(R(idle_s=0, near_full=True, audio=True, busy=probe.busy(7))) == (probe.IMMERSIVE, ["busy", "near_full", "audio"])
 
 
 def test_busy_and_app_mean_a_full_screen_app() -> None:
@@ -144,3 +144,12 @@ def test_audio_match_follows_the_process_tree() -> None:
     assert probe.audio_match(20, {11}, procs) == "name"  # another window of the same browser: not counted
     assert probe.audio_match(30, {11}, procs) == "-"
     assert probe.audio_match(10, set(), procs) == "-"
+
+
+def test_a_stale_busy_does_not_make_a_silent_window_immersive() -> None:
+    # Owner, 2026-12-06 ~14:30 (checks 492/493): "Holding 1 while you watch" with nothing playing. WatchProbe read
+    # idle 13 s, near_full (the Claude app, not maximised), busy (quns 2, no full-screen window), no sound, no d3d.
+    # QUNS is PC-wide, so BUSY says nothing about this window; its own sound has to.
+    assert classify(R(idle_s=13.3, near_full=True, busy=probe.busy(2))) == (probe.WORKING, ["typing"])
+    # Re-read on the same PC while fixing it: the Claude app maximised with a title bar, quns 2, 108 s idle.
+    assert classify(R(idle_s=108, near_full=True, busy=True)) == (None, ["between"])

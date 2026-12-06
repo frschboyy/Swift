@@ -5923,3 +5923,25 @@
   evidence: ADR-010 lines 56 and 100; docs/threat_model.md has no row for the owner's-words source.
   test: null
   note: Update with PR3-02's decision.
+- id: CAMP2-04
+  title: Swift said "Holding 1 while you watch" with nothing playing and held the send card, because Windows' PC-wide
+    BUSY state plus any near-full window read as Immersive.
+  source: owner, during checks 492/493, 2026-12-06
+  module: src/swift/workspace.py
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'WatchProbe read idle 13 s, near_full, busy (quns 2), no audio, no d3d, not fullscreen; classify gave
+    immersive [busy, near_full]. Re-read while fixing it: quns 2 with the front window an ordinary maximised app with a
+    title bar (work area = whole monitor on both monitors), still immersive. Why Windows says BUSY is unproven (the
+    TextInputHost CoreWindow that covers monitor 2 is shell-cloaked; maximised windows with an auto-hidden taskbar are
+    the other candidate). The rule only needed BUSY to mean this window, and QUNS is PC-wide.'
+  test: tests/unit/test_workspace_probe.py::test_a_stale_busy_does_not_make_a_silent_window_immersive
+  note: 'Fix label: root (of the false hold; the stale BUSY itself is Windows''). BUSY + near_full now needs the
+    window''s own sound (reason codes busy, near_full, audio); WatchProbe reads the audio sessions whenever BUSY and a
+    near-full window would otherwise not decide it, not only after 20 s without input. Kept: full-screen films
+    (fullscreen), D3D, the maximised Sudoku of the final run 04:18:51 (audio_match=pid). Lost: a silent near-full app
+    with BUSY that is not full screen by geometry. Live re-read after the fix: free, no_input_2m. Owner re-runs: 482
+    (films still hold), 492/493 (nothing holds the card).'

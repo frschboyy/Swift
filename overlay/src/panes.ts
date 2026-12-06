@@ -31,7 +31,34 @@ export type TypeView = {
   reach?: boolean; onCard?: string | null;
   // Fix mode (heardfix.ts): correcting what Swift heard on a request's clip. Enter saves a label only.
   fix?: { clip: string; heard: string };
+  // Edit mode (CAMP2-02): the subject and body of the email on Swift's send card ``request``, to change; To shown, not
+  // editable. Done sends ``draft.edit`` (a new version on a new card); never a request or an approval.
+  edit?: EditView;
 };
+
+// draft: the draft (artifact) it edits, which outlives one card; was: what the card shows; subject, body: the owner's
+// text so far (kept across a redraw, a new card for the same draft and a closed pane); note: a line over the fields
+// (why Done was refused, or that the card changed); sent: Done was pressed, waiting for the new card.
+export type EditView = {
+  request: string; draft: string; to: string; was: { subject: string; body: string }; subject: string; body: string;
+  write: boolean; note?: string; sent?: boolean;
+};
+
+/** The edit pane's ``draft``: an artifact id is its run's only ("draft-1" again in the next request; owner check 492). */
+export const editDraft = (runId: string, artifactId: string): string => `${runId}/${artifactId}`;
+
+/** A new send card is the edited draft's own (a change said on it, Done's new version), not the same card or another request's. */
+export const editFollows = (edit: { draft: string; request: string }, card: { run_id: string; artifact_id?: string | null; request_id: string }): boolean =>
+  !!card.artifact_id && editDraft(card.run_id, card.artifact_id) === edit.draft && card.request_id !== edit.request;
+
+/** Its run ended: the card it edits is gone, so the pane goes too (it was left open and took the next request's card). */
+export const editRunEnded = (edit: { draft: string } | undefined, runId: string | null): boolean =>
+  !!edit && !!runId && edit.draft.startsWith(`${runId}/`);
+
+/** Its run ended behind the card in front: no result comes for it, only its row (session.py _send_rows; PR #9 review 1).
+ * A run that isn't a row is in front, or its card waits in the stack: the pane stays. */
+export const editRowEnded = (edit: { draft: string } | undefined, rows: { run_id: string; state: string }[]): boolean =>
+  rows.some((r) => ["result", "error", "done"].includes(r.state) && editRunEnded(edit, r.run_id));
 
 /** The tray menu (ADR-017): Swift's status, where the overlay sits, and the menu's actions. */
 export type TrayView = {
@@ -199,7 +226,7 @@ export function paneSize(spec: PaneSpec): { w: number; h: number } {
       return { w: v.expanded ? 320 : 280, h: (v.expanded ? 64 + 76 * Math.min(6, v.items.filter((i) => i.kind !== "pinned").length) : 80)
         + 38 * Math.min(5, v.items.filter((i) => i.kind === "pinned").length) };
     case "type":
-      return v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows || v.ask || v.working ? 44 : 0) };
+      return v.edit ? { w: 560, h: 440 } : v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows || v.ask || v.working ? 44 : 0) };
     case "tray":
       return { w: 280, h: 400 };
     case "live":

@@ -2735,8 +2735,9 @@ window.setInterval(() => {
   } else if (stageNow() === "confirm") tickConfirm();
   if (pres.rows.length) drawRows();  // their elapsed time, and "Got it" settling
   // The stack's glow fades: that's in what's wanted.
-  if (paneWindows && stack.items.length) void syncPanes();
+  // OC492-05: the sweep first. A sync is busy until its microtasks run, so a sweep after it in this tick was always skipped.
   if (++sweepTick % 3 === 0) void sweepPanes();
+  if (paneWindows && stack.items.length) void syncPanes();
   setLive(L.tick(live, Date.now(), liveHovered()));
   if (!paneWindows && L.openRuns(live).some((r) => !r.ended)) {
     for (const node of liveEl?.querySelectorAll<HTMLElement>(".live--running .elapsed") ?? []) {

@@ -6038,3 +6038,17 @@
     its view only after its listener is registered, and asks again each second (5 times) while none has come; Edit on
     a box believed open and there sends its view again. Trace: the pane''s first view, each ask again, and what main
     did on ready.'
+- id: OC492-05
+  title: The pane sweep (strays and lost windows, every 3 s) never ran while anything waited in the stack.
+  source: 'owner repro with overlay.log, 2026-12-06 ("panes sweep skipped: busy" every 3 s for minutes)'
+  module: overlay/src/main.ts
+  area: screen
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'The once-a-second tick called syncPanes() for the stack''s glow and then, in the same tick, sweepPanes().
+    PaneSync.sync sets running at once and clears it only after its microtasks, so sweepPanes always saw busy and
+    returned while the stack had items. Strays and lost windows (OC492-03) were then never swept.'
+  test: 'overlay/tests/panes.test.ts::"OC492-05: the once-a-second tick sweeps before it syncs the stack, so the sweep isn''t always busy"'
+  note: 'Fixed 2026-12-06 (claude/edit-cancel-reopen, root fix) by sweeping before the stack''s sync in the tick.'

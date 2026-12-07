@@ -49,7 +49,7 @@ from loguru import logger
 from swift.connectors.base import Contact, ConnectorError
 from swift.security.journal import Journal
 from swift import asking
-from swift.workflows.scope import RunScope
+from swift.workflows.scope import RunScope, Sending
 
 # "revise": the owner wants a change first; ``reason`` holds their words (nothing was done).
 # "unknown": the service may have done it; Swift couldn't tell (a dropped connection). Never "failed".
@@ -291,6 +291,7 @@ class ActionGateway:
                 return Outcome("rejected", "The owner stopped it before it went")
         # Too late to stop it now: a stop lets it finish, journaled and shown as it ends, then ends the run.
         work = asyncio.ensure_future(self._perform(scope, action, action_id, policy, approved_digest, status))
+        scope.sending = Sending(action.title, work)  # a stop now waits for it (stops.worker)
         try:
             return await asyncio.shield(work)
         except asyncio.CancelledError as stop:

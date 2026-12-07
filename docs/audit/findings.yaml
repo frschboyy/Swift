@@ -6141,3 +6141,21 @@
   note: 'Overlay trace lines added 2026-12-07 for the working card''s Stop ("stop clicked: cancel, stage ..."), the
     live view''s Stop ("stop clicked: run.stop <run id>") and Esc ("esc: cancel, stage ..."), so the next occurrence
     shows when the click was made. Owner check fix-stop-during-grace-1 asks for the overlay.log lines if it happens again.'
+- id: SEND-STOP-04
+  title: A stop while the email was going (past the countdown, the service still busy) said "Cancelled." and parked the
+    run, and then the email went and its card said Sent.
+  source: 'review of PR #15 (second author), 2026-12-07'
+  module: src/swift/stops.py, src/swift/security/gateway.py, src/swift/workflows/scope.py
+  area: actions
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'stops.worker read scope.done right after executor.cancel. That doesn''t wait for the agent SDK''s tool task,
+    which still had the send (Gmail takes about a second), so done was empty: the stop said "Cancelled." and parked the
+    run as "stopped" while the gateway finished the send. A likely moment for a stop that is just too late. Reproduced
+    by the test below (fake connector, a 0.6 s send), which fails without the fix.'
+  test: tests/unit/test_stop_in_grace.py::test_a_stop_while_the_email_is_going_says_it_went
+  note: 'Fixed 2026-12-07 (claude/fix-stop-during-grace, root): the gateway keeps the run''s latest send on the scope
+    (RunScope.sending, with its task while it goes); stops.worker waits for that task, up to LATE_STOP_WAIT_S (the
+    gateway''s own bound for a late stop), before it says what happened.'

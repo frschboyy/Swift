@@ -14,6 +14,7 @@ from typing import Any
 
 from swift import clock
 from swift.executors.base import ExecResult
+from swift.security.gateway import LATE_STOP_WAIT_S
 
 # How long after a Stopped card a "stop" with nothing running brings it back instead of clearing it.
 KEEP_S = 10.0
@@ -25,9 +26,12 @@ def line(words: str | None, short: Any) -> str:
 
 
 async def worker(session: Any, run: Any, record: dict[str, Any], executor: Any, run_id: str, said: str) -> None:
-    """A stopped request's worker is stopped first, so a send it had under way has finished or stopped, then the card
-    says what happened: ``said``, or that the email had already gone (SEND-STOP-02)."""
+    """A stopped request's worker is stopped first, and a send it had under way is let finish (SEND-STOP-04); then the
+    card says what happened: ``said``, or that the email had already gone (SEND-STOP-02)."""
     await executor.cancel(run_id)
+    sending = run.scope.sending if run.scope is not None else None
+    if sending is not None and sending.work is not None and not sending.work.done():
+        await asyncio.wait({sending.work}, timeout=LATE_STOP_WAIT_S)  # the SDK's tool task: no cancel waits for it
     gone = None if record.get("paused") else sent_before(run.scope, record)
     result = ExecResult("done", gone) if gone else ExecResult("cancelled", said)
     await session._send_result(run_id, result, session._agent())

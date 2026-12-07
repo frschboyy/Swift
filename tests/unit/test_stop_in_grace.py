@@ -87,3 +87,43 @@ async def test_a_stop_once_it_has_gone_says_so_and_isn_t_kept_to_pick_up(stop: s
     await until(lambda: records)
     assert "parked" not in records[-1] and session.parked.get(records[-1]["thread"]) is None
     await finish_all(session, agent)
+
+
+def _parked_run(**kw: Any) -> Any:
+    from swift.parked import ParkedThreads
+
+    return make(kw.pop("cls", SdkLike), parked=ParkedThreads(None))
+
+
+async def _approve(session: Any, out: Any, seen: int = 0) -> str:
+    await until(lambda: len([m for m in out.messages if m.type == "confirm.request"]) > seen
+                and out.last("confirm.request")["tool"] == "send_email")
+    card = out.last("confirm.request")
+    await session.handle(Message("confirm.reply", {"request_id": card["request_id"], "decision": "approve"}))
+    return card["run_id"]
+
+
+async def test_a_stop_while_the_email_is_going_says_it_went() -> None:
+    """SEND-STOP-04 (review of PR #15): a stop after the countdown, while the service still had the email, said
+    "Cancelled." and parked the run, and then the email went: the executor's stop doesn't wait for the SDK's tool task."""
+    session, out, records, agent, stt = _parked_run()
+    session.tools.gateway.send_grace_s = 0.2
+    connector = session.tools.connector
+    send = connector.send
+
+    async def slow(email: Any) -> Any:
+        await asyncio.sleep(0.6)  # Gmail takes about a second
+        return await send(email)
+
+    connector.send = slow
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday")
+    await _approve(session, out)
+    await until(lambda: any(s["state"] == "sending" and "stop" not in s.get("reason", "") for s in _send_states(out)), 3)
+    assert connector.sent == []
+    await session.handle(Message("cancel", {}))
+    await until(lambda: records, 5)
+    assert len(connector.sent) == 1
+    assert (out.last("result")["status"], out.last("result")["summary"]) == ("done", "Already sent to Dr Ada Lovelace: stopping can't undo it.")
+    assert "parked" not in records[-1] and session.parked.get(records[-1]["thread"]) is None
+    await finish_all(session, agent)
+

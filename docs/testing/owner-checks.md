@@ -3729,7 +3729,7 @@ and **Send**, exactly as before. It is never a card with Send and no email on it
 
 About 1 minute. Rebuild and restart Swift first. Nothing is sent.
 
-<a id="check-fix-type-box-first-open-1"></a>**Check fix-type-box-first-open-1. Pressing the typing key again doesn't lose the box**
+<a id="check-495"></a>**Check 495. Pressing the typing key again doesn't lose the box**
 1. Right after Swift starts, press **Ctrl+Space**, then press it twice more, about half a second apart, without waiting.
 2. Wait 5 seconds. Then press **Esc**.
 
@@ -3740,7 +3740,7 @@ Esc closes it. If no box ever comes up, note the time: overlay.log now records e
 
 About 2 minutes, with Swift in debug mode, as you've been running it since 2026-12-05. Nothing is sent or changed.
 
-<a id="check-fix-wake-endless-listen-1"></a>**Check fix-wake-endless-listen-1. After "hey Swift", Swift stops listening by itself**
+<a id="check-496"></a>**Check 496. After "hey Swift", Swift stops listening by itself**
 1. Say "Hey Swift", stop, and wait for Swift to show it's listening.
 2. Say "what time is it", then stay quiet. Don't touch the hotkey.
 3. Do steps 1 and 2 again, right away.

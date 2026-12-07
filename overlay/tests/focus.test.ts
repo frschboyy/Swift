@@ -26,3 +26,13 @@ test("A7: keyboard entry opens only from its hotkey; the text box only from a ho
   assert.ok(opens.some((l) => l.includes("seams decision 4")));
   assert.ok(opens.some((l) => l.includes('"Change"')) && opens.some((l) => l.startsWith("if (!typing) toggleTyping();")));
 });
+
+test("CAMP2-02: the edit pane opens from Edit, and on its own only for the write card (the A7 exception, PR #6 review 8)", () => {
+  // The edit pane is the text box in edit mode, so it takes the keyboard. A card appearing never opens it, except
+  // the write card the owner just asked for ("I'll write it"): that one exception, nowhere else.
+  const main = read("../src/main.ts");
+  const opens = lines(main, /openEdit\(data\.request_id/);
+  assert.equal(opens.length, 2, opens.join("\n"));
+  assert.ok(opens.some((l) => l.includes('onclick: () => openEdit(')));  // a click on Edit (or Write)
+  assert.ok(opens.some((l) => l.startsWith("if (sent?.write && !again && !typing?.edit) openEdit(")));  // the write card
+});

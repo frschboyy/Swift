@@ -1,18 +1,30 @@
-# Swift: handoff (updated 2026-11-25)
+# Swift: handoff (updated 2026-12-03)
 
 Read this first when picking Swift up in a new session or account. The map of every other document is [`docs/README.md`](../README.md); decisions already taken are listed in [`docs/decisions/log.md`](../decisions/log.md). It holds everything still open: what's built, what's left, what the owner must run and decide, and in what order. The working rules are in [`CLAUDE.md`](../../CLAUDE.md).
 
 ## In one minute
+
+- **The direction changed on 2026-12-03: Vision v3.** Francis accepted all six decisions in
+  [`vision-v3.md`](../product/vision-v3.md) §10. Swift becomes an adaptive layer over Windows: the adaptation loop
+  (module 3, the presentation policy, and module 6, the adaptation log) is built first; voice-native, not
+  voice-only; the measure is use on 5 of 7 days for 4 weeks, with two guard rails. The order is §4 below.
+- **Branches:** `main` stays today's Swift (v2) and gets only fixes from the core-path campaign. v3 work goes on
+  branches off **`v3`** (pushed to GitHub), each reviewed in a pull request into `v3`. Today's v2 is backed up as
+  `backup/v2-2026-12-03` on GitHub. Pushing any branch but `main` is allowed (`CLAUDE.md`).
+- **The freeze, until step 5 is merged into `v3`:** no findings work below high (blockers to daily use still
+  fixed), no new owner checks except the 22 core-path ones, no new explorations except module 3's design.
+
+The rest of this section is the state as of 2026-11-25:
 
 - **The code is well ahead of what's been checked on the real PC.** Most fixes since 2026-11-13 are merged and waiting for their owner checks (`ROADMAP.md`'s "Next up": every re-run group is at 0 passed, mostly because the code changed after it failed). The owner's runs so far: 2026-11-13 (two), 2026-11-14 (both PCs) and 2026-11-18 22:03 to 00:26 (checks 1–4 passed; its items drove the 2026-11-24 merges).
 - **Daily use started on 2026-11-13** (usage report, 2026-11-25): 227 requests on 8 days, much of it testing; answered by Swift 24%, done cleanly 65%, agent p50 12.4 s, $1.57. The weekly report hasn't been pasted yet.
 - **Halo is Swift's only look** (ADR-019 §10, merged 2026-11-18): no switch, no `VITE_SWIFT_LOOK`. The Halo B8 build is merged (`docs/handoff/halo-b8/PROGRESS.md`), and so are pins, History, Expand/Minimize and the stack's Cancel (2026-11-24, ADR-018 §6a, ADR-019 §11).
 - **The foundation decisions** (accepted 2026-11-15): 1–6, 8 and 10 are built, owner checks not run; 7 (deleting) and 9 (paying) apply when W2 file tools and C2 are built ([`action-authority.md`](../product/action-authority.md) §5).
 - **Merged 2026-11-25:** IA-01 phases 0–4 (a system action asked for in other words gets Swift's own question instead of dead-ending; [`intent-architecture.md`](../explorations/intent-architecture.md)) and the executor fixes EX-01 to EX-04.
-- **The groundwork is half built** (§4, step 3): run records, the memory store, `WorkerTask` and the step grant are in; the `session.py` split, settings in Swift's own store (product-direction §6.3), quiet modes and B-05 are not.
+- **The groundwork is half built** (v2's groundwork; the rest is now part of v3 step 5, §4): run records, the memory store, `WorkerTask` and the step grant are in; the `session.py` split, settings in Swift's own store (product-direction §6.3), quiet modes and B-05 are not.
 - **The Deck's Step 1 is on `main` (merged 2026-11-07); its checks haven't passed yet** ([ADR-018](../decisions/ADR-018-the-deck.md) §4.1). Whether to keep it is still the owner's call (it adds more lines than it removes).
 - **Seen in `swift.log` on 2026-11-25:** "local classifier unavailable": the local classifier didn't load on this PC, so keywords set demand and Swift makes none of IA-01's guesses (sound-alikes like "wafer" still ask). Cause not checked.
-- **Next:** a test campaign (`/campaign`, [`strategy.md`](../testing/strategy.md) §4.1, merged 2026-11-25): one build, one check at a time, a pass retires the check, ideas go to an inbox instead of becoming checks. Until it starts: run the "Run these first" list and paste the report, keep using Swift daily, paste the weekly usage report (§3).
+- **Next (superseded by §4 on 2026-12-03):** a test campaign (`/campaign`, [`strategy.md`](../testing/strategy.md) §4.1, merged 2026-11-25): one build, one check at a time, a pass retires the check, ideas go to an inbox instead of becoming checks. Until it starts: run the "Run these first" list and paste the report, keep using Swift daily, paste the weekly usage report (§3).
 
 - **§6 lists the work that isn't on `main` yet.** Every session reads §6 before it starts, and adds its own branch there. `plan.py --next-id` gives a new owner check its id.
 
@@ -144,65 +156,46 @@ The owner tests on the real PC with [`docs/testing/owner-checks.md`](../testing/
    - From a Claude Code session, the sandbox shows an old copy of `%LOCALAPPDATA%\Swift`. Pass `--interactions //localhost/c$/Users/frchi/AppData/Local/Swift/interactions.jsonl` to read the real log.
    - **So far (2026-10-29 to 11-06):** 150 requests on 4 days, 38% answered by Swift, 0% by the light model, 69% done cleanly, agent p50 22.0 s, $0.82. Most of this is testing. Targets are in product-direction §9.
 
-**The rest of the checks** (50–165) stay in the file. Run a section when its area misbehaves or changes; a full pass waits for the checks rewrite (§4). Notes for those sections:
+**The rest of the checks** (50–165) stay in the file. Run a section when its area misbehaves or changes; a full pass waits: under the freeze, only the 22 core-path checks run (§4). Notes for those sections:
 - **110–116:** remove `save_audio: true` first.
 - **120–123:** in Google Cloud Console → Google Auth Platform → Audience, **publish the app** (In production, unverified), if that hasn't been done. In Testing, Google ends the sign-in every 7 days.
 - **ADR-016 A2** isn't in the checks file: "turn off Bluetooth" → yes → "undo that"; "turn on airplane mode" → no; "turn on do not disturb"; "turn the volume down and write a haiku about tea".
 
 ## 4. The order of work
 
-Set on 2026-11-06 from the seams audit, the reliability review and the product direction. The product steps keep their numbers from [`product-direction.md`](../explorations/product-direction.md), adopted 2026-10-28, which explains each choice. In short: Swift should be the owner's own operator (recurring work, the owner's rules, any agent behind it, learning with consent), not a match for Copilot or Siri feature by feature.
+**Set on 2026-12-03 by Vision v3** ([`vision-v3.md`](../product/vision-v3.md) §9, which explains each step). It
+replaces the v2 order of 2026-11-06 (product-direction §8). Every item that order planned is mapped onto v3 in
+`vision-v3.md` §8, with when it comes back and why not now; nothing is dropped. The old §4 text is in git history
+(`git show 68fbba58:docs/handoff/README.md`).
 
-**Now: close the reliability work**
+1. **Adopt the vision and the push rule:** done 2026-12-03.
+2. **Core-path campaign on `main`:** the 22 checks in `vision-v3.md`'s appendix, in one or two sittings, with
+   `/campaign`. Done 2026-12-03 (campaign-1: 21 checks, 15 passed, 2 rough, 3 failed, 1 blocked).
+3. **Fix what it finds on `main`:** critical and high only, one finding per commit. Merge those fixes into `v3`. **This is next.** The campaign's
+   high findings, in order: CAMP1-01 and CAMP1-02 (Gmail compose doesn't fill from another Edge tab, slow, breaks
+   when the mouse moves), then FD-01 (a held "yes" doesn't answer Swift's question; raised to high). Its medium and
+   low findings (CAMP1-03 to 09, GLANCE-01, HIST-01) wait, or go if v3 replaces those surfaces.
+4. **Design module 3** (a few days): the interaction layer's nine decisions
+   ([`interaction-layer.md`](../explorations/interaction-layer.md)), the facets, the first plain rules, and the
+   adaptation-decision class. Also the ADRs for decisions 4a-4c (I8 for all sensing, the adaptation class, learning
+   presentation from overrides), each with a second reviewer. This is the one new design document allowed.
+5. **On `v3`, build modules 3 and 6** (2 to 3 weeks): one presentation-policy owner outside `session.py`
+   (`TAKES_FRONT`, the shrink, due timing, call holds and the anchor move into it); `intake.approves` asks it
+   "shown and present?" instead of taking `in_front=`; the adaptation log and a weekly report; built-in comparisons
+   of an offer's deadline and lifetime. Quiet modes, call detection, settings in Swift's own store and the
+   `session.py` split happen here, as part of the same work.
+6. **Use `v3` daily** as soon as step 5 runs, and watch the measure.
+7. **Modules 1 and 2:** the context snapshot, activity with confidence, presentation preferences from overrides.
+   Then the modes grow.
+8. **Learn within bounds** after about a month of log data.
+9. **Then content:** watchers, recipes, file tools, C9, in the order the log shows you need them (watchers and file
+   tools not before 2027-03-01 unless module 3 runs sooner).
 
-- **a. Product-rule and safety gaps** (§2): done 2026-11-10, X-17 to X-08.
-- **b. Owner checks for items 3 and 7:** done 2026-11-10, checks 212 and 106.
-- **c. The short real-PC checks,** then fixes for what fails (§3). Under way: runs on 2026-11-13, 11-14 and 11-18; most re-runs are due again because their code changed (`ROADMAP.md`).
-- **d. Two weeks of daily use** (§3 step 4), started 2026-11-13: 8 days used by 2026-11-25. Its numbers decide what comes after the groundwork.
-- **e. The light lane (R-07):** done. The owner chose on 2026-11-18: off until retargeted at thread questions, "try again" and small talk, with no warm CLI while off (`executor.quick_answers: false`).
+**`v3` becomes `main`** when it does everything the core path does and the measure holds on it. Francis decides when.
 
-**While the owner uses Swift**
-
-- **f. Speech:** the per-sentence check (W-03) is done (merged 2026-11-13). Word fixes were removed on 2026-11-17 at the owner's request (rigid, context-free rewrites), which closes W-01 and W-02. Any change to a confidence bar is scored on the owner's saved clips. Prove the cause of wake after idle before another fix.
-- **Context-aware speech** ([`context-aware-speech.md`](../explorations/context-aware-speech.md), merged 2026-11-13): an investigation with measurements, not an ADR. Its step 1 (the speech gate and fairer scoring) is built. Step 2, a monitor that flags and never rewrites, can start: the owner said yes to the weekly labelling card on 2026-11-18 (seams decision 7), and the card isn't built yet. Correcting what Swift heard on one clip is built (`83376f1`, `stt/recordings.py`). Step 3 needs their OK for one model download.
-- **g. Review item 9: one versioned screen snapshot** (first half merged: the acknowledgement of what was drawn, `6aadae9`, and one clock for a card's countdown, `f0970e6`; the versioned snapshot itself is not built), derived from the existing owners and acknowledged when drawn. Decide on the ledger here: build it only if new failures still come from holders disagreeing, so use what daily use shows. Prototype on a branch and keep it only if it removes more than it adds.
-- **h. Review item 11:** one table of lifetimes. Cheap; no reproduced failure depends on it.
-- **The Deck ([ADR-018](../decisions/ADR-018-the-deck.md)),** the owner's chosen direction for how requests share the screen (2026-11-06). **Step 1 is on `main` (merged 2026-11-07).** It's overlay only apart from what takes the front (ADR-018 §4.1), and the owner approved it going before g, a deliberate departure from the review's order. The owner first timed it after the short checks (c). On 2026-11-07 they asked for it before them, since they couldn't run the checks then, so the checks no longer test the reliability fixes alone. Daily use (d) still happens on the screen that stays. Step 2 needs g.
-- **Halo ([ADR-019](../decisions/ADR-019-halo-design-system.md)),** the owner's chosen look and design system (2026-11-07), replacing the Capsule's look and keeping the Deck. Design: [`docs/design/halo-system/`](../design/halo-system/); the finished Step A/B brief is archived ([`brief-halo.md`](../archive/briefs/brief-halo.md)). **Halo is the only look** since 2026-11-18 (ADR-019 §10): the dev-only switch of Step A (`VITE_SWIFT_LOOK`, `?look=`) is deleted, in debug and release builds. Start Swift as usual; owner checks 216–221 run on it. Step B (one card renderer) merged 2026-11-14 (checks 305–306). The **B8 build** merged 2026-11-18: ADR-019 §8's items (§8.1 partial: no "Removes"), B3–B7, B9–B11, B13, B14, the A-ideas behind `explore.*` and "ask me about everything"; what's built, partial and blocked is in [`halo-b8/PROGRESS.md`](halo-b8/PROGRESS.md). Pins, History, Expand/Minimize and the stack's Cancel merged 2026-11-24 (ADR-019 §11). Several B8 items are product-rule changes waiting for another author's review (PROGRESS.md, "Review flags"). ADR-019 also added a product rule to `CLAUDE.md`: deleting a file always asks.
-- **The interaction layer** ([`interaction-layer.md`](../explorations/interaction-layer.md), 2026-11-10): an exploration, not decided, of Swift as several surfaces beside Windows rather than one overlay. It has nine decisions for the owner before an ADR, and nothing in it should be built before g and d. Its spikes S1 and S2 are mostly answered in [`desktop-choreography.md`](../explorations/desktop-choreography.md) (spikes: `spikes/desktop/card_origin.py`, `spikes/desktop/card_overlay/`).
-- **i. After g:** the timer widget and the Deck's Step 2. **Last:** the owner-checks rewrite, as a fresh baseline.
-
-**3. Groundwork.** Half built (2026-11-14: run records, the memory store, `WorkerTask` and the step grant, N2). Not built: the `session.py` split (no branch now; `.claude/stale-wip/2026-11-15/serene-sanderson-27dd51.patch` has a first step against an older `session.py`; only `AutoEnd` moved out, to `endpoint.py`, 2026-11-24), settings in Swift's own store (product-direction §6.1, §6.3) and ADR-014 L3 (call detection exists only as the off-by-default `explore.hold_during_calls`, `calls.py`). No behaviour change the owner should notice:
-
-- split `session.py`: run launching, follow-ups, workflows and the local lanes into their own modules;
-- **run records:** one append-only event log per run (steps, tool calls, approvals, artifacts, which worker and why), generalizing the action journal; the interaction log becomes a view of it;
-- **a settings and memory store** owned by Swift, separate from `config.yaml` (which still wins), every record with its source (said, approved, inferred), plus "remember", "forget" and "what do you know about me". Keep it safe as in product-direction §5.5: only the owner's words or an approved card write memory, only Swift's backend writes it, every change versioned with its run. The review job that proposes patterns from run records is §5.6;
-- **a `WorkerTask` contract:** executors take the request, a context pack Swift builds, the grant, a budget and a privacy class; a contract test runs the same tasks on the mock and on Claude Code. Built (merged 2026-11-14): `start(WorkerTask)` replaced `start(request, demand, override)`, and `tests/unit/test_worker_task.py` is the contract test. The `Grant` is modelled for B2 and Claude Code acts on it since 2026-11-14 (`executors/step_grant.py`: one approval covers a step's listed commands; deletes, sends and unknown commands still ask). Only Claude Code reads the privacy class, refusing `"local"`;
-- **ADR-014 L3:** quiet modes and call detection;
-- **B-05** is worth fixing here: it shows in daily use.
-
-**Next**, in this order unless the usage report says otherwise:
-
-4. Notifications at rest, and one "while you were away" card on return (held cards, stack, unfinished, watcher results), sized to the gap.
-5. **Watchers v1:** the owner's top two of ADR-011 §13 (likely boss emails, with the `gmail.metadata` scope already decided in ADR-011 §13.4, and a tech-news digest), with memory of what was already seen. Needs decision 22.
-6. **Recipes from runs** (ADR-011 W3, redesigned): "do that again every Friday", "make that a workflow", built from run records rather than hand-written YAML.
-7. **The Swift window v1** (a second Tauri window, from the tray): Activity with "Why?", What Swift knows, Workflows and automations, What Swift may do, Look and read. Then settings changed by voice ("speak less"), writing the same store.
-8. **ADR-011 W2:** file tools with folder permissions.
-
-**Later, each only when its trigger appears**
-
-- The cheap web lane (ADR-016 Phase I): when daily use or watchers show the agent's time is in the way.
-- A second worker (decision 27): when a task needs one, e.g. a cheap or local model for the light lane, or an API research agent for watchers.
-- Suggestions from patterns (ADR-011 L1): after a month of real data.
-- A Chrome extension for Gmail web (ADR-012 D3): if daily use shows it.
-
-**Deferred** (not started without the owner's OK): an out-of-process MCP/plugin connector host with an allowlist, and a tray UI to manage connectors (ADR-005, from the old backlog); screen awareness and the vision fallback (ADR-016 F, ADR-012 D4/D5, decision 26), offline with a local model (G, decision 19), voice ID and the phone companion (H, decisions 20, 21), smart home and messaging connectors (decisions 16, 17), Apple Calendar.
-
-After the adaptive UI sequence in [`workstreams.md`](workstreams.md), a separate session will investigate A12 (spoken Reject latency; cause unproven, so inspect timings and reproduce first) and scope C9 (screen awareness; settle design and privacy, and get the owner's OK before implementation).
-
-**Small leftovers, only on request:** timers that pause and resume, a stopwatch, repeating reminders (ADR-016 §14.4); the redesign's timer card details (decision 5).
-
-**The test for all of this** (product-direction §9): if after six weeks of daily use the owner still reaches for Copilot or a chat app for most things, that answers whether Swift has a reason to exist.
+**The test for all of this** (`vision-v3.md` §6): Swift used on at least 5 of 7 days for 4 weeks running (a day
+counts only if Francis started a request; testing excluded; baseline about 3.5 of 7 on 2026-12-03). Guard rails:
+unwanted interruptions per day and manual overrides per day, both falling.
 
 ## 5. Decisions waiting on the owner
 
@@ -216,12 +209,17 @@ After the adaptive UI sequence in [`workstreams.md`](workstreams.md), a separate
 
 - **Check 13's number:** counting transcription as the prime improves the number and makes nothing faster for the owner. The change was removed; the decision is still the owner's.
 - **The short "Hey Swift" rule:** keep or remove once the `short_wake` counter shows how often it fires. It's unproven.
-- **The ledger:** decided at item g in §4.
+- **The ledger:** was item g of the v2 order; under v3 it's decided in module 3's design (§4 step 4).
 - **Older lines in `swift.log`:** lines from before the log fixes still hold words and domains. Log rotation will remove them in time. Deleting them sooner can't be undone.
 
 **Still open from the checks of 2026-11-04:** when Swift speaks and how much; local models for offline questions; the Watch window shrinking (#10, seams O-09); a held card not coming back on screen (#14: fixes landed in S1, so confirm it's gone).
 
 **Answered:**
+
+- **2026-12-03, Vision v3:** all six decisions accepted ([`vision-v3.md`](../product/vision-v3.md) §10): the
+  adaptation loop leads; voice-native, not voice-only; the 5-of-7-days measure; I8 for all sensing, the adaptation
+  class and learning presentation from overrides (each needs its ADR); the out list as written; the freeze. Also:
+  push any branch except `main`.
 
 - **2026-11-18, the owner took each recommendation** (relayed by the orchestrator; code work queued on its own branches,
   one finding per commit):
@@ -283,7 +281,7 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 | 19 | Offline: a local model (Ollama), or local lanes only | Offline (G) |
 | 20 | Voice ID enrolment | H |
 | 21 | Phone companion (tunnel), or leave it out | H |
-| 22 | Which two watchers or nudges first (boss emails, tech news, opportunities, meeting soon, morning brief) | Step 5 |
+| 22 | Which two watchers or nudges first (boss emails, tech news, opportunities, meeting soon, morning brief) | Watchers (v3 step 9) |
 | 23 | Personal index of mail, calendar and folders (local); which first | ADR-016 §6.1 |
 | 24 | ~~Parity target~~: superseded by the product direction (2026-10-28): parity only where daily use asks for it | Answered |
 | 25 | A plain privacy statement in settings (AI work in Claude's cloud; speech, system lane and index local) | Step 7 |
@@ -294,28 +292,29 @@ Decisions 2–9 come from `docs/design/swift-overlay/IMPLEMENTATION.md` (owner q
 
 ## 6. Branches, sessions and folders
 
-**Checked 2026-11-25** against `git branch --no-merged main`. Keep this table current: a session that starts a branch adds a row, and the session that merges it removes the row.
+**Checked 2026-12-01, after the cleanup** (owner's OK) against `git branch --no-merged main`. Keep this table current: a session that starts a branch adds a row, and the session that merges it removes the row.
 
 | Branch | What | State |
 |---|---|---|
-| `claude/tree-and-tool-mapping-51441e` | TREE-01 (a tree with a verified root crashed), SHAPE-01 (show_result's schema refused good calls), folder listings as the tree card (`folders.py`, `list_folder`), `eval/toolmap`, [`intent-to-tools.md`](../explorations/intent-to-tools.md) (a proposal) | Waits for campaign-1 to end; no owner check written while it's open; not reviewed by another author |
-| `claude/shape-02-field-descriptions-de145c` | SHAPE-02: every field of `show_result`'s schema says which shapes use it and what it holds (malformed comparisons and mind maps from the light model), `eval/toolmap` counts refused calls. Starts from `claude/tree-and-tool-mapping-51441e`, so merge that first | Waits for campaign-1 to end, with the branch above; no owner check written; not reviewed by another author |
-| `claude/phase3-review-1cfc51` | Review scratch for IA-01 phase 3 (one commit, "not for merge") | Can be deleted with the owner's OK |
-| `claude/intent-phases-3-4` | IA-01 phases 3 and 4 joined; its one extra commit fixes the grant test's scope leak, which `main` fixed its own way (`e1ac559`) | Can be deleted with the owner's OK |
-| `claude/dazzling-curie-f61a88` | ADR-019 §8.4's sender; its commit is on `main` (`git cherry` finds no new change) | Can be deleted with the owner's OK |
-| `claude/sweet-wu-339a74` | Why typing is hard to use: [`typing-usability.md`](../explorations/typing-usability.md), findings TYPE-01 to 10, todo tests; no product code | Waits for the owner's decisions (its §6) |
-| `claude/typing-fixes-ed9469` | The typing fixes (steps 1-8 of [`typing-usability.md`](../explorations/typing-usability.md) §5): key Ctrl+Alt+T, opening, sending, the orb, the box's words, the hotkey lock, the keyboard hand-over, a taken key. Steps 9 and 10 not built | Waits for an independent review of the focus-rule commit (step 7), then the owner's OK to merge; step 9 waits for the A7-01 fix |
-| `backup/wake-porcupine-trial-pre-rebase` | A backup of the wake trial before its rebase (ADR-021) | Kept on purpose |
+| `v3` | Long-lived branch for Vision v3, cut from `main` at `174cf692` on 2026-12-03; on GitHub | v3 work branches off it and merges back by pull request |
+| `backup/v2-2026-12-03` | Today's v2, backed up on GitHub (same commit as `v3`'s start) | Keep; never change it |
+| `claude/c9-screen-awareness-design` | C9 screen-awareness design, `docs/design/c9-screen-awareness.md` only (from `3fa5c2eb`, its stale handoff edits dropped); worktree `Swift.worktrees/c9-design-privacy-scope-swift` | Docs only. Not reviewed, not merged |
+| `agents/step-0-fix-rcs07-probe-issue` | RCS-07: the call probe retries after a timeout and compares the call stream with the app's start (`calls.py`) | Not reviewed. Parked by the owner (2026-12-01 audit). Under v3, call holds move into module 3 (step 5); rebase onto it then |
+| `agents/implement-overlay-capture-exclusion-step1` | Capture-exclusion status passed into call holds; changes the protocol (`ipc`, frames fixture) | Not reviewed. Parked as above; rebase after RCS-07, and it needs a seam check |
 
-Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent architecture, the typed-Enter fix, A12/C9, the docs consolidation, the 11-19 UI fixes, listening feedback, cards and stack) is merged. Many worktrees under `.claude/worktrees/` still hold merged branches; they can be removed with the owner's OK.
+**Merged 2026-12-01:** `claude/kept-answers-finish-9541dc` (owner check 484), `claude/rv15-lock-rule-dc2c39` (RV-15, owner check 485), `claude/calls-cards-typing-design-f25560` (calls design). **Bundled, then deleted:** `backup/wake-porcupine-trial-pre-rebase` and `agents/c9-design-privacy-scope-swift`, in `C:\Users\frchi\Documents\Swift-bundles\swift-old-branches-2026-12-01.bundle` (restore with `git fetch <bundle> <branch>:<branch>`).
+
+The branches the 2026-11-25 table listed (tree and tool mapping, SHAPE-02, the IA-01 phase 3 and 4 branches, dazzling-curie, sweet-wu, the typing fixes) no longer exist locally; their work is on `main` (2026-12-01 handoff, [`other-account-2026-12-01.md`](other-account-2026-12-01.md)).
+
+Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent architecture, the typed-Enter fix, A12/C9, the docs consolidation, the 11-19 UI fixes, listening feedback, cards and stack) is merged. The merged worktrees under `.claude/worktrees/` were removed on 2026-12-01.
 
 **Cleaned up on 2026-11-15 (owner's OK):** every other local branch and worktree.
 - `claude/audit-fixes-google-calendar` and `claude/audit-fixes-recipients` (the second is inside the first) were
   checked fix by fix: every one is on `main` already, brought over on 2026-11-14 (owner checks 350-353), or
   replaced by a stricter fix (recipients by X-02, "not found" by `http_status`, HA-FAKE-01). Deleted locally; their
   copies on origin are untouched.
-- Uncommitted work from five 2026-11-14 worktrees is saved as patches in `.claude/stale-wip/2026-11-15/` (not in
-  git). Nothing in them needed bringing over. Two are worth knowing about: `serene-sanderson-27dd51.patch` (the next
+- Uncommitted work from five 2026-11-14 worktrees is saved as patches, now kept in git in `docs/handoff/saved-wip/`
+  (the old `.claude/stale-wip/` folder is gone). Nothing in them needed bringing over. Two are worth knowing about: `serene-sanderson-27dd51.patch` (the next
   `session.py` split step: `Run` into `run.py`, written against an older `session.py`) and
   `sharp-mirzakhani-696281.patch` (an early learned-trust module that keeps trusts in the memory store's settings,
   which OWN-07 removed: the modes build must first decide where trust settings live). The A10 WIP is FD-12.
@@ -325,7 +324,7 @@ Every branch the 2026-11-18 table listed (Halo B8 and its gaps, the intent archi
 **Docs added to `main` on 2026-11-10**, from branches that were never merged:
 - [`2026-11-08-interaction-investigation.md`](../audit/2026-11-08-interaction-investigation.md)
 - [`assistant-ux-research.md`](../explorations/assistant-ux-research.md)
-- [`2026-11-10-workflow-lifecycle-audit.md`](../audit/2026-11-10-workflow-lifecycle-audit.md). It recommends run records first, which matches the groundwork in §4.
+- [`2026-11-10-workflow-lifecycle-audit.md`](../audit/2026-11-10-workflow-lifecycle-audit.md). It recommends run records first, which matches v2's groundwork (built).
 - The voice listening test script, `spikes/tts/voice_test.py` (decision 10).
 
 **Moved out of the repo:** the old pen-dev pack from `b9ca8c3` is now in `C:\Users\frchi\Documents\Swift-design-screens\pen-dev-handoff-b9ca8c3`. The current pack is `docs/archive/design/pen-dev-handoff/`.

@@ -33,6 +33,7 @@ it (``ALLOWED``, metadata only). The worker reports how the call went; Swift doe
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import time
@@ -47,12 +48,12 @@ from loguru import logger
 
 from swift.connectors.base import Contact, ConnectorError
 from swift.security.journal import Journal
-from swift import asking
-from swift.workflows.scope import RunScope
+from swift import asking, clock
+from swift.workflows.scope import RunScope, Sending
 
 # "revise": the owner wants a change first; ``reason`` holds their words (nothing was done).
 # "unknown": the service may have done it; Swift couldn't tell (a dropped connection). Never "failed".
-OutcomeStatus = Literal["done", "rejected", "denied", "failed", "revise", "unknown"]
+OutcomeStatus = Literal["done", "rejected", "denied", "failed", "revise", "unknown", "compose", "edited"]
 Status = Literal["waiting_approval", "sending", "sent", "failed", "rejected"]
 
 # Tool -> what it needs. Swift's table, never a connector's claim (ADR-005). There is no "auto":
@@ -242,6 +243,14 @@ class ActionGateway:
             if decision == "revise":
                 logger.info("owner asked for a change", tool=action.tool)
                 return Outcome("revise", scope.feedback)
+            if decision == "compose" and action.tool == "send_email":
+                # Not an approval: nothing is sent; the owner sends it themselves from Gmail (ADR-012 Q3).
+                logger.info("owner chose the compose window", tool=action.tool)
+                return Outcome("compose", "The owner chose to open it in Gmail", approved_digest)  # the version shown
+            if decision == "edited" and action.tool == "send_email":
+                # Not an approval: the owner edited the draft on the card; its new version needs its own card (CAMP2-02).
+                logger.info("owner edited it on the card", tool=action.tool)
+                return Outcome("edited", "The owner edited it on the card")
             if decision != "approve":
                 await status("rejected")
                 why = "The owner didn't answer in time" if decision == "no_answer" else "The owner rejected it"
@@ -264,21 +273,26 @@ class ActionGateway:
         if action.tool not in GRACE_TOOLS:
             # A stop reaches the action itself: a write into an app stops between paragraphs.
             return await self._perform(scope, action, action_id, policy, approved_digest, status)
-        # A stop reaches a tool call through the SDK's anyio cancel scope, which cancels again at every
-        # await: what a stop must still write and show runs in a shielded scope (X-08 review).
+        # A stop reaches the countdown as the run's ``scope.stopped`` (the session sets it at once), or as a cancel when
+        # the call runs under the run's task. The SDK's anyio cancel scope cancels again at every await: what a stop
+        # must still write and show runs in a shielded scope (X-08 review).
+        scope.sending = sending = Sending(action.title)  # the send a stop from now on is about (SEND-STOP-05)
         if self.send_grace_s:
             # X-08 (owner, 2026-11-10): a few seconds to say "stop" before it goes; after that it goes.
             try:
                 await status("sending", reason=f"Sending in {self.send_grace_s:g} seconds. Say “stop” to keep it.")
-                await asyncio.sleep(self.send_grace_s)
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(scope.stopped.wait(), self.send_grace_s)
             except asyncio.CancelledError:
                 with anyio.CancelScope(shield=True):
-                    self.journal.write(action_id, "CANCELLED", reason="stopped_in_time")
-                    await status("failed", reason="You stopped it in time: it wasn't sent.")
-                    logger.info("action stopped before it went", tool=action.tool)
+                    await self._stopped_in_time(action, action_id, status)
                 raise
+            if scope.stopped.is_set():  # SEND-STOP-01: the tool call runs in the SDK's own task, which no cancel reaches
+                await self._stopped_in_time(action, action_id, status)
+                return Outcome("rejected", "The owner stopped it before it went")
         # Too late to stop it now: a stop lets it finish, journaled and shown as it ends, then ends the run.
         work = asyncio.ensure_future(self._perform(scope, action, action_id, policy, approved_digest, status))
+        sending.work = work  # a stop now waits for it (stops.worker)
         try:
             return await asyncio.shield(work)
         except asyncio.CancelledError as stop:
@@ -326,6 +340,8 @@ class ActionGateway:
             return await self._failed(action, action_id, "The service didn't confirm it.", "no_receipt", status)
         # 8. journal, 9. audit
         self.journal.write(action_id, "DONE", receipt=receipt, undoable=action.undo is not None)
+        if action.tool in GRACE_TOOLS and scope.sending is not None:
+            scope.sending.sent_at = clock.now()
         scope.sent.add(approved_digest)
         if policy == "confirm":
             scope.done.append((action.tool, action.title))
@@ -335,6 +351,11 @@ class ActionGateway:
         await status("sent", message_id=receipt)
         logger.info("action done", tool=action.tool, action=action_id)  # a domain can identify a person: the journal only
         return Outcome("done", receipt=receipt)
+
+    async def _stopped_in_time(self, action: Action, action_id: str, status: Callable[..., Awaitable[None]]) -> None:
+        self.journal.write(action_id, "CANCELLED", reason="stopped_in_time")
+        await status("failed", reason="You stopped it in time: it wasn't sent.")
+        logger.info("action stopped before it went", tool=action.tool)
 
     @staticmethod
     def _deny(action: Action, reason: str, code: str) -> Outcome:

@@ -11,6 +11,7 @@ capabilities its manifest declares. The tool host refuses every other tool.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import itertools
 import json
@@ -24,7 +25,13 @@ from swift.connectors.base import Contact, StoredEvent
 from swift.workflows.artifacts import Artifact, ArtifactStore, Kind, Phase
 
 # "revise": the owner asked for a change on the card; their words are in ``RunScope.feedback``.
-Decision = Literal["approve", "reject", "no_answer", "revise"]
+# "compose": "Open in Gmail" on a send card: not sent; the owner sends it from Gmail's compose window (ADR-012 Q3).
+# "edited": the owner edited the draft on its send card (CAMP2-02): a new version, shown on a new card; nothing sent.
+Decision = Literal["approve", "reject", "no_answer", "revise", "compose", "edited"]
+# What a send card's "Open in Gmail" click resolves its wait with (``Session._revise``): neither a yes, a no nor words.
+COMPOSE = object()
+# What a send card's Done after Edit resolves its wait with, once ``tools.edit_draft`` made the new version (CAMP2-02).
+EDITED = object()
 # (title, detail, tool, artifact_id) -> the owner's answer on the confirm card. The gateway adds ``because=`` (Swift's
 # line on why it asks) on a card it shows only because the owner said "ask me about everything" (asking.py).
 Confirmer = Callable[..., Awaitable[Decision]]
@@ -64,11 +71,22 @@ class Draft:
     subject: str
     body: str
     version: int = 1
+    # The owner wrote this body on the send card (CAMP2-02): a revision keeps it verbatim unless it gives a new message.
+    by_owner: bool = False
 
     def digest(self) -> str:
         """What an approval is bound to: recipients, subject and body (threat model T3)."""
         payload = json.dumps([[c.email.lower() for c in self.to], self.subject, self.body], ensure_ascii=False)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@dataclass
+class Sending:
+    """A send the owner approved, past its countdown (SEND-STOP-04, -05)."""
+
+    title: str
+    work: asyncio.Future[Any] | None = None
+    sent_at: float | None = None
 
 
 @dataclass
@@ -86,8 +104,24 @@ class RunScope:
     sent: set[str] = field(default_factory=set)
     ids: itertools.count[int] = field(default_factory=lambda: itertools.count(1))
     closed: bool = False
+    # Set the moment the owner stops this run (any Stop, Esc, a spoken "stop"): the gateway's send countdown waits
+    # on it, because a cancel of the run doesn't reach a tool call the agent SDK runs in its own task (SEND-STOP-01).
+    stopped: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
+    # The run's latest send past its card, while it goes (the gateway's task for it) and once it has gone (clock.now()):
+    # a stop waits for it, and says it went only if the stop came during it or right after (stops.worker).
+    sending: Sending | None = None
     # What the owner said to change on the last confirm card answered "revise".
     feedback: str = ""
+    # The digests of draft versions the owner chose to open in Gmail's compose window ("Open in Gmail" on the send
+    # card, which showed that version): only these, or a request whose own words ask for Gmail, are filled in there
+    # (ADR-012 Q3, amended 2026-12-04). A revision is a new digest, so the choice doesn't carry over.
+    compose_chosen: set[str] = field(default_factory=set)
+    # The draft on Swift's latest send card for this request (send_email): Save to contacts saves only its recipients
+    # from the owner's words, and only while the session has that card open (swift/saved_contacts.py, CAMP2-03).
+    send_card: str = ""
+    # The request id of the send card on screen for ``send_card`` (set by the session as it shows it): an edit on the
+    # card counts only for that card (``tools.edit_draft``, CAMP2-02).
+    send_request: str = ""
     # None: not a workflow run, every tool is available (ADR-010 behaviour).
     grant: Grant | None = None
     step_fn: Stepper | None = None

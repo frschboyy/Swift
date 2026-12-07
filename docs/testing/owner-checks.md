@@ -3735,3 +3735,16 @@ About 1 minute. Rebuild and restart Swift first. Nothing is sent.
 
 You should see: after step 1 the typing box comes up and stays, with the cursor in it, even if it takes a few seconds.
 Esc closes it. If no box ever comes up, note the time: overlay.log now records every press.
+
+### A bare "hey Swift" stops listening when you stop (claude/fix-wake-endless-listen, 2026-12-07)
+
+About 2 minutes, with Swift in debug mode, as you've been running it since 2026-12-05. Nothing is sent or changed.
+
+<a id="check-fix-wake-endless-listen-1"></a>**Check fix-wake-endless-listen-1. After "hey Swift", Swift stops listening by itself**
+1. Say "Hey Swift", stop, and wait for Swift to show it's listening.
+2. Say "what time is it", then stay quiet. Don't touch the hotkey.
+3. Do steps 1 and 2 again, right away.
+
+You should see: each time, Swift stops listening by itself within about 2 seconds of your last word and answers
+with the time. It never keeps listening until you press the hotkey.
+

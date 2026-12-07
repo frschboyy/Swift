@@ -5310,6 +5310,18 @@
   evidence: 'Read: register and unregister hold the Hotkeys mutex while the plugin waits for the main thread (tauri-plugin-global-shortcut 2.4.1 run_main_thread); WM_HOTKEY runs on_shortcut on the main thread, which locks the same mutex. set_escape does this whenever Esc is taken or given back. Fixed 2026-11-26 (root): register and unregister take the table''s lock only to read and change it, never while the shortcut plugin runs (take_named, then the plugin, then insert). Rust test hotkey_tests::the_table_is_free_while_the_plugin_registers_and_unregisters checks the lock is free during every plugin call. The freeze itself was never seen, so the fix removes the cause that was read, not a reproduced hang.'
   test: overlay/src-tauri/src/lib.rs
   note: 'Never seen, not reproduced. Fix: let the lock go before the call; a Rust test that the lock is free while the registrar runs.'
+- id: TYPE-11
+  title: 'Pressing the typing key again while the box''s window exists but nothing is drawn yet can close it before it is ever on screen.'
+  source: 'owner report, 2026-12-07: Ctrl+Space sometimes shows no typing box, usually the first time'
+  module: overlay/src/main.ts (toggleTyping)
+  area: screen
+  severity: medium
+  product_rule: false
+  status: fixed
+  confidence: suspected
+  evidence: 'TYPE-02''s guard ends when open_pane answers, but the window is transparent until its page has the view. overlay.log, 2026-12-06 (UTC): first opens took 1.8-3.8 s from key to box (warm ones 0.5-1 s); at 22:07:48 open_pane answered at 49.3, the box was up at 51.9, and between them (50.6) a second press reached open_pane again. That press marks the box as having the keyboard, so a third closes it: reproduced on the real main.ts by the test, which fails without the fix. Every pane-type open in the log did get its view, so OC492-04''s ready race is not this. Unproven that the third press is what the owner hit: presses were not traced and the log has no such close. Fixed 2026-12-07 (root for this path): until the box says ready (or type-focus), up to 10 s, a press asks for the keyboard and never closes. Each press now writes a "type toggle" line to overlay.log. Overlay only, no backend frames, so no seam scenario. Not changed: the first open is still slow (the window is built on each press).'
+  test: 'overlay/tests/typing-usability.test.ts::"TYPE-11: presses while the window exists but nothing is drawn yet don''t close the box"'
+  note: 'Owner symptom unproven: the next miss should be read from the "type toggle" lines. Owner check fix-type-box-first-open-1.'
 - id: ANS-01
   title: Kept answers are a new kept-data category (plain file, a worker's answer text on disk).
   source: owner decision 2026-11-25 (pins and answers survive a restart; only a worker's answers), ADR-022

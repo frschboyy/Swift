@@ -573,7 +573,10 @@ void listen<PaneAction>("pane-action", ({ payload }) => {
       break;
     }
     case "type-focus":
-      if (typing) typeFocused = true;
+      if (typing) {
+        typeFocused = true;
+        typeKeyAt = 0;  // it has drawn: only a page with its view says this
+      }
       break;
     case "type-draft":
       // TYPE-03: the box tells its words as they change, so nothing depends on a dying window's last report.
@@ -745,6 +748,7 @@ let typingThread: string | null = null;
 let typeFocused = false;
 /** When the typing key last arrived (performance.now), until the box's page is up: for the log. */
 let typeKeyAt = 0;
+const TYPE_UNSEEN_MS = 10_000;
 /** The text box's window is being built: a press now is the same press again, not "close". */
 let typeOpening = false;
 
@@ -753,6 +757,8 @@ const confirmOpen = (): boolean => pres.pendingConfirm !== null && pres.held ===
 
 /** The hotkey or the tray: open the text box (or close it, if it's open). */
 function toggleTyping(): void {
+  // TYPE-11: what a press found, so a box that "didn't show" can be read back from overlay.log.
+  trace(`type toggle open=${!!typing} building=${typeOpening} up=${!typeKeyAt} focused=${typeFocused}`);
   if (typing) {
     if (typeOpening) return;  // TYPE-02: the window is still being built; a second press isn't "close"
     // TYPE-07: open without the keyboard (Windows refused it, or the window died): this press takes it. The next closes.
@@ -762,7 +768,9 @@ function toggleTyping(): void {
       if (spec) void paneHost.open(spec).catch(() => { typeFocused = false; });
     };
     if (typing.fix || typing.edit || !paneWindows) closeTyping();
-    else if (!typeFocused) takeKeyboard();
+    // TYPE-11: open_pane answers before the box is drawn (1-4 s on a first open), and until then it can't be seen: a
+    // press takes the keyboard, never closes. Bounded, so a page that never loads can still be closed.
+    else if (!typeFocused || (typeKeyAt && performance.now() - typeKeyAt < TYPE_UNSEEN_MS)) takeKeyboard();
     else {
       // REV-TYPE-01: it had the keyboard, but its window may have gone without a blur (Alt+F4): look before closing.
       typeOpening = true;  // a press while we look is this press again

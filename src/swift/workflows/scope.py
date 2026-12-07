@@ -82,10 +82,11 @@ class Draft:
 
 @dataclass
 class Sending:
-    """A send the owner approved, past its countdown (SEND-STOP-04)."""
+    """A send the owner approved, past its countdown (SEND-STOP-04, -05)."""
 
     title: str
     work: asyncio.Future[Any] | None = None
+    sent_at: float | None = None
 
 
 @dataclass
@@ -106,7 +107,8 @@ class RunScope:
     # Set the moment the owner stops this run (any Stop, Esc, a spoken "stop"): the gateway's send countdown waits
     # on it, because a cancel of the run doesn't reach a tool call the agent SDK runs in its own task (SEND-STOP-01).
     stopped: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
-    # The run's latest send past its countdown, with the gateway's task for it: a stop waits for it (stops.worker).
+    # The run's latest send past its card, while it goes (the gateway's task for it) and once it has gone (clock.now()):
+    # a stop waits for it, and says it went only if the stop came during it or right after (stops.worker).
     sending: Sending | None = None
     # What the owner said to change on the last confirm card answered "revise".
     feedback: str = ""

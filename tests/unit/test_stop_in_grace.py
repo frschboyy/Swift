@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from test_runs import Agent, finish_all, make, started, until
 
-from swift.executors.base import ExecResult
+from swift.executors.base import ExecEvent, ExecResult
 from swift.ipc.protocol import Message
 
 
@@ -127,3 +127,54 @@ async def test_a_stop_while_the_email_is_going_says_it_went() -> None:
     assert "parked" not in records[-1] and session.parked.get(records[-1]["thread"]) is None
     await finish_all(session, agent)
 
+
+class GoesOn(SdkLike):
+    """Sends the email, then goes on: with "and look it up" it works on (a step); with "and another" it sends a second."""
+
+    async def _work(self, run_id: str, run: dict[str, Any]) -> ExecResult:
+        try:
+            assert self.tools is not None
+            found = await self.tools.call("find_contact", {"query": "lecturer"}, run=run_id)
+            address = found.data["candidates"][0]["email"]
+            for subject in ("Thursday", "Friday") if "another" in run["words"] else ("Thursday",):
+                draft = await self.tools.call("draft_email", {"to": [address], "subject": subject, "body": "Hello."}, run=run_id)
+                run["tool"] = asyncio.create_task(self.tools.call("send_email", {"draft_id": draft.data["draft_id"]}, run=run_id))
+                await asyncio.shield(run["tool"])
+            if "look it up" in run["words"]:
+                run["queue"].put_nowait(ExecEvent("step", "Searching the web", activity="searching"))
+            await run["go"].wait()
+            return ExecResult("done", f"Done {run_id}.")
+        finally:
+            run["queue"].put_nowait(None)
+
+
+async def test_a_stop_during_later_work_keeps_the_rest_to_pick_up() -> None:
+    """SEND-STOP-05 (review of PR #15): any email the run had sent made a later stop say "Already sent" and drop the
+    unfinished rest. Only the send the stop came during, or right after, counts."""
+    session, out, records, agent, stt = _parked_run(cls=GoesOn)
+    session.tools.gateway.send_grace_s = 0.1
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday and look it up")
+    run_id = await _approve(session, out)
+    await asyncio.wait_for(agent.runs[run_id]["tool"], 3)
+    await until(lambda: any(m.type == "step" and m.data.get("text") == "Searching the web" for m in out.messages))
+    await session.handle(Message("cancel", {}))
+    await until(lambda: records, 5)
+    assert len(session.tools.connector.sent) == 1
+    assert (out.last("result")["status"], records[-1].get("parked")) == ("cancelled", "stopped")
+    await finish_all(session, agent)
+
+
+async def test_a_second_send_stopped_in_its_countdown_is_kept_to_pick_up() -> None:
+    session, out, records, agent, stt = _parked_run(cls=GoesOn)
+    session.tools.gateway.send_grace_s = 1.0
+    await started(session, out, agent, stt, "Hey Swift, email my lecturer about Thursday and another")
+    run_id = await _approve(session, out)
+    await until(lambda: len(session.tools.connector.sent) == 1, 3)
+    await _approve(session, out, seen=1)
+    await until(lambda: _send_states(out)[-1]["state"] == "sending" and "stop" in _send_states(out)[-1].get("reason", ""))
+    await session.handle(Message("cancel", {}))
+    await asyncio.wait_for(agent.runs[run_id]["tool"], 3)
+    await until(lambda: records, 5)
+    assert [e.subject for e in session.tools.connector.sent] == ["Thursday"]
+    assert (out.last("result")["status"], records[-1].get("parked")) == ("cancelled", "stopped")
+    await finish_all(session, agent)

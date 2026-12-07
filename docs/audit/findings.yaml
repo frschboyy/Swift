@@ -6159,3 +6159,21 @@
   note: 'Fixed 2026-12-07 (claude/fix-stop-during-grace, root): the gateway keeps the run''s latest send on the scope
     (RunScope.sending, with its task while it goes); stops.worker waits for that task, up to LATE_STOP_WAIT_S (the
     gateway''s own bound for a late stop), before it says what happened.'
+- id: SEND-STOP-05
+  title: A stop said "Already sent" and dropped the unfinished rest for any email the run had sent earlier, not only the
+    send the stop came during or right after.
+  source: 'review of PR #15 (second author), 2026-12-07'
+  module: src/swift/stops.py, src/swift/security/gateway.py
+  area: actions
+  severity: low
+  product_rule: false
+  status: fixed
+  confidence: confirmed
+  evidence: 'stops.sent_before took the last send_email in scope.done. A run that sent an email and then went on (other
+    work, or a second email stopped in its countdown) said "Already sent to <the first>: stopping can''t undo it." when
+    stopped, and wasn''t kept to pick up. Reproduced by the two tests below, which fail without the fix.'
+  test: tests/unit/test_stop_in_grace.py::test_a_stop_during_later_work_keeps_the_rest_to_pick_up
+  note: 'Fixed 2026-12-07 (claude/fix-stop-during-grace, root): RunScope.sending is the run''s latest send from the
+    moment its countdown starts, and records when it went. A stop says it went only if that latest send went and no
+    worker step came after it (the record''s steps); otherwise it says "Cancelled." and parks as before. Also covered:
+    test_a_second_send_stopped_in_its_countdown_is_kept_to_pick_up.'

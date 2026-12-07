@@ -48,7 +48,7 @@ from loguru import logger
 
 from swift.connectors.base import Contact, ConnectorError
 from swift.security.journal import Journal
-from swift import asking
+from swift import asking, clock
 from swift.workflows.scope import RunScope, Sending
 
 # "revise": the owner wants a change first; ``reason`` holds their words (nothing was done).
@@ -276,6 +276,7 @@ class ActionGateway:
         # A stop reaches the countdown as the run's ``scope.stopped`` (the session sets it at once), or as a cancel when
         # the call runs under the run's task. The SDK's anyio cancel scope cancels again at every await: what a stop
         # must still write and show runs in a shielded scope (X-08 review).
+        scope.sending = sending = Sending(action.title)  # the send a stop from now on is about (SEND-STOP-05)
         if self.send_grace_s:
             # X-08 (owner, 2026-11-10): a few seconds to say "stop" before it goes; after that it goes.
             try:
@@ -291,7 +292,7 @@ class ActionGateway:
                 return Outcome("rejected", "The owner stopped it before it went")
         # Too late to stop it now: a stop lets it finish, journaled and shown as it ends, then ends the run.
         work = asyncio.ensure_future(self._perform(scope, action, action_id, policy, approved_digest, status))
-        scope.sending = Sending(action.title, work)  # a stop now waits for it (stops.worker)
+        sending.work = work  # a stop now waits for it (stops.worker)
         try:
             return await asyncio.shield(work)
         except asyncio.CancelledError as stop:
@@ -339,6 +340,8 @@ class ActionGateway:
             return await self._failed(action, action_id, "The service didn't confirm it.", "no_receipt", status)
         # 8. journal, 9. audit
         self.journal.write(action_id, "DONE", receipt=receipt, undoable=action.undo is not None)
+        if action.tool in GRACE_TOOLS and scope.sending is not None:
+            scope.sending.sent_at = clock.now()
         scope.sent.add(approved_digest)
         if policy == "confirm":
             scope.done.append((action.tool, action.title))

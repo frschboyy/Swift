@@ -6102,8 +6102,11 @@
     pause, quitting), and ToolHost.close sets it too. The countdown waits on it, so the stop takes effect at once
     whatever task the tool call runs in. The journal records CANCELLED stopped_in_time, the card says "You stopped it
     in time: it wasn''t sent." and the worker is told it was not sent. The cancel path is still there for a call under
-    the run''s task. Not fixed here: why the Stop reached the run 40 s late on the night (SEND-STOP-03). Owner check
-    fix-stop-during-grace-1. A product-rule fix: needs review by another author.'
+    the run''s task. This fixes the code defect, not necessarily the night''s incident: stopped is set only once the
+    session handles the cancel (or run.stop) message, and ipc/server.py:110 awaits each handler in turn. If the 40 s
+    was that message being held (SEND-STOP-03), this fix alone wouldn''t have kept that email. The incident isn''t
+    closed until owner check fix-stop-during-grace-1 (steps 2 to 4, with the overlay trace) shows it. Reviewed by
+    another author (review of PR #15, 2026-12-07).'
 - id: SEND-STOP-02
   title: A Stop after the email had gone said "Cancelled." and parked the run as unfinished; reopened, the worker
     spent 37 s discovering the email had gone.

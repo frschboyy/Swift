@@ -92,7 +92,7 @@ async def test_on_a_card_reopened_from_the_stack_it_follows_that_card_not_the_la
 async def test_its_words_are_a_hands_free_reply_never_a_gesture() -> None:
     # Product rule (CLAUDE.md, foundation decision 3): only speech with the hotkey held is a gesture.
     assert intake.channel("followup", named=False) == "plain_voice"
-    assert not intake.approves("followup", named=False, level=intake.CARD, in_front=True).allowed
+    assert not intake.approves("followup", named=False, level=intake.CARD, in_front=True, present=True).allowed
 
 
 async def test_the_mic_button_starts_nothing_while_a_card_waits_for_an_answer() -> None:

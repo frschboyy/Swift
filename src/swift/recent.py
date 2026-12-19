@@ -55,6 +55,8 @@ class Gone(deque):  # type: ignore[type-arg]
         self.lines: dict[str | None, str] = {}
 
     def append(self, run: Any) -> None:
+        if run in self.forgotten:  # cleared while its card was in front: it leaves the front unnamed (REV-KEPT-1)
+            return
         super().append(run)
         self.keep(run)
 
@@ -257,13 +259,15 @@ class Clearable:
     count: int
     pins: int
     nothing: bool
+    set_aside: bool  # an answers.json.bad Swift couldn't read, which goes too (REV-KEPT-2)
 
 
 def clearable(session: Any) -> Clearable:
     store = session._gone.store
     entries = prune(_entries(session), store.keep_days) if store is not None and store.keep_days > 0 else []
     runs = tuple(_answered(session))
-    return Clearable(runs, len(entries), sum(e["pinned"] for e in entries), not runs and (store is None or not store.any()))
+    return Clearable(runs, len(entries), sum(e["pinned"] for e in entries), not runs and (store is None or not store.any()),
+                     store is not None and store.bad.exists())
 
 
 def state(session: Any, what: Clearable) -> list[Any]:
@@ -271,7 +275,8 @@ def state(session: Any, what: Clearable) -> list[Any]:
     its card was up voids it)."""
     gone = session._gone
     _note(session)
-    return [[r.started_ms, r.title, r in gone.pins, r in gone.forgotten, gone.worked[r][1] if r in gone.worked else None] for r in what.runs]
+    runs = [[r.started_ms, r.title, r in gone.pins, r in gone.forgotten, gone.worked[r][1] if r in gone.worked else None] for r in what.runs]
+    return [*runs, gone.store is not None and gone.store.bad.exists()]  # the set-aside file the card names, or not
 
 
 def clear(session: Any, what: Clearable) -> bool:
@@ -285,6 +290,8 @@ def clear(session: Any, what: Clearable) -> bool:
     if gone.store is not None and not gone.store.delete([e for e in _entries(session) if e["id"] not in ids]):
         return False
     gone.forgotten.update(dropped)
+    for run in [r for r in gone if r in dropped]:  # "stop the ... one" never names a cleared request (REV-KEPT-1)
+        gone.remove(run)
     gone.kept = deque(r for r in gone.kept if r not in dropped)
     gone.pins = [r for r in gone.pins if r not in dropped]
     for run in dropped:

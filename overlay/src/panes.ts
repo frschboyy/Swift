@@ -31,7 +31,34 @@ export type TypeView = {
   reach?: boolean; onCard?: string | null;
   // Fix mode (heardfix.ts): correcting what Swift heard on a request's clip. Enter saves a label only.
   fix?: { clip: string; heard: string };
+  // Edit mode (CAMP2-02): the subject and body of the email on Swift's send card ``request``, to change; To shown, not
+  // editable. Done sends ``draft.edit`` (a new version on a new card); never a request or an approval.
+  edit?: EditView;
 };
+
+// draft: the draft (artifact) it edits, which outlives one card; was: what the card shows; subject, body: the owner's
+// text so far (kept across a redraw, a new card for the same draft and a closed pane); note: a line over the fields
+// (why Done was refused, or that the card changed); sent: Done was pressed, waiting for the new card.
+export type EditView = {
+  request: string; draft: string; to: string; was: { subject: string; body: string }; subject: string; body: string;
+  write: boolean; note?: string; sent?: boolean;
+};
+
+/** The edit pane's ``draft``: an artifact id is its run's only ("draft-1" again in the next request; owner check 492). */
+export const editDraft = (runId: string, artifactId: string): string => `${runId}/${artifactId}`;
+
+/** A new send card is the edited draft's own (a change said on it, Done's new version), not the same card or another request's. */
+export const editFollows = (edit: { draft: string; request: string }, card: { run_id: string; artifact_id?: string | null; request_id: string }): boolean =>
+  !!card.artifact_id && editDraft(card.run_id, card.artifact_id) === edit.draft && card.request_id !== edit.request;
+
+/** Its run ended: the card it edits is gone, so the pane goes too (it was left open and took the next request's card). */
+export const editRunEnded = (edit: { draft: string } | undefined, runId: string | null): boolean =>
+  !!edit && !!runId && edit.draft.startsWith(`${runId}/`);
+
+/** Its run ended behind the card in front: no result comes for it, only its row (session.py _send_rows; PR #9 review 1).
+ * A run that isn't a row is in front, or its card waits in the stack: the pane stays. */
+export const editRowEnded = (edit: { draft: string } | undefined, rows: { run_id: string; state: string }[]): boolean =>
+  rows.some((r) => ["result", "error", "done"].includes(r.state) && editRunEnded(edit, r.run_id));
 
 /** The tray menu (ADR-017): Swift's status, where the overlay sits, and the menu's actions. */
 export type TrayView = {
@@ -199,7 +226,7 @@ export function paneSize(spec: PaneSpec): { w: number; h: number } {
       return { w: v.expanded ? 320 : 280, h: (v.expanded ? 64 + 76 * Math.min(6, v.items.filter((i) => i.kind !== "pinned").length) : 80)
         + 38 * Math.min(5, v.items.filter((i) => i.kind === "pinned").length) };
     case "type":
-      return v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows || v.ask || v.working ? 44 : 0) };
+      return v.edit ? { w: 560, h: 440 } : v.fix ? { w: 512, h: 200 } : { w: 512, h: 52 + (v.confirm ? 44 : 0) + (v.follows || v.ask || v.working ? 44 : 0) };
     case "tray":
       return { w: 280, h: 400 };
     case "live":
@@ -230,6 +257,12 @@ export function noPaneWindows(err: unknown): boolean {
   return /unhandled command|not found|unknown command|not allowed|isn't available/i.test(String(err));
 }
 
+/** An error's class for overlay.log: its name and the words before any detail, never more (no content reaches it). */
+export function errorClass(err: unknown): string {
+  const text = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return text.split(/[:\n]/).slice(0, 2).join(":").replace(/[^\w :.-]/g, "").slice(0, 60);
+}
+
 export class PaneSync {
   /** What each open window shows. */
   readonly shown = new Map<string, PaneView>();
@@ -242,11 +275,14 @@ export class PaneSync {
   private readonly host: PaneHost;
   private readonly wanted: () => PaneSpec[];
   private readonly onUnavailable: (err: unknown) => void;
+  /** overlay.log (OC492-03): labels and error classes only, never what a pane shows. */
+  private readonly log: (line: string) => void;
 
-  constructor(host: PaneHost, wanted: () => PaneSpec[], onUnavailable: (err: unknown) => void = () => {}) {
+  constructor(host: PaneHost, wanted: () => PaneSpec[], onUnavailable: (err: unknown) => void = () => {}, log: (line: string) => void = () => {}) {
     this.host = host;
     this.wanted = wanted;
     this.onUnavailable = onUnavailable;
+    this.log = log;
   }
 
   get busy(): boolean {
@@ -256,6 +292,7 @@ export class PaneSync {
   sync(): Promise<void> {
     if (!this.available) return Promise.resolve();
     if (this.running) {
+      if (!this.again) this.log("sync busy: queued");
       this.again = true;
       return this.running;
     }
@@ -273,9 +310,23 @@ export class PaneSync {
     return this.running ? [] : open.filter((label) => !this.shown.has(label));
   }
 
+  /** The reverse (OC492-03): windows believed open whose window is gone (``open`` from ``pane_labels``). They are
+   * forgotten, so the next sync opens them again; returned for the log. Not while syncing. Forgetting one that is
+   * there after all only re-sends its view: ``open_pane`` leaves an open window as it is. */
+  lost(open: string[]): string[] {
+    if (this.running) return [];
+    const gone = [...this.shown.keys()].filter((label) => !open.includes(label));
+    for (const label of gone) this.shown.delete(label);
+    return gone;
+  }
+
   private async once(): Promise<void> {
     const before = new Map([...this.shown].map(([label, view]) => [label, JSON.stringify(view)]));
     const d = diffPanes(before, this.wanted());
+    if (d.close.length || d.update.length || d.create.length) {
+      const names = (specs: PaneSpec[]): string => specs.map((s) => s.label).join(",");
+      this.log(`sync close=[${d.close.join(",")}] update=[${names(d.update)}] create=[${names(d.create)}]`);
+    }
     for (const label of d.close) {
       this.shown.delete(label);
       this.host.close(label);
@@ -286,9 +337,12 @@ export class PaneSync {
     }
     for (const spec of d.create) {
       this.shown.set(spec.label, spec.view);
+      this.log(`open_pane ${spec.label} start`);
       try {
         await this.host.open(spec);
+        this.log(`open_pane ${spec.label} resolved`);
       } catch (err) {
+        this.log(`open_pane ${spec.label} rejected ${errorClass(err)}`);
         if (!noPaneWindows(err)) {
           // One window that couldn't open now (no monitor under the cursor while locked, …): tried
           // again shortly, even without another change. Turning pane windows off for good left the text box a

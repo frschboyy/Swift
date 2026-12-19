@@ -1,7 +1,7 @@
 # ADR-022: Kept answers (a new kept-data category)
 
-**Status:** specified 2026-11-25 on the owner's decision; implemented on `claude/answer-retention-cca1ef`, **not merged
-and not verified on the real PC**. **A product-rule change: review by someone other than its author before merge.**
+**Status:** specified 2026-11-25 on the owner's decision; implemented on `claude/answer-retention-cca1ef`, **merged into
+`main`, not verified on the real PC** (checked 2026-12-01). **A product-rule change: review by someone other than its author before merge.**
 The first version of the code (`a98de31`) was reviewed and refused (20 findings, ANS-01); the second was reviewed
 independently (`cf37b27`, 22 faults, three must-fix) and fixed; this text describes the code after that.
 

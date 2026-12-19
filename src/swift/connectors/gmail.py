@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import time
 from email.message import EmailMessage
@@ -25,7 +26,15 @@ from email.utils import formataddr
 from typing import Any
 
 from swift.connectors.base import Contact, ConnectorError, Manifest, OutgoingEmail, SentMessage
-from swift.connectors.google import SCOPES, SIGNIN_HINT, GoogleSession, client_secret_path, http_status, transient
+from swift.connectors.google import (
+    SCOPES,
+    SIGNIN_HINT,
+    GoogleSession,
+    _stored_credentials,
+    client_secret_path,
+    http_status,
+    transient,
+)
 from swift.connectors.google import main as google_main
 
 __all__ = ["SCOPES", "SIGNIN_HINT", "GmailConnector", "client_secret_path", "main", "mime"]
@@ -118,6 +127,16 @@ class GmailConnector:
             except ConnectorError:
                 return ""  # not signed in again yet: the draft is signed with the name in config.yaml, if any
         return self._owner
+
+    async def connected(self) -> bool:
+        """A stored sign-in exists (not that Google still accepts it): checked before Swift shows a send card."""
+        def stored() -> bool:
+            try:
+                return _stored_credentials() is not None
+            except (ImportError, ConnectorError):  # no libraries or no client file: Swift can't send
+                return False
+
+        return await asyncio.to_thread(stored)
 
     async def send(self, email: OutgoingEmail) -> SentMessage:
         """A draft, then sending it. If the connection drops while sending, the draft says what

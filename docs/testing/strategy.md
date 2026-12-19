@@ -79,6 +79,11 @@ proves something the one before can't; none proves the next.
   - Revert `launch.json` afterwards.
 - **Owner's logs:** `C:\Users\frchi\AppData\Local\Swift\logs\swift.log`. From a worktree, read them at
   `//localhost/c$/Users/frchi/AppData/Local/Swift/logs/swift.log`.
+- **Overlay log:** `overlay.log` beside it (OC492-03): what the overlay's pane windows did (`openEdit`, each
+  `PaneSync` diff, `open_pane` start/resolve/reject with the error class, `pane-action` ready/close, busy syncs, lost
+  and stray windows, the type pane's mode and size), from the page through `log_line` and from Rust's `open_pane` /
+  `close_pane` (lines starting `rs`). Structure only: labels, ids, sizes, error classes, never content. Times are UTC
+  (`HH:MM:SS.mmmZ`); past 1 MB it moves to `overlay.log.1`. Needs the tauri shell rebuilt with this change.
 
 Port 1420 is the owner's running Swift: never start a dev server on it; the harness uses 1431. No real-world actions
 to test (emails, calendar, Wi-Fi, locking, deleting): use the fakes, debug mode and the dev harness.

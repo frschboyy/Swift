@@ -1,0 +1,726 @@
+diff --git a/src/swift/run.py b/src/swift/run.py
+new file mode 100644
+index 0000000..48f4a09
+--- /dev/null
++++ b/src/swift/run.py
+@@ -0,0 +1,190 @@
++"""One request (ADR-013 §5.4) and what belongs to it: its task and record, provider run, tool scope,
++thread and cards (``Run``). The session keeps the list of them; ``RUN`` says which one the running
++task works for, and ``per_run`` makes a Session attribute resolve to that request."""
++
++from __future__ import annotations
++
++import asyncio
++import contextvars
++import re
++from collections import deque
++from dataclasses import dataclass, field
++from typing import Any
++
++from swift import seen
++from swift.desktop.base import DesktopContext
++from swift.dialogue import Turn
++from swift.executors.base import Executor, WorkerTask
++from swift.ipc.protocol import Message, now_ms
++from swift.parked import _clip
++from swift.routing.rules import strip_wake
++from swift.workflows.artifacts import ArtifactStore
++from swift.workflows.scope import RunScope
++
++
++
++@dataclass(frozen=True)
++class AutoEnd:
++    """A capture that ends by itself, after a wake phrase, instead of when a key is released."""
++
++
++
++
++def _hm(epoch: float) -> str:
++
++
++        decision, route="agent", action=None, target=None, app=None, text=request,
++        demand=estimate(request) or "standard",
++    )
++
++
++
++
++
++    def __init__(
++        self,
++        code: str,
++        message: str,
++        hint: str,
++        *,
++        title: str = "Something went wrong",
++        retry: bool = False,
++        severity: Severity = "error",
++    ) -> None:
++        super().__init__(message)
++        self.code = code
++        self.message = message
++        self.hint = hint
++        self.failure = Failure(code, title, message, hint, retry=retry, severity=severity)
++
++
++class Session:
++    # Each belongs to a request (``Run``); see the module docstring.
++    _record = per_run("record", "The request's interaction record (the log line).")
++    _active = per_run("active", "(executor, provider run id) while the provider works on it.")
++    _scope = per_run("scope", "Its scope for Swift's tools.")
++    _confirm_ids = per_run("confirm_ids", "Its confirm cards waiting for an answer.")
++    _confirm_titles = per_run("confirm_titles", "Confirm card titles by request id.")
++    _approved = per_run("approved", "Titles of the cards approved in it.")
++    _run_started = per_run("run_started", "When the provider started (clock.now()).")
++    _heard_at = per_run("heard_at", "When the request began, before the owner spoke (clock.now()).")
++    _swift_declined = per_run("swift_declined", "Title of a Swift card the owner rejected or left.")
++    _request = per_run("request", "The request as sent on, for parking it.")
++    _said = per_run("said", "The request in the owner's words, for parking it.")
++    _context = per_run("context", "Where the owner was when it started (desktop).")
++    _note = per_run("note", "Swift's aside above its answer.")
++    _correction = per_run("correction", "A change for a card the provider couldn't take: the next request.")
++    _thread_before = per_run("thread_before", "The thread before this request's.")
++    _artifacts = per_run("artifacts", "Its artifacts, kept after it ended.")
++    _artifacts_run = per_run("artifacts_run", "The run id its artifacts belong to.")
++
++    def __init__(
++        self,
++        send: Send,
++        executor: Executor,
++        *,
++        debug_executor: MockExecutor | None = None,
++        recorder: Recorder | None = None,
++        transcriber: Transcriber | None = None,
++        ptt_label: str = "the push-to-talk hotkey",
++        demo_speed: float = 1.0,
++        max_record_s: float = MAX_SECONDS,
++        tail_s: float = TAIL_S,
++        audio_dir: Path | None = None,
++        on_finish: OnFinish | None = None,
++        runs: RunRecords | None = None,
++        router: Callable[[str], Route] | None = default_router,
++        opener: LocalOpener | None = None,
++        followup_s: float = FOLLOWUP_S,
++        fallbacks: tuple[Executor, ...] = (),
++        unclear_p: float = UNCLEAR_P,
++        reject_p: float = REJECT_P,
++        noisy_db: float = NOISY_DB,
++        wake_greetings: tuple[str, ...] = (),
++        wake_min_p: float = 0.5,
++        wake_phrase_min_p: float = 0.2,
++        wake_end_silence_s: float = 0.9,
++        wake_start_timeout_s: float = 5.0,
++        wake_followup_s: float = 0.0,
++        wake_question_s: float = QUESTION_S,
++        tools: ToolHost | None = None,
++        confirm_timeout_s: float = CONFIRM_TIMEOUT_S,
++        library: Library | None = None,
++        desktop: Desktop | None = None,
++        attention: Attention | None = None,
++        parked: ParkedThreads | None = None,
++        quick: QuickModel | None = None,
++        followup_min_p: float = FOLLOWUP_MIN_P,
++        on_heard: Callable[[str], None] | None = None,
++    ) -> None:
++        self._drawn = Drawn(send)  # the one door out, and what the overlay says it drew (review item 9)
++        self._raw_send = self._drawn.send
++        self.executor = executor
++        # Requests running, or ended but still shown (in front, or as a finished row); oldest first.
++        self._runs: list[Run] = []
++        # The last few that ended and are no longer shown: "stop the research one" just after it
++        # finished is answered, not sent on as a request (owner check 24, 2026-10-27).
++        self._gone: deque[Run] = deque(maxlen=MAXRUNS)
++        # The one in front, one that takes the front when it first shows something, and the
++        # stand-in when there is none.
++        self._focus: Run | None = None
++        self._next_focus: Run | None = None
++        self._none = Run()
++        self._slots = asyncio.Semaphore(MAXRUNS)
++        # Small fire-and-forget sends (``_background``), kept until done.
++        self._tasks_bg: set[asyncio.Task[Any]] = set()
++        # Confirm cards in the order asked: (run, request id); the first is on screen (ADR-013 §5.2).
++        self._cards: list[tuple[Run, str]] = []
++        self._card_shown: dict[str, asyncio.Event] = {}
++        # Cards the owner skipped ("Later", ADR-015 §9): off screen, countdown paused, in the stack.
++        self._aside: list[tuple[Run, str]] = []
++        # Cards set aside because their countdown ran out (ADR-017): the stack says "held".
++        self._expired: set[str] = set()
++        # When each card was asked (ms), and stack items skipped (id -> when): skipped go last.
++        self._card_since: dict[str, int] = {}
++        self._stack_skipped: dict[str, float] = {}
++        # The last ``stack`` message sent (None: none yet).
++        self._stack_sent: list[dict[str, Any]] | None = []
++        # The last ``runs`` message sent (None: none yet, or nothing besides the one in front).
++        self._rows_sent: dict[str, Any] | None = None
++        # The thread of the last request started (ADR-013 §4): a follow-up continues it.
++        self._last_thread: str | None = None
++        # After something that can't be undone: the follow-up offered, its thread, and when.
++        self._fix_offer: tuple[str, str | None, float] | None = None
++        # The default provider first, then the ones tried when it's unavailable.
++        self.providers = Providers([executor, *fallbacks])
++        self._clarified_at: float | None = None
++        self.debug_executor = debug_executor
++        self.recorder = recorder
++        self.transcriber = transcriber
++        self.ptt_label = ptt_label
++        self.demo_speed = demo_speed
++        self.max_record_s = max_record_s
++        self.tail_s = tail_s
++        # Each recording is saved here as <interaction id>.wav; swift/stt/recordings.py decides
++        # which are kept (audit B-06). None: nothing is saved.
++        self.audio_dir = audio_dir
++        self.on_finish, self.runs = on_finish, runs or RunRecords(None)  # runs: the run records (runs.py)
++        # None sends every transcript to the executor unchanged (tests, demos).
++        self.router = router
++        # Resolves and starts "open ..." requests; None sends them to the executor.
++        self.opener = opener
++        # 0 turns follow-up context off.
++        self.followup_s = followup_s
++        # Words the model was less sure of than unclear_p are named to the agent; a
++        # transcript averaging below reject_p is not acted on. 0 turns either off.
++        self.unclear_p = unclear_p
++        self.reject_p = reject_p
++        # A voice "approve" in a room louder than noisy_db needs a second "approve" or a click.
++        self.noisy_db = noisy_db
++        self.wake_greetings = wake_greetings
++        # What "It sounded like …" offered, and when: a plain yes goes ahead with it (``_yes_to_unclear``).
++        self._unclear_offer: tuple[str, float] | None = None
++        # Until when a near miss makes the wake phrase easier to match (``near_wake``).
++        self._wake_primed_until = 0.0
++        # What Swift says to a bare wake phrase; empty: nothing.
++        self.wake_greeting = ""
++        self.wake_min_p = wake_min_p
++        # The lower bar for an utterance that is a wake phrase, when nothing is running (0 = none).
++        self.wake_phrase_min_p = wake_phrase_min_p
++        self.wake_end_silence_s = wake_end_silence_s
+diff --git a/src/swift/session.py b/src/swift/session.py
+index 3bcbb79..a119ffa 100644
+--- a/src/swift/session.py
++++ b/src/swift/session.py
+@@ -94,7 +94,7 @@ return. A run that is stopped, or whose card goes unanswered, is parked (swift/p
+ answer carries one "Unfinished: …" line (``resume.offer``).
+ 
+ Several requests at once (ADR-013 phase B, §5): each request is a ``Run`` with its own task,
+-record, scope, thread and cards. Up to ``MAX_RUNS`` run side by side; another waits for a slot.
++record, scope, thread and cards. Up to ``MAXRUNS`` run side by side; another waits for a slot.
+ One is in front (the **focus**): the overlay draws its card, and only its messages reach the
+ overlay. The others are one-line rows (``runs``); bringing one to the front replays its card.
+ A clear new request said during a run ("hey Swift, what time is it", or anything after the
+@@ -106,7 +106,7 @@ card answers go to the one in front, and so does "stop", unless the one just sai
+ it, when Swift asks which.
+ 
+ The attributes that used to describe "the" interaction (``_record``, ``_active``, ``_scope``,
+-``_thread``…) now belong to a run: they resolve to the run whose task is running (``_RUN``),
++``_thread``…) now belong to a run: they resolve to the run whose task is running (``RUN``),
+ or, for what the overlay and the microphone send in, to the run in front.
+ 
+ The dialogue (ADR-016 §5.1, swift/dialogue.py): Swift asks and listens. A request's provider asks
+@@ -130,14 +130,13 @@ from __future__ import annotations
+ 
+ import asyncio
+ import contextlib
+-import contextvars
+ import math
+ import re
+ import time
+ import uuid
+ from collections import deque
+ from collections.abc import Awaitable, Callable, Coroutine, Iterator
+-from dataclasses import dataclass, field, replace
++from dataclasses import dataclass, replace
+ from datetime import datetime
+ from functools import partial
+ from itertools import count
+@@ -183,6 +182,8 @@ from swift.routing.rules import (
+     strip_wake,
+ )
+ from swift.restated import restated
++from swift.run import RUN, Run, name_words, per_run, short_title
++from swift.run import RUN, Run, name_words, per_run, short_title
+ from swift.runs import RunRecords
+ from swift.same_request import same_request
+ from swift.security.gateway import UNDO_WINDOW_S, Approved
+@@ -373,7 +374,7 @@ CONTEXT_TIMEOUT_S = 1.0
+ # The selected text sent with a request about it, at most.
+ MAX_SELECTION = 4000
+ # Requests running side by side, at most (ADR-013 §5.2); another waits for one to end.
+-MAX_RUNS = 3
++MAXRUNS = 3
+ # A request that ended in the background keeps its row ("Done: …") this long.
+ FINISHED_ROW_S = 20.0
+ # What only the request in front sends to the overlay; the others update their row instead.
+@@ -419,18 +420,6 @@ UNDO_REQUEST = (
+     "{said}\n\n[Swift: the last thing the owner approved was “{title}”. They want it undone: call "
+     "undo_last_action. Swift shows them a card first; if it can't be undone, say so.]"
+ )
+-# Words that don't name a request ("the", "one").
+-_NAME_STOP = frozenset(
+-    "a an the to of for on in at about with my me our your and or it that this one request task thing please "
+-    "up some from by is was be i you we".split()
+-)
+-_NAME_WORD = re.compile(r"[a-z0-9']+")
+-
+-
+-@dataclass(frozen=True)
+-class AutoEnd:
+-    """A capture that ends by itself, after a wake phrase, instead of when a key is released."""
+-
+     # Audio from before the capture started to keep: the wake phrase and what followed it
+     # while the phrase was being transcribed.
+     lead_s: float
+@@ -482,337 +471,19 @@ def _is_retry(text: str, activity: str | None) -> bool:
+     return activity == "waiting" and "retrying" in text.lower()
+ 
+ 
+-def _name_words(text: str) -> set[str]:
+-    return {w for w in _NAME_WORD.findall(text.lower()) if w not in _NAME_STOP and len(w) > 1}
+-
+ 
+ def _asks(answer: str) -> bool:
+     """Whether an answer ends by asking the owner something ("Which Tuesday, and what time?")."""
+     return answer.rstrip(" \t\r\n\"'”’)*_").endswith("?")
+ 
+ 
+-def _short_title(text: str) -> str:
+-    """A request's row title: its first few words ("Research the history of…")."""
+-    words = strip_wake(text).split()
+-    title = " ".join(words[:5]) + ("…" if len(words) > 5 else "")
+-    return _clip(title, 40)
+-
+-
+-@dataclass(eq=False)
+-class Run:
+-    """One request (ADR-013 §5.4): its task and record, provider run, tool scope, thread and cards."""
+-
+-    task: asyncio.Task[None] | None = None
+-    record: dict[str, Any] | None = None
+-    active: tuple[Executor, str] | None = None
+-    scope: RunScope | None = None
+-    # Its tool scope, kept after it closed: "Show in Word" from the live view after the run ended.
+-    last_scope: RunScope | None = None
+-    thread: str | None = None
+-    thread_before: str | None = None
+-    confirm_ids: set[str] = field(default_factory=set)
+-    # Confirm card titles by request id, and the ones approved in this run.
+-    confirm_titles: dict[str, str] = field(default_factory=dict)
+-    approved: list[str] = field(default_factory=list)
+-    run_started: float | None = None
+-    heard_at: float | None = None
+-    # Title of a Swift confirm card the owner rejected (or left) in this run.
+-    swift_declined: str | None = None
+-    # The request as sent on (for parking it), and the task given to the provider (for starting again).
+-    request: str | None = None
+-    sent: WorkerTask | None = None
+-    # The request in the owner's own words (the "Unfinished" line's title).
+-    said: str | None = None
+-    # The provider a workflow asked for, if any: kept when starting again.
+-    prefer: str | None = None
+-    # Read when the interaction started; this request only, never logged.
+-    context: asyncio.Task[DesktopContext | None] | None = None
+-    note: str | None = None
+-    # A change asked for on a provider card that couldn't take it: the next request, after this run.
+-    correction: str | None = None
+-    # A change of mind the provider can't take in the same session: cancel, then start again with it.
+-    restart: str | None = None
+-    # What ends its voice capture (the hotkey released, or the owner stopped talking).
+-    released: asyncio.Event | None = None
+-    # The run's artifacts, kept after it ended while its result is on screen ("show me" after a send).
+-    artifacts: ArtifactStore | None = None
+-    artifacts_run: str | None = None
+-    # What the overlay knows: the state, the run id its messages carry, and its row.
+-    state: str = "idle"
+-    ui_id: str | None = None
+-    title: str = ""
+-    # The conversation on the card when it started: a follow-up goes on from that.
+-    card_thread: str | None = None
+-    # The request in the owner's words, longer than the title: its edge says it at once (bug 4, 2026-10-27).
+-    words: str = ""
+-    activity: str | None = None
+-    app: str | None = None
+-    agent: dict[str, str] | None = None
+-    started_ms: int = field(default_factory=now_ms)
+-    summary: str = ""
+-    ended: float | None = None
+-    sight: seen.Seen = field(default_factory=seen.Seen)  # whether its answer was read (A4)
+-    # Waiting for a slot (``MAX_RUNS``).
+-    queued: bool = False
+-    # The last messages that drew its card, replayed when it comes to the front.
+-    shown_state: Message | None = None
+-    steps: deque[Message] = field(default_factory=lambda: deque(maxlen=5))
+-    shown_artifacts: dict[str, Message] = field(default_factory=dict)
+-    card: Message | None = None
+-    # Every card it asked that still waits, by request id: the one replayed is the one on screen (O-07).
+-    cards: dict[str, Message] = field(default_factory=dict)
+-    answer: Message | None = None
+-    # Swift's question on its card (``ask``, ADR-016 §5.1) while it waits, replayed with the card.
+-    ask: Message | None = None
+-    # A lane question answered in this request, and what the dialogue made of it.
+-    turn: Turn | None = None
+-
+-    @property
+-    def alive(self) -> bool:
+-        return self.ended is None
+-
+-    def remember(self, msg: Message) -> None:
+-        """Keep what its card shows, for replaying it; and what its row says."""
+-        data = msg.data
+-        match msg.type:
+-            case "state":
+-                self.shown_state = msg
+-                self.state = data["state"]
+-                if data["state"] in ("listening", "transcribing", "working"):
+-                    self.answer = None
+-                if "agent" in data:
+-                    self.agent = data["agent"]
+-            case "step":
+-                self.steps.append(msg)
+-                self.activity, self.app = data.get("activity"), data.get("app")
+-            case "artifact":
+-                self.shown_artifacts[data["id"]] = msg
+-            case "confirm.request":
+-                self.card = msg
+-                self.cards[data["request_id"]] = msg
+-            case "ask":
+-                self.ask = msg if data.get("open") else None
+-            case "result" | "error":
+-                self.answer, self.card, self.ask = msg, None, None
+-                self.cards.clear()
+-                self.summary = _clip(str(data.get("summary") or data.get("title") or data.get("message") or ""), 80)
+-
+-    def replay(self, card: str | None = None) -> list[Message]:
+-        """Its card again: state, the last steps, its artifacts, then its open card (``card``: the one on
+-        screen, when it asked several) or its answer."""
+-        out = [self.shown_state] if self.shown_state is not None else []
+-        if self.state in ("working", "confirm"):
+-            out += list(self.steps)
+-        out += list(self.shown_artifacts.values())
+-        shown = self.cards.get(card) if card is not None else None
+-        if self.state == "confirm" and (shown or self.card) is not None:
+-            out.append(shown or self.card)  # type: ignore[arg-type]
+-        elif self.state == "working" and self.ask is not None:
+-            out.append(self.ask)
+-        elif self.answer is not None and self.state in ("result", "error"):
+-            out.append(self.answer)
+-        return out
+-
+-    def row(self) -> dict[str, Any]:
+-        """Its one line under the card in front (ADR-013 §3.1)."""
+-        stopped = self.answer is not None and self.answer.data.get("status") == "cancelled"
+-        if self.queued:
+-            state = "queued"
+-        elif not stopped and self.state == "working" and self.ask is not None:
+-            state = "asking"  # its question waits for the owner: the edge says so (owner check 144)
+-        elif not stopped and (self.alive or self.state in ("result", "error")):
+-            state = self.state
+-        else:
+-            state = "done"
+-        return {
+-            "run_id": self.ui_id or f"req-{(self.record or {}).get('id', '')[:8]}",
+-            "thread_id": self.thread, "title": self.title, "state": state, "activity": self.activity,
+-            "app": self.app, "agent": self.agent, "started_ms": self.started_ms, "origin": "asked",
+-            "summary": "" if self.alive or stopped else self.summary, "words": self.words,
+-        }
+-
+-
+-# The run whose task is running (each request's task sets it).
+-_RUN: contextvars.ContextVar[Run | None] = contextvars.ContextVar("swift_run", default=None)
+-
+-
+-def _per_run(name: str, doc: str) -> property:
+-    """A Session attribute that belongs to a run: the running task's, else the one in front."""
+-
+-    def get(self: Session) -> Any:
+-        return getattr(self._current(), name)
+-
+-    def put(self: Session, value: Any) -> None:
+-        setattr(self._current(), name, value)
+-
+-    return property(get, put, doc=doc)
+-
+-
+-def _hm(epoch: float) -> str:
+-    return datetime.fromtimestamp(epoch).strftime("%H:%M")
+ 
+ 
+ def _to_agent(decision: Route) -> Route:
+     """A local route Swift can't handle after all ("open" an unknown name): on to the provider."""
+     request = strip_wake(decision.text) or decision.text
+     return replace(
+-        decision, route="agent", action=None, target=None, app=None, text=request,
+-        demand=estimate(request) or "standard",
+-    )
+-
+-
+-class UserFacingError(Exception):
+     """A failure the owner can act on: shown as an error card with a hint."""
+-
+-    def __init__(
+-        self,
+-        code: str,
+-        message: str,
+-        hint: str,
+-        *,
+-        title: str = "Something went wrong",
+-        retry: bool = False,
+-        severity: Severity = "error",
+-    ) -> None:
+-        super().__init__(message)
+-        self.code = code
+-        self.message = message
+-        self.hint = hint
+-        self.failure = Failure(code, title, message, hint, retry=retry, severity=severity)
+-
+-
+-class Session:
+-    # Each belongs to a request (``Run``); see the module docstring.
+-    _record = _per_run("record", "The request's interaction record (the log line).")
+-    _active = _per_run("active", "(executor, provider run id) while the provider works on it.")
+-    _scope = _per_run("scope", "Its scope for Swift's tools.")
+-    _confirm_ids = _per_run("confirm_ids", "Its confirm cards waiting for an answer.")
+-    _confirm_titles = _per_run("confirm_titles", "Confirm card titles by request id.")
+-    _approved = _per_run("approved", "Titles of the cards approved in it.")
+-    _run_started = _per_run("run_started", "When the provider started (clock.now()).")
+-    _heard_at = _per_run("heard_at", "When the request began, before the owner spoke (clock.now()).")
+-    _swift_declined = _per_run("swift_declined", "Title of a Swift card the owner rejected or left.")
+-    _request = _per_run("request", "The request as sent on, for parking it.")
+-    _said = _per_run("said", "The request in the owner's words, for parking it.")
+-    _context = _per_run("context", "Where the owner was when it started (desktop).")
+-    _note = _per_run("note", "Swift's aside above its answer.")
+-    _correction = _per_run("correction", "A change for a card the provider couldn't take: the next request.")
+-    _thread_before = _per_run("thread_before", "The thread before this request's.")
+-    _artifacts = _per_run("artifacts", "Its artifacts, kept after it ended.")
+-    _artifacts_run = _per_run("artifacts_run", "The run id its artifacts belong to.")
+-
+-    def __init__(
+-        self,
+-        send: Send,
+-        executor: Executor,
+-        *,
+-        debug_executor: MockExecutor | None = None,
+-        recorder: Recorder | None = None,
+-        transcriber: Transcriber | None = None,
+-        ptt_label: str = "the push-to-talk hotkey",
+-        demo_speed: float = 1.0,
+-        max_record_s: float = MAX_SECONDS,
+-        tail_s: float = TAIL_S,
+-        audio_dir: Path | None = None,
+-        on_finish: OnFinish | None = None,
+-        runs: RunRecords | None = None,
+-        router: Callable[[str], Route] | None = default_router,
+-        opener: LocalOpener | None = None,
+-        followup_s: float = FOLLOWUP_S,
+-        fallbacks: tuple[Executor, ...] = (),
+-        unclear_p: float = UNCLEAR_P,
+-        reject_p: float = REJECT_P,
+-        noisy_db: float = NOISY_DB,
+-        wake_greetings: tuple[str, ...] = (),
+-        wake_min_p: float = 0.5,
+-        wake_phrase_min_p: float = 0.2,
+-        wake_end_silence_s: float = 0.9,
+-        wake_start_timeout_s: float = 5.0,
+-        wake_followup_s: float = 0.0,
+-        wake_question_s: float = QUESTION_S,
+-        tools: ToolHost | None = None,
+-        confirm_timeout_s: float = CONFIRM_TIMEOUT_S,
+-        library: Library | None = None,
+-        desktop: Desktop | None = None,
+-        attention: Attention | None = None,
+-        parked: ParkedThreads | None = None,
+-        quick: QuickModel | None = None,
+-        followup_min_p: float = FOLLOWUP_MIN_P,
+-        on_heard: Callable[[str], None] | None = None,
+-    ) -> None:
+-        self._drawn = Drawn(send)  # the one door out, and what the overlay says it drew (review item 9)
+-        self._raw_send = self._drawn.send
+-        self.executor = executor
+-        # Requests running, or ended but still shown (in front, or as a finished row); oldest first.
+-        self._runs: list[Run] = []
+-        # The last few that ended and are no longer shown: "stop the research one" just after it
+-        # finished is answered, not sent on as a request (owner check 24, 2026-10-27).
+-        self._gone: deque[Run] = deque(maxlen=MAX_RUNS)
+-        # The one in front, one that takes the front when it first shows something, and the
+-        # stand-in when there is none.
+-        self._focus: Run | None = None
+-        self._next_focus: Run | None = None
+-        self._none = Run()
+-        self._slots = asyncio.Semaphore(MAX_RUNS)
+-        # Small fire-and-forget sends (``_background``), kept until done.
+-        self._tasks_bg: set[asyncio.Task[Any]] = set()
+-        # Confirm cards in the order asked: (run, request id); the first is on screen (ADR-013 §5.2).
+-        self._cards: list[tuple[Run, str]] = []
+-        self._card_shown: dict[str, asyncio.Event] = {}
+-        # Cards the owner skipped ("Later", ADR-015 §9): off screen, countdown paused, in the stack.
+-        self._aside: list[tuple[Run, str]] = []
+-        # Cards set aside because their countdown ran out (ADR-017): the stack says "held".
+-        self._expired: set[str] = set()
+-        # When each card was asked (ms), and stack items skipped (id -> when): skipped go last.
+-        self._card_since: dict[str, int] = {}
+-        self._stack_skipped: dict[str, float] = {}
+-        # The last ``stack`` message sent (None: none yet).
+-        self._stack_sent: list[dict[str, Any]] | None = []
+-        # The last ``runs`` message sent (None: none yet, or nothing besides the one in front).
+-        self._rows_sent: dict[str, Any] | None = None
+-        # The thread of the last request started (ADR-013 §4): a follow-up continues it.
+-        self._last_thread: str | None = None
+-        # After something that can't be undone: the follow-up offered, its thread, and when.
+-        self._fix_offer: tuple[str, str | None, float] | None = None
+-        # The default provider first, then the ones tried when it's unavailable.
+-        self.providers = Providers([executor, *fallbacks])
+-        self._clarified_at: float | None = None
+-        self.debug_executor = debug_executor
+-        self.recorder = recorder
+-        self.transcriber = transcriber
+-        self.ptt_label = ptt_label
+-        self.demo_speed = demo_speed
+-        self.max_record_s = max_record_s
+-        self.tail_s = tail_s
+-        # Each recording is saved here as <interaction id>.wav; swift/stt/recordings.py decides
+-        # which are kept (audit B-06). None: nothing is saved.
+-        self.audio_dir = audio_dir
+-        self.on_finish, self.runs = on_finish, runs or RunRecords(None)  # runs: the run records (runs.py)
+-        # None sends every transcript to the executor unchanged (tests, demos).
+-        self.router = router
+-        # Resolves and starts "open ..." requests; None sends them to the executor.
+-        self.opener = opener
+-        # 0 turns follow-up context off.
+-        self.followup_s = followup_s
+-        # Words the model was less sure of than unclear_p are named to the agent; a
+-        # transcript averaging below reject_p is not acted on. 0 turns either off.
+-        self.unclear_p = unclear_p
+-        self.reject_p = reject_p
+-        # A voice "approve" in a room louder than noisy_db needs a second "approve" or a click.
+-        self.noisy_db = noisy_db
+-        self.wake_greetings = wake_greetings
+-        # What "It sounded like …" offered, and when: a plain yes goes ahead with it (``_yes_to_unclear``).
+-        self._unclear_offer: tuple[str, float] | None = None
+-        # Until when a near miss makes the wake phrase easier to match (``near_wake``).
+-        self._wake_primed_until = 0.0
+-        # What Swift says to a bare wake phrase; empty: nothing.
+-        self.wake_greeting = ""
+-        self.wake_min_p = wake_min_p
+-        # The lower bar for an utterance that is a wake phrase, when nothing is running (0 = none).
+-        self.wake_phrase_min_p = wake_phrase_min_p
+-        self.wake_end_silence_s = wake_end_silence_s
+-        self.wake_start_timeout_s = wake_start_timeout_s
+-        # After an answer, the open microphone takes a reply without the wake phrase for this
+         # long (0: off). The overlay shows it on the card.
+         self.wake_followup_s = wake_followup_s
+         # After an answer that asks something: the reply window (with wake listening on), and how
+@@ -972,7 +643,7 @@ class Session:
+ 
+     def _current(self) -> Run:
+         """The request this code works for: the running task's, else the one in front."""
+-        run = _RUN.get()
++        run = RUN.get()
+         if run is not None:
+             return run
+         return self._focus or self._none
+@@ -980,11 +651,11 @@ class Session:
+     @contextlib.contextmanager
+     def _as(self, run: Run) -> Iterator[None]:
+         """Act for ``run`` (an answer to its card, a change to it) from outside its task."""
+-        token = _RUN.set(run)
++        token = RUN.set(run)
+         try:
+             yield
+         finally:
+-            _RUN.reset(token)
++            RUN.reset(token)
+ 
+     @property
+     def _thread(self) -> str | None:
+@@ -1186,10 +857,10 @@ class Session:
+         if words == "other":
+             others = [r for r in live if r is not self._focus]
+             return others[-1] if others else None
+-        wanted = _name_words(words)
++        wanted = name_words(words)
+         if not wanted:
+             return None
+-        scored = [(len(wanted & _name_words(f"{r.title} {r.request or ''}")), i, r) for i, r in enumerate(live)]
++        scored = [(len(wanted & name_words(f"{r.title} {r.request or ''}")), i, r) for i, r in enumerate(live)]
+         # A tie goes to what's still running, then the card on screen: what the owner is looking at.
+         best = max(scored, default=None, key=lambda t: (t[0], t[2].alive, t[2] is self._focus, t[1]))
+         return best[2] if best is not None and best[0] > 0 else None
+@@ -1232,7 +903,7 @@ class Session:
+         async def capture(rec: dict[str, Any]) -> str:
+             return text
+ 
+-        return self._chip_now(self._launch(record, capture, self.executor, self.executor.start, title=_short_title(text)), text)
++        return self._chip_now(self._launch(record, capture, self.executor, self.executor.start, title=short_title(text)), text)
+ 
+     def _same_request(self, text: str, besides: Run | None = None) -> Run | None:
+         """A running request this one asks again: misheard a little, or cut off (``same_request``)."""
+@@ -1517,7 +1188,7 @@ class Session:
+         async def capture(rec: dict[str, Any]) -> str:
+             return parked.words
+ 
+-        run = self._launch(record, capture, self.executor, self.executor.start, title=_short_title(parked.words))
++        run = self._launch(record, capture, self.executor, self.executor.start, title=short_title(parked.words))
+         # Its thread at once: it leaves the stack the moment it is opened, never both there and in front.
+         run.thread = run.thread or thread
+         self._chip_now(run, parked.words)
+@@ -1584,7 +1255,7 @@ class Session:
+         async def capture(rec: dict[str, Any]) -> str:
+             return text
+ 
+-        run = self._launch(record, capture, self.executor, self.executor.start, title=_short_title(text))
++        run = self._launch(record, capture, self.executor, self.executor.start, title=short_title(text))
+         self._chip_now(run, text)
+ 
+     @property
+@@ -2272,7 +1943,7 @@ class Session:
+             record["bare_busy"] = True
+             record["named"] = match_address(heard.text, self.wake_greetings) is not None
+             record["greeted"] = self._greet()
+-        title = _short_title(match.remainder) if match.remainder else QUEUED_TITLE
++        title = short_title(match.remainder) if match.remainder else QUEUED_TITLE
+         self._wake_launch(heard, match, audio, ended_at, record, title=title)
+ 
+     async def _hear_reply(self, heard: Transcription, audio: Any) -> None:
+@@ -2545,7 +2216,7 @@ class Session:
+         async def capture(rec: dict[str, Any]) -> str:
+             return words
+ 
+-        return self._chip_now(self._launch(record, capture, executor, executor.start, title=_short_title(words)), words)
++        return self._chip_now(self._launch(record, capture, executor, executor.start, title=short_title(words)), words)
+ 
+     async def _capture_voice(
+         self,
+@@ -2701,7 +2372,7 @@ class Session:
+         executor: Executor,
+         start: Callable[[WorkerTask], Awaitable[str]],
+     ) -> None:
+-        _RUN.set(run)  # this task works for this request (its own context)
++        RUN.set(run)  # this task works for this request (its own context)
+         record = {
+             "ts": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+             "id": uuid.uuid4().hex,
+@@ -2775,7 +2446,7 @@ class Session:
+                 if self.parked is not None and self.parked.find(said) is None and self.parked.drop_same(said):
+                     await self._send_stack()  # asked again: this replaces the unfinished one
+             if not run.title or run.title == QUEUED_TITLE:
+-                run.title = _short_title(transcript)
++                run.title = short_title(transcript)
+             run.words = run.words or _clip(strip_wake(transcript) or transcript, 120)
+             await self._send(outbound("transcript", text=transcript, final=True, typed=record.get("source") == "typed"))
+ 
+@@ -2906,14 +2577,14 @@ class Session:
+                 if decision.override:
+                     record["override"] = decision.override
+ 
+-            # Only the agent takes one of the MAX_RUNS slots: local work never waits behind them (R-03).
++            # Only the agent takes one of the MAXRUNS slots: local work never waits behind them (R-03).
+             if self._slots.locked():
+-                # MAX_RUNS already: this one waits for a slot, as a row, and the card in front says so.
++                # MAXRUNS already: this one waits for a slot, as a row, and the card in front says so.
+                 run.queued = True
+                 record["queued"] = True
+                 await self._send_rows()
+                 with self._as(self._focus or self._none):
+-                    await self._run_phase("hint", QUEUED_HINT.format(n=MAX_RUNS))
++                    await self._run_phase("hint", QUEUED_HINT.format(n=MAXRUNS))
+             await self._slots.acquire()
+             slot, run.queued = True, False
+             self._open_scope(record, workflow)

@@ -1,0 +1,150 @@
+From 8fe61d52bbf59643482b6bdd493d76481b13c3f7 Mon Sep 17 00:00:00 2001
+From: Francis Chianu <francischianu15@gmail.com>
+Date: Sat, 14 Nov 2026 16:41:33 +0300
+Subject: [PATCH] A10: a hotkey mid-interaction no longer takes Swift home from
+ out under a window (root)
+
+Root: the `Smart | Raise if p.uncovered` arm came before `Smart if p.busy`, and only a raise had the
+stay rule, so a hotkey during an interaction, after Task Manager closed, moved Swift home under the
+owner's eyes. The placement decision is now the pure `decide` (same logic, moved out of
+place_on_cursor_monitor) so it can be tested; a hotkey now stays when it would only leave an
+uncovered spot while busy, as a raise already did.
+
+The reviewer's suggested fix, swapping the two arms, was not taken: it judges from `current`,
+clears `uncovered`, and then no raise ever takes Swift home. The new test
+(a_hotkey_during_an_interaction_never_takes_swift_home_under_the_owners_eyes) fails on the old
+order and on the swapped one.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ overlay/src-tauri/src/lib.rs | 103 +++++++++++++++++++++++++----------
+ 1 file changed, 75 insertions(+), 28 deletions(-)
+
+diff --git a/overlay/src-tauri/src/lib.rs b/overlay/src-tauri/src/lib.rs
+index c7cbbaf..a64dd53 100644
+--- a/overlay/src-tauri/src/lib.rs
++++ b/overlay/src-tauri/src/lib.rs
+@@ -110,6 +110,47 @@ enum Place {
+     Raise,
+ }
+ 
++/// Where a placement goes: the anchor, its rect, whether it's off the owner's anchor and whether
++/// it's out from under a window; None when the overlay stays where it is. Pure but for `p`.
++fn decide(
++    p: &mut PlacementState,
++    how: Place,
++    area: placement::Area,
++    scale: f64,
++    rects: &[placement::Rect],
++    caret: impl FnOnce() -> Vec<(i32, i32)>,
++) -> Option<(Anchor, placement::Rect, bool, bool)> {
++    let home = match how {
++        Place::Exact(anchor) => anchor,
++        Place::Smart | Place::Raise if p.uncovered => p.prefs.anchor,
++        Place::Smart if p.busy => p.current,
++        Place::Smart if p.prefs.smart => placement::choose_anchor(area, scale, p.prefs.anchor, &caret()),
++        Place::Smart => p.prefs.anchor,
++        Place::Raise => p.current,
++    };
++    // Where the owner dropped it, unless smart placement moved it off the text caret.
++    let home_rect = match p.prefs.dropped {
++        Some(f) if home == p.prefs.anchor => placement::dropped_rect(area, scale, home, f),
++        _ => placement::overlay_rect(area, scale, home),
++    };
++    let (anchor, rect, uncovered) = placement::settle(area, scale, home, home_rect, rects);
++    let unchanged = anchor == p.current && uncovered == p.uncovered;
++    // A raise moves only to get out from under a window, or home again when nothing interacts:
++    // never under the owner's eyes for anything else. Nor does a hotkey mid-interaction go home
++    // (review of A10): it stays out from under, and the first raise after the interaction goes home.
++    let stay = match how {
++        Place::Raise => unchanged || p.dragging || (!uncovered && p.busy),
++        Place::Smart => p.busy && p.uncovered && !uncovered,
++        Place::Exact(_) => false,
++    };
++    if stay {
++        return None;
++    }
++    p.current = anchor;
++    p.uncovered = uncovered;
++    Some((anchor, rect, anchor != p.prefs.anchor, uncovered))
++}
++
+ fn place_on_cursor_monitor(app: &AppHandle, window: &WebviewWindow, hwnd: isize, hit: &SharedHit, how: Place) {
+     // A raise stays on the monitor the overlay is on; the rest follow the cursor.
+     let point = match how {
+@@ -142,34 +183,7 @@ fn place_on_cursor_monitor(app: &AppHandle, window: &WebviewWindow, hwnd: isize,
+     let decided = {
+         let state = app.state::<Placement>();
+         let mut p = state.0.lock().unwrap();
+-        let home = match how {
+-            Place::Exact(anchor) => anchor,
+-            Place::Smart | Place::Raise if p.uncovered => p.prefs.anchor,
+-            Place::Smart if p.busy => p.current,
+-            Place::Smart if p.prefs.smart => {
+-                let caret: Vec<(i32, i32)> = win::caret_pos().into_iter().collect();
+-                placement::choose_anchor(area, scale, p.prefs.anchor, &caret)
+-            }
+-            Place::Smart => p.prefs.anchor,
+-            Place::Raise => p.current,
+-        };
+-        // Where the owner dropped it, unless smart placement moved it off the text caret.
+-        let home_rect = match p.prefs.dropped {
+-            Some(f) if home == p.prefs.anchor => placement::dropped_rect(area, scale, home, f),
+-            _ => placement::overlay_rect(area, scale, home),
+-        };
+-        let (anchor, rect, uncovered) = placement::settle(area, scale, home, home_rect, &rects);
+-        let unchanged = anchor == p.current && uncovered == p.uncovered;
+-        // A raise moves only to get out from under a window, or home again when nothing interacts:
+-        // never under the owner's eyes for anything else.
+-        let stay = matches!(how, Place::Raise) && (unchanged || p.dragging || (!uncovered && p.busy));
+-        if stay {
+-            None
+-        } else {
+-            p.current = anchor;
+-            p.uncovered = uncovered;
+-            Some((anchor, rect, anchor != p.prefs.anchor, uncovered))
+-        }
++        decide(&mut p, how, area, scale, &rects, || win::caret_pos().into_iter().collect())
+     };
+     let Some((anchor, (x, y, w, h), flipped, uncovered)) = decided else {
+         return;
+@@ -1024,3 +1038,36 @@ pub fn run() {
+         }
+     });
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const FHD: placement::Area = placement::Area { x: 0, y: 0, w: 1920, h: 1040 };
++    const BC: Anchor = Anchor::BottomCenter;
++    /// Task Manager over the orb at bottom centre (check 320).
++    const TASK_MANAGER: placement::Rect = (560, 400, 830, 620);
++
++    fn at_home() -> PlacementState {
++        let prefs = Prefs { anchor: BC, dropped: None, smart: false, ..Default::default() };
++        PlacementState { prefs, current: BC, ..Default::default() }
++    }
++
++    fn place(p: &mut PlacementState, how: Place, covers: &[placement::Rect]) -> Option<Anchor> {
++        decide(p, how, FHD, 1.0, covers, Vec::new).map(|(anchor, ..)| anchor)
++    }
++
++    #[test]
++    fn a_hotkey_during_an_interaction_never_takes_swift_home_under_the_owners_eyes() {
++        // Review of A10, follow-up 1: Task Manager moved Swift; it closed; a hotkey mid-interaction.
++        let mut p = at_home();
++        assert_eq!(place(&mut p, Place::Raise, &[TASK_MANAGER]), Some(Anchor::TopCenter));
++        p.busy = true;
++        assert_eq!(place(&mut p, Place::Smart, &[]), None, "the hotkey moved Swift home mid-interaction");
++        assert_eq!(place(&mut p, Place::Raise, &[]), None);
++        // Once nothing interacts, the next raise takes it home.
++        p.busy = false;
++        assert_eq!(place(&mut p, Place::Raise, &[]), Some(BC));
++        assert!(!p.uncovered);
++    }
++}
+-- 
+2.56.0.windows.4
+

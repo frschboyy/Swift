@@ -100,7 +100,7 @@ OVERRIDE_LEVEL = {"haiku": "light", "sonnet": "standard", "opus": "strong"}
 DEFAULT_TURN_LIMITS = {"light": 8, "standard": 25}
 WORKFLOW_PROMPT = (
     " Swift has its own tools for the user's accounts and apps (mcp__swift__*). For email, use only them: "
-    "find_contact to get an address (never type one yourself), draft_email to write it, then send_email; "
+    "find_contact to get an address (never type one yourself; one the user said or typed is theirs), draft_email to write it, then send_email; "
     "Swift shows the user the draft and sends only if they approve. To work in the app the user is in "
     "(write here, open this), use the desktop_* tools. For a timer, reminder, volume, music, dark mode, "
     "Wi-Fi or other PC action the user asked for, use system_action with their words. If you need a detail you can't "

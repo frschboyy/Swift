@@ -304,8 +304,9 @@ checks `482`, `-2`):
 - Review 695cdfbb (another author): pass with nits on the product rule. Fixed: the hotkey's press time is taken as the
   key goes down, before a summon can lift the hold (#3); 5 s to begin (#2); a due item held by a call or a film no
   longer says "While you were away" (#6); locked during a film, the tray says locked (#9). #1, a full-screen slideshow:
-  **watching** (Francis, 2026-11-30), so talking to Swift lifts it. The code already does this: a slideshow reports
-  BUSY with a window covering the screen, which `workspace.classify` reads as Immersive. Only Windows' own
+  **watching** (Francis, 2026-11-30), so talking to Swift lifts it. The code already does this: a slideshow's window
+  covers the screen without a title bar, which `workspace.classify` reads as Immersive (`fullscreen`; BUSY itself
+  isn't read since CAMP2-04, 2026-12-06). Only Windows' own
   presentation mode (`SHQueryUserNotificationState` 4, turned on in its settings) stays a presentation, with the call
   hold when `explore.hold_during_calls` is on. Open: RCR-04
   (what is heard can reject, stop or change a hidden card) now also hears a film's sound (#4, an open finding); COM

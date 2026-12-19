@@ -29,9 +29,9 @@ from swift.ipc.protocol import Message
     ("something new", True, False, False),  # a door the table doesn't know: the strict rule
 ])
 def test_who_may_approve_what(source: str, named: bool, card: bool, reversible: bool) -> None:
-    assert intake.approves(source, named=named, level=intake.CARD, in_front=True).allowed is card
-    assert intake.approves(source, named=named, level=3, in_front=True).allowed is card
-    assert intake.approves(source, named=named, level=1, in_front=True).allowed is reversible
+    assert intake.approves(source, named=named, level=intake.CARD, in_front=True, present=True).allowed is card
+    assert intake.approves(source, named=named, level=3, in_front=True, present=True).allowed is card
+    assert intake.approves(source, named=named, level=1, in_front=True, present=True).allowed is reversible
 
 
 # Each channel of the model through the doors that carry it: (source, named).
@@ -79,20 +79,20 @@ def test_approves_is_the_table_cell_by_cell(doc: str) -> None:
     for level, ways in cells.items():
         for way, doors in DOORS.items():
             for source, named in doors:
-                assert intake.approves(source, named=named, level=level, in_front=True).allowed is (way in ways), (doc, level, source, named)
+                assert intake.approves(source, named=named, level=level, in_front=True, present=True).allowed is (way in ways), (doc, level, source, named)
                 if level == 3:
-                    assert intake.approves(source, named=named, level=3, paying=True, in_front=True).allowed is (way in paying), (
+                    assert intake.approves(source, named=named, level=3, paying=True, in_front=True, present=True).allowed is (way in paying), (
                         doc, "paying", source, named)
     for level in cells:  # nothing heard over Swift's own voice is a yes, at any level
-        assert not intake.approves("over_speech", named=True, level=level, in_front=True).allowed
+        assert not intake.approves("over_speech", named=True, level=level, in_front=True, present=True).allowed
     # Nothing approves unless the thing is on screen and in front: through every door, at every level, paying too.
     assert "on screen and in front" in " ".join((ROOT / doc).read_text(encoding="utf-8").split())
     for level in cells:
         for doors in DOORS.values():
             for source, named in doors:
-                verdict = intake.approves(source, named=named, level=level, in_front=False)
+                verdict = intake.approves(source, named=named, level=level, in_front=False, present=True)
                 assert verdict == intake.Verdict(False, "not_in_front"), (doc, level, source)
-                assert not intake.approves(source, named=named, level=level, paying=True, in_front=False).allowed
+                assert not intake.approves(source, named=named, level=level, paying=True, in_front=False, present=True).allowed
 
 
 def test_a_restatement_is_a_yes_exactly_when_approves_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,7 +107,7 @@ def test_a_restatement_is_a_yes_exactly_when_approves_says_so(monkeypatch: pytes
     for allowed in (True, False):
         monkeypatch.setattr(intake, "approves", lambda *_a, allowed=allowed, **_k: intake.Verdict(allowed, "test"))
         for source in ("typed", "answer", "voice", "click"):
-            assert restated("Swift, turn off the wifi", q, source, True, None, in_front=True) == ("yes" if allowed else "again"), source
+            assert restated("Swift, turn off the wifi", q, source, True, None, in_front=True, present=True) == ("yes" if allowed else "again"), source
 
 
 def test_no_words_is_nothing_and_a_mid_run_control_is_never_an_answer_during_a_run() -> None:

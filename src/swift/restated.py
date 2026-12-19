@@ -40,7 +40,7 @@ def restated_as(text: str, question: Any) -> Restated | None:
 
 
 def restated(
-    text: str, question: Any, source: str, named: bool, record: dict[str, Any] | None, *, in_front: bool,
+    text: str, question: Any, source: str, named: bool, record: dict[str, Any] | None, *, in_front: bool, present: bool,
 ) -> str | None:
     """What a restatement does to the open question: "yes" (the same request, from a source ``intake.approves``
     takes for Swift's question), "again" (it only sounds like it, or ``approves`` refuses its source, typed
@@ -49,7 +49,7 @@ def restated(
     how = restated_as(text, question)
     if how is None:
         return None
-    yes = how == "same" and intake.approves(source, named=named, level=1, in_front=in_front).allowed  # never typed
+    yes = how == "same" and intake.approves(source, named=named, level=1, in_front=in_front, present=present).allowed  # never typed
     if record is not None and record.get("asks") and record["asks"][-1].get("turns"):
         record["asks"][-1]["turns"][-1] = "restated" if yes else "restated_unsure"
     return "yes" if yes else "again"

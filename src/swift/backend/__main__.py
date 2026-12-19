@@ -267,7 +267,7 @@ def _make_system(settings: Settings, session: Session) -> tuple[SystemLane, asyn
 
 def _make_speaker(settings: Settings, session: Session, loop: asyncio.AbstractEventLoop) -> None:
     """Swift's voice (ADR-016 §4). Debug mode records instead of speaking, like the fake device."""
-    from swift.speech import FakeSpeaker, WindowsSpeaker
+    from swift.speech import DebugSpeaker, WindowsSpeaker
 
     cfg = settings.speech
     session.speech_replies = cfg.replies if cfg.enabled else "never"
@@ -277,7 +277,7 @@ def _make_speaker(settings: Settings, session: Session, loop: asyncio.AbstractEv
     if not cfg.enabled or (cfg.replies == "never" and not cfg.greeting):
         return
     session.wake_greeting = cfg.greeting
-    speaker = FakeSpeaker() if settings.debug else WindowsSpeaker(cfg.voice, cfg.rate, cfg.volume, loop=loop)
+    speaker = DebugSpeaker(loop) if settings.debug else WindowsSpeaker(cfg.voice, cfg.rate, cfg.volume, loop=loop)
     speaker.on_done = session.speech_done
     session.speaker = speaker
     logger.info("speech", replies=cfg.replies, voice=cfg.voice or "default", device="fake" if settings.debug else "windows")
@@ -308,8 +308,30 @@ def _make_tools(settings: Settings, desktop: Desktop | None, opener: LocalOpener
     journal = Journal(Path(settings.logging.journal))
     journal.report_unfinished()
     logger.info("workflow tools", email=kind, calendar=calendar_kind, desktop=desktop is not None, contacts=len(contacts))
-    return ToolHost(connector, contacts, ActionGateway(journal, SEND_GRACE_S), ALL_TOOLS, calendar=calendar, desktop=desktop,
+    tools, screen = ALL_TOOLS, _make_screen(settings, desktop)
+    if screen is not None:
+        from swift.screen.tools import SCREEN_TOOLS
+
+        tools += SCREEN_TOOLS
+    host = ToolHost(connector, contacts, ActionGateway(journal, SEND_GRACE_S), tools, calendar=calendar, desktop=desktop,
                     opener=opener, owner_name=" ".join(settings.owner_name.split()))
+    host.screen = screen
+    return host
+
+
+def _make_screen(settings: Settings, desktop: Desktop | None) -> Any:
+    """The screen control trial (swift/screen): None unless its setting names a Python that exists."""
+    cfg = settings.desktop
+    if not cfg.screen_control_python or desktop is None:
+        return None
+    found = Path(cfg.screen_control_python).is_file()
+    logger.info("screen control trial", on=found)
+    if not found:
+        return None
+    from swift.screen.driver import HelperDriver
+    from swift.screen.tools import Screen
+
+    return Screen(HelperDriver(cfg.screen_control_python), NeverRead.with_extra(cfg.never_read_apps, cfg.never_read_titles))
 
 
 def _make_library(settings: Settings) -> Library | None:
@@ -578,6 +600,8 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
             # ADR-007 §10: the light lane, on the owner's existing Claude Code sign-in.
             session.quick = QuickModel(settings.executor.models["light"], prewarm=settings.executor.prewarm)
             session.quick.prepare()
+    if tools.screen is not None:  # the trial's helper, ready before the first request needs it
+        await tools.screen.driver.start()
     _make_speaker(settings, session, loop)
     if (signins := _watch_signins(settings, session)) is not None:
         signin_task = asyncio.create_task(signins.run())  # noqa: F841 - lives as long as the backend

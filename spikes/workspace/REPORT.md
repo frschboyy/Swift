@@ -39,7 +39,7 @@ prints one line per monitor and appends it to `spikes/workspace/results/readings
 ```
 
 - `ctx` is the context after hysteresis (5 s to take effect, 10 s for Immersive to end); `raw` is this poll's reading.
-- `reasons`: `fullscreen`, `d3d`, `busy`+`near_full`, `near_full`+`audio`+`no_input_20s`, `desktop`, `typing`, `no_input_2m`, `call`,
+- `reasons`: `fullscreen`, `d3d`, `busy`+`near_full` (until CAMP2-04, 2026-12-06: BUSY goes stale, so it's no longer read), `near_full`+`audio`+`no_input_20s`, `desktop`, `typing`, `no_input_2m`, `call`,
   `presenting`, or `between` (60 s to 2 min without input: the context stays as it is).
 - `audio_match`: how the monitor's front window relates to an active audio session: `pid` (its own process), `tree`
   (a child of it), `name` (another process with the same exe name, not counted) or `-`.

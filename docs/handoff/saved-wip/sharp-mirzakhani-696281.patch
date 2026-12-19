@@ -1,0 +1,366 @@
+diff --git a/src/swift/security/gateway.py b/src/swift/security/gateway.py
+index ec1f339..fd54abc 100644
+--- a/src/swift/security/gateway.py
++++ b/src/swift/security/gateway.py
+@@ -62,6 +62,11 @@ POLICY: dict[str, Literal["confirm", "reversible"]] = {
+     "system_action": "reversible",
+     "system_action_disruptive": "confirm",
+ }
++# The only tools whose card a learned trust may skip (modes study, swift/trust.py): a reversible change the owner
++# asked for themself, that nobody else sees. Never a send, an event, a program or anything that deletes.
++TRUSTABLE_TOOLS = frozenset({"system_action_disruptive"})
++# Under "ask me about everything", the reversible actions that still don't ask: asking about volume is no use.
++QUIET_KINDS = frozenset({"volume.step", "volume.set", "mute"})
+ 
+ 
+ @dataclass(frozen=True)
+@@ -87,6 +92,9 @@ class Action:
+     undo: Callable[[RunScope, str], Action] | None = None
+     # The journal id of the action this one reverses (set by ``undo_last``).
+     undoes: str = ""
++    # What kind of action it is, set by the tool from Swift's own tables (a trust kind, or a system intent's
++    # name), never from the agent's words: what a learned trust and "ask me about everything" look at.
++    kind: str = ""
+ 
+ 
+ @dataclass
+@@ -130,6 +138,9 @@ class ActionGateway:
+         self.send_grace_s = send_grace_s
+         # Approved and done, newest last; an undone one is removed.
+         self.approved: list[Approved] = []
++        # Set by the backend from swift/trust.py: read-only views, so no tool reaches a write.
++        self.trusted: Callable[[str], bool] = lambda kind: False
++        self.everything: Callable[[], bool] = lambda: False
+ 
+     def last_approved(self, within_s: float | None = None) -> Approved | None:
+         """The newest action the owner approved that's still in place (done less than ``within_s`` ago)."""
+@@ -178,9 +189,12 @@ class ActionGateway:
+         policy = POLICY.get(action.tool)
+         if policy is None:
+             return self._deny(action, f"No policy allows {action.tool}.", "no_policy")
++        if policy == "reversible" and action.kind not in QUIET_KINDS and self.everything():
++            policy = "confirm"  # "ask me about everything"
++        trusted = policy == "confirm" and action.tool in TRUSTABLE_TOOLS and bool(action.kind) and self.trusted(action.kind)
+         # 4. confirm
+         approved_digest = action.digest()
+-        if policy == "confirm":
++        if policy == "confirm" and not trusted:
+             await status("waiting_approval")
+             decision = await scope.confirm(action.title, action.detail, action.tool, action.artifact_id)
+             if decision == "revise":
+@@ -197,7 +211,7 @@ class ActionGateway:
+         # 5. journal
+         action_id = uuid.uuid4().hex[:12]
+         domains = sorted({t.email.rsplit("@", 1)[-1].lower() for t in action.targets})
+-        extra = {"undoes": action.undoes} if action.undoes else {}
++        extra = ({"undoes": action.undoes} if action.undoes else {}) | ({"trusted": action.kind} if trusted else {})
+         self.journal.write(action_id, "PENDING", run=scope.run or None, tool=action.tool, digest=approved_digest[:16],
+                            domains=domains, **extra)
+         # 6. execute
+diff --git a/src/swift/system/intents.py b/src/swift/system/intents.py
+index 8a0afad..052f1ca 100644
+--- a/src/swift/system/intents.py
++++ b/src/swift/system/intents.py
+@@ -658,6 +658,13 @@ def disruptive(intent: Intent) -> bool:
+     return (intent.name == "radio" and not intent["on"]) or (intent.name == "airplane" and intent["on"])
+ 
+ 
++def trust_kind(intent: Intent) -> str:
++    """The kind a learned trust is kept under (swift/trust.py), for each change Swift asks about; else ""."""
++    if intent.name == "radio" and not intent["on"]:
++        return {"wifi": "wifi_off", "bluetooth": "bluetooth_off"}.get(intent["kind"], "")
++    return "airplane_on" if intent.name == "airplane" and intent["on"] else ""
++
++
+ def parse_one(text: str) -> Intent | None:
+     """One intent from the whole of ``text``, or None."""
+     t = normalize(text)
+diff --git a/src/swift/system/lane.py b/src/swift/system/lane.py
+index 21969c4..859590c 100644
+--- a/src/swift/system/lane.py
++++ b/src/swift/system/lane.py
+@@ -33,7 +33,7 @@ from __future__ import annotations
+ import asyncio
+ import uuid
+ from collections.abc import Awaitable, Callable
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+ from datetime import datetime
+ from typing import Any
+ 
+@@ -98,6 +98,8 @@ class SystemLane:
+         self.scheduler = scheduler
+         self.now = now
+         self.journal = journal or Journal(None)
++        # Whether the owner told Swift not to ask about this change (swift/trust.py); set by the backend.
++        self.trusted: Callable[[it.Intent], bool] = lambda intent: False
+         self._undo: list[Undo] = []
+         self._undo_at = 0.0
+ 
+@@ -132,10 +134,12 @@ class SystemLane:
+         for intent in found:
+             if (slot := it.missing(intent)) is not None:
+                 return Outcome(self.ask_for(intent), True, names, pending=tuple(found), ask=(it.SLOTS[intent.name][1], slot))
+-        if any(it.disruptive(i) for i in found):
++        if any(it.disruptive(i) and not self.trusted(i) for i in found):
+             said, note = await self.question(found)
+             return Outcome(said, True, names, pending=tuple(found), ask=("yes_no", None), note=note)
+-        return await self._execute(found)
++        trusted = any(it.disruptive(i) for i in found)
++        outcome = await self._execute(found, trusted=trusted)
++        return replace(outcome, said=f"{outcome.said} I didn't ask: you told me not to.") if trusted and outcome.ok else outcome
+ 
+     @staticmethod
+     def ask_for(intent: it.Intent) -> str:
+@@ -188,12 +192,13 @@ class SystemLane:
+             return "Turn off Wi-Fi?", "Swift needs the internet for most requests: only quick commands until it's back."
+         return "Turn off Bluetooth?", "A Bluetooth headset, mouse or keyboard would disconnect."
+ 
+-    async def _execute(self, found: list[it.Intent], journaled: bool = True) -> Outcome:
++    async def _execute(self, found: list[it.Intent], journaled: bool = True, trusted: bool = False) -> Outcome:
+         said: list[str] = []
+         undos: list[Undo] = []
+         ok = True
+         for intent in found:
+-            action_id = self._pending(intent.name) if journaled else None
++            kind = it.trust_kind(intent) if trusted else ""
++            action_id = self._pending(intent.name, **({"trusted": kind} if kind else {})) if journaled else None
+             failed: str | None = None
+             try:
+                 line, undo = await self._do(intent)
+@@ -231,12 +236,12 @@ class SystemLane:
+         self._settled(action_id, failed, undoable=False)
+         return " ".join(lines)
+ 
+-    def _pending(self, name: str, always: bool = False) -> str | None:
++    def _pending(self, name: str, always: bool = False, **extra: str) -> str | None:
+         """Journal a device change before it runs; None for an intent that changes nothing outside Swift."""
+         if not always and name not in CHANGES:
+             return None
+         action_id = uuid.uuid4().hex[:12]
+-        fields = {"domains": DOMAINS[name]} if name in DOMAINS else {}
++        fields = ({"domains": DOMAINS[name]} if name in DOMAINS else {}) | extra
+         self.journal.write(action_id, "PENDING", tool=f"system.{name}", **fields)
+         return action_id
+ 
+diff --git a/src/swift/trust.py b/src/swift/trust.py
+new file mode 100644
+index 0000000..194a57a
+--- /dev/null
++++ b/src/swift/trust.py
+@@ -0,0 +1,203 @@
++"""Asking less without a mode: trust learned one kind at a time, and "ask me about everything" (modes study,
++``docs/explorations/modes-study.md``; owner, 2026-11-14: "go ahead with your recommendations").
++
++- **A kind** is a key in ``KINDS``, Swift's table, never the agent's words. Only reversible changes the owner
++  asks for themself, that nobody else sees, are on it: Wi-Fi off, Bluetooth off, airplane mode on. The gateway
++  keeps its own list of tools a trust may skip the card for (``gateway.TRUSTABLE_TOOLS``), so a send, an event,
++  a delete or a program can never be trusted, whatever this table says.
++- **Learned:** after the owner said yes to the same kind 3 times, in 3 runs, within 14 days, with no no, Swift
++  asks once "Do this without asking from now on?" on its own question (a card's rules: Swift's name hands-free,
++  never typed). The answer is a setting in the memory store (``trust.<kind>``: "always" or "ask"), from that
++  approved question or the owner's spoken words; never from ``config.yaml`` (a file edit can't remove a question).
++  Asked once per kind: any answer is kept, so it's never offered again.
++- **"Ask me about everything":** the setting ``asking.everything``. While it's on, no trust is used, nothing
++  new is offered, no step or plan card covers a command, and the gateway asks for its reversible actions too
++  (but not the volume).
++
++This module reads and writes through the store it's given (one writer: it never imports ``swift.memory``).
++The gateway, the lane and the executor get only ``allows`` and ``everything``: nothing a worker can call
++reaches a write. The history used for counting is content-free: the kind, the run, yes or no, when.
++"""
++
++from __future__ import annotations
++
++import json
++import re
++from collections.abc import Awaitable, Callable
++from datetime import datetime, timedelta, timezone
++from pathlib import Path
++from typing import Any
++
++from loguru import logger
++
++from swift.system import intents as it
++
++# kind -> how it's named to the owner.
++KINDS: dict[str, str] = {"wifi_off": "Wi-Fi", "bluetooth_off": "Bluetooth", "airplane_on": "airplane mode"}
++OFFER_AFTER = 3
++OFFER_WITHIN = timedelta(days=14)
++EVERYTHING = "asking.everything"
++# Sources that are the owner's own voice: saying "always do it" makes a trust; typing it doesn't (decision 2).
++SPOKEN = frozenset({"voice", "wake", "followup", "correction", "retry"})
++# Sources that are the owner's own words, said or typed (the memory store's OWNER_WORDS, minus the harness).
++OWN_WORDS = SPOKEN | {"beside", "answer", "typed", "debug.ask"}
++ACTIONS = ("asking_on", "asking_off", "trust_list", "trust_ask", "trust_always")
++
++
++kind_of = it.trust_kind
++
++
++def _key(kind: str) -> str:
++    return f"trust.{kind}"
++
++
++class Trust:
++    def __init__(self, store: Any) -> None:
++        self.store = store
++        self.history: Path | None = Path(store.root) / "trust-history.jsonl" if store is not None else None
++
++    # --- read: what the gateway, the lane and the executor are given --------------------------------------
++
++    def everything(self) -> bool:
++        rec = self.store.get("setting", EVERYTHING) if self.store is not None else None
++        return rec is not None and rec.text == "on"
++
++    def allows(self, kind: str) -> bool:
++        """True only for a kind on the table the owner said "always" to, while "ask me about everything" is off."""
++        if kind not in KINDS or self.store is None or self.everything():
++            return False
++        rec = self.store.get("setting", _key(kind))
++        return rec is not None and rec.text == "always"
++
++    def allows_intent(self, intent: it.Intent) -> bool:
++        return self.allows(kind_of(intent))
++
++    # --- counting and the offer ---------------------------------------------------------------------------
++
++    def note(self, kind: str, run: str, yes: bool) -> None:
++        """The owner answered Swift's question about ``kind``: kept for counting, content-free."""
++        if kind not in KINDS or self.history is None:
++            return
++        entry = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": kind, "run": run, "yes": yes}
++        try:
++            self.history.parent.mkdir(parents=True, exist_ok=True)
++            with self.history.open("a", encoding="utf-8") as f:
++                f.write(json.dumps(entry) + "\n")
++        except OSError as exc:
++            logger.warning("could not keep the trust history", error=str(exc))
++
++    def due(self, kind: str) -> bool:
++        """Whether to offer "always" for ``kind`` now: never answered, and 3 yeses in 3 runs in 14 days, no no."""
++        if kind not in KINDS or self.store is None or self.everything() or self.store.get("setting", _key(kind)) is not None:
++            return False
++        since = datetime.now(timezone.utc) - OFFER_WITHIN
++        recent = [e for e in self._history() if e.get("kind") == kind and datetime.fromisoformat(e["ts"]) >= since]
++        return all(e.get("yes") for e in recent) and len({e.get("run") for e in recent}) >= OFFER_AFTER
++
++    def _history(self) -> list[dict[str, Any]]:
++        if self.history is None or not self.history.is_file():
++            return []
++        out = []
++        for line in self.history.read_text(encoding="utf-8").splitlines():
++            try:
++                entry = json.loads(line)
++            except json.JSONDecodeError:
++                continue
++            if isinstance(entry, dict) and "ts" in entry:
++                out.append(entry)
++        return out
++
++    def decide(self, kind: str, always: bool, *, run: str, card: str) -> None:
++        """The owner answered the offer: "always", or "ask" (never offered again)."""
++        self.store.write("setting", "always" if always else "ask", source="approved", card=card, run=run, key=_key(kind))
++        logger.info("trust answered", kind=kind, always=always)
++
++    async def offer(self, intents: Any, run: str, done: str,
++                    ask: Callable[..., Awaitable[Any]]) -> str:
++        """After a yes to Swift's question: count it and, when due, ask once. Returns words to add to the answer."""
++        kinds = list(dict.fromkeys(k for k in map(kind_of, intents) if k))
++        for kind in kinds:
++            self.note(kind, run, True)
++        due = [k for k in kinds if self.due(k)]
++        if not due:
++            return ""
++        names = " and ".join(KINDS[k] for k in due)
++        answer = await ask(f"{done} Do this without asking from now on?", "yes_no", (), own=True, approves="card",
++                           note=f"You've said yes about {names} {OFFER_AFTER} times lately. "
++                                f"Say “ask me again about {KINDS[due[0]]}” to undo it.")
++        if answer is None or answer.kind not in ("yes", "no"):
++            return ""  # not answered: offered again next time
++        for kind in due:
++            self.decide(kind, answer.kind == "yes", run=run, card=f"{run}:trust")
++        return (f"Okay, from now on I'll do that without asking. Say “ask me again about {KINDS[due[0]]}” to change it."
++                if answer.kind == "yes" else "Okay, I'll keep asking.")
++
++
++# --- The owner's words -----------------------------------------------------------------------------------------
++
++_LEAD = re.compile(r"^\s*(?:(?:hey|ok|okay)\s+)?(?:swift\b[\s,.:!-]*)?(?:(?:and|so|ok|okay|also|please)\s+)*", re.I)
++_THING = r"(wi-?fi|wifi|bluetooth|airplane mode|aeroplane mode|flight mode)"
++_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
++    ("asking_off", re.compile(r"(?:stop asking me about everything|stop asking about everything"
++                              r"|you don't (?:have to|need to) ask (?:me )?about everything)", re.I)),
++    ("asking_on", re.compile(r"ask me (?:about everything|before you do anything|before doing anything|about every ?thing you do)",
++                             re.I)),
++    ("trust_list", re.compile(r"what do you do without asking(?: me)?|what (?:can|do) you do without asking(?: me)?", re.I)),
++    ("trust_ask", re.compile(rf"(?:ask me again about|ask me again before turning (?:off|on)|start asking (?:me )?about) {_THING}"
++                             rf"(?: (?:off|on))?", re.I)),
++    # Never a bare "turn off Wi-Fi without asking": that's a request for now, and the lane asks as usual.
++    ("trust_always", re.compile(rf"always (?:turn|switch) (?:off |on )?{_THING}(?: off| on)? without asking(?: me)?(?: from now on)?"
++                                rf"|(?:turn|switch) (?:off |on )?{_THING}(?: off| on)? without asking(?: me)? from now on"
++                                rf"|(?:you )?(?:don't|do not) (?:need to )?ask (?:me )?(?:before|about) (?:turning|switching) "
++                                rf"(?:off |on )?{_THING}(?: off| on)?", re.I)),
++)
++
++
++def _kind(thing: str) -> str:
++    thing = thing.lower().replace("-", "")
++    return "wifi_off" if thing == "wifi" else "bluetooth_off" if thing == "bluetooth" else "airplane_on"
++
++
++def parse(text: str) -> tuple[str, str] | None:
++    """(action, kind or "") for the owner's words about asking, else None."""
++    said = _LEAD.sub("", text).strip().rstrip(".!?")
++    for action, pattern in _PATTERNS:
++        if m := pattern.fullmatch(said):
++            if not pattern.groups:
++                return action, ""
++            kind = _kind(next(g for g in m.groups() if g))
++            on = re.search(r"\bon\b", said, re.I) is not None
++            if action == "trust_always" and on != (kind == "airplane_on"):
++                return None  # "always turn Wi-Fi on" or "airplane mode off": nothing Swift asks about
++            return action, kind
++    return None
++
++
++def answer(trust: Trust | None, words: str, source: str, run: str) -> tuple[str, dict[str, Any] | None]:
++    """Carry out the owner's words about asking, and say what was done."""
++    found = parse(words)
++    if trust is None or trust.store is None or found is None:
++        return "I can't change how I ask here.", None
++    action, kind = found
++    if action == "trust_list":
++        kept = [(k, trust.store.get("setting", _key(k))) for k in KINDS]
++        items = [f"Turn {'on airplane mode' if k == 'airplane_on' else 'off ' + KINDS[k]}" for k, r in kept if r is not None and r.text == "always"]
++        head = "Right now I ask about everything." if trust.everything() else ""
++        if not items:
++            return (head or "I ask before everything that needs it.") + " Nothing is done without asking.", None
++        return (f"{head} " if head else "") + f"{len(items)} thing{'s' * (len(items) != 1)} I do without asking.", {"kind": "list", "items": items}
++    if source not in OWN_WORDS:
++        return "I only change how I ask when you tell me yourself.", None
++    if action == "asking_on":
++        trust.store.write("setting", "on", source="said", words=words, run=run, key=EVERYTHING)
++        return "Okay, I'll ask you before everything I do. Say “stop asking me about everything” to go back.", None
++    if action == "asking_off":
++        trust.store.write("setting", "off", source="said", words=words, run=run, key=EVERYTHING)
++        return "Okay, back to asking only when it's needed.", None
++    if action == "trust_ask":
++        trust.store.write("setting", "ask", source="said", words=words, run=run, key=_key(kind))
++        return f"Okay, I'll ask you again about {KINDS[kind]}.", None
++    if source not in SPOKEN:  # it removes a question: said aloud only (decision 2)
++        return "Say that aloud, or wait for me to offer it: typing can't remove a question.", None
++    trust.store.write("setting", "always", source="said", words=words, run=run, key=_key(kind))
++    return f"Okay, I'll do that without asking. Say “ask me again about {KINDS[kind]}” to change it.", None
+diff --git a/src/swift/workflows/system_tools.py b/src/swift/workflows/system_tools.py
+index 9643df9..d75c092 100644
+--- a/src/swift/workflows/system_tools.py
++++ b/src/swift/workflows/system_tools.py
+@@ -161,6 +161,7 @@ async def system_action(host: ToolHost, scope: RunScope, args: dict[str, Any]) -
+             digest=lambda token=token: hashlib.sha256(token.encode()).hexdigest(),
+             perform=perform,
+             targets_required=False,
++            kind=it.trust_kind(intent) if disruptive else intent.name,  # Swift's tables, never the agent's words
+         )
+         outcome = await host.gateway.execute(scope, action)
+         if outcome.status != "done":

@@ -1,7 +1,7 @@
-# Swift's manifest for email-draft (ADR-011 §4; ADR-012 Q3: fill it in, the owner presses Send).
+# Swift's manifest for email-draft (ADR-011 §4; ADR-012 Q3, amended 2026-12-04: Swift's own send card by default).
 schema: swift.workflow/v0
 name: email-draft
-version: 1.1.0
+version: 1.2.0
 title: Draft an email
 triggers:
   - say:
@@ -26,8 +26,8 @@ settings:
 needs:
   - email.find_contact              # read
   - email.draft                     # none: held by Swift
-  - email.fill_in                   # reversible: a compose window or draft; the owner presses Send
-  - email.send                      # external: only when asked to "just send it"; always the confirm card
+  - email.send                      # external: the default; always Swift's own send card
+  - email.fill_in                   # reversible: Outlook, "Open in Gmail", or email not connected; the owner presses Send
 run:
   playbook: SKILL.md
   provider: any

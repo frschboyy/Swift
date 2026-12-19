@@ -5,7 +5,8 @@
   when Swift's own voice may be in the room. ``WindowsSpeaker`` uses the Windows voices through
   SAPI (``pywin32``, already a dependency): no download, about 50 ms to start. One worker thread
   owns the voice, so COM stays on one thread and nothing on the core loop waits for audio.
-  ``FakeSpeaker`` records what would be said (tests, debug mode).
+  ``FakeSpeaker`` records what would be said (tests); ``DebugSpeaker`` does too and is done at once
+  (debug mode).
 - **``spoken(text)``**: the spoken form of a card. The card keeps everything; the voice says the
   first sentence or two (at most ``MAX_SPOKEN`` characters, cut at a sentence end), with markdown,
   links, code and emoji taken out. A long agent answer is never read out whole.
@@ -139,6 +140,20 @@ class FakeSpeaker(Speaker):
     def finish(self) -> None:
         if self._speaking:
             self._ended()
+
+
+class DebugSpeaker(FakeSpeaker):
+    """Debug mode's voice: records what would be said, and is done with it at once. In a running backend
+    nothing calls ``finish()``: a ``FakeSpeaker`` stayed "speaking" after its first "Hello", and the capture
+    after a bare "hey Swift" never heard the owner start or stop (WAKE-DEBUG-01)."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        super().__init__()
+        self._loop = loop
+
+    def speak(self, text: str) -> None:
+        super().speak(text)
+        self._loop.call_soon_threadsafe(self.finish)
 
 
 _ASYNC, _PURGE = 1, 2  # SVSFlagsAsync, SVSFPurgeBeforeSpeak

@@ -308,8 +308,30 @@ def _make_tools(settings: Settings, desktop: Desktop | None, opener: LocalOpener
     journal = Journal(Path(settings.logging.journal))
     journal.report_unfinished()
     logger.info("workflow tools", email=kind, calendar=calendar_kind, desktop=desktop is not None, contacts=len(contacts))
-    return ToolHost(connector, contacts, ActionGateway(journal, SEND_GRACE_S), ALL_TOOLS, calendar=calendar, desktop=desktop,
+    tools, screen = ALL_TOOLS, _make_screen(settings, desktop)
+    if screen is not None:
+        from swift.screen.tools import SCREEN_TOOLS
+
+        tools += SCREEN_TOOLS
+    host = ToolHost(connector, contacts, ActionGateway(journal, SEND_GRACE_S), tools, calendar=calendar, desktop=desktop,
                     opener=opener, owner_name=" ".join(settings.owner_name.split()))
+    host.screen = screen
+    return host
+
+
+def _make_screen(settings: Settings, desktop: Desktop | None) -> Any:
+    """The screen control trial (swift/screen): None unless its setting names a Python that exists."""
+    cfg = settings.desktop
+    if not cfg.screen_control_python or desktop is None:
+        return None
+    found = Path(cfg.screen_control_python).is_file()
+    logger.info("screen control trial", on=found)
+    if not found:
+        return None
+    from swift.screen.driver import HelperDriver
+    from swift.screen.tools import Screen
+
+    return Screen(HelperDriver(cfg.screen_control_python), NeverRead.with_extra(cfg.never_read_apps, cfg.never_read_titles))
 
 
 def _make_library(settings: Settings) -> Library | None:

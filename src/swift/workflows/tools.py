@@ -970,6 +970,8 @@ class ToolHost:
         self.opener = opener
         # The system lane (ADR-016 §3), for ``system_action``; set by the backend. None: not offered.
         self.system: Any = None
+        # The screen control trial (swift/screen), set by the backend with its tools. None: off.
+        self.screen: Any = None
         # What the owner asked Swift to remember (swift/memory.py's Store): read only, for a described web address.
         self.memories: Any = None
         # The workflow library, for ``read_workflow``; set by the session. None: no workflows.
@@ -1039,6 +1041,8 @@ class ToolHost:
         live: Liver | None = None, ask: Asker | None = None,
     ) -> RunScope:
         scope = RunScope(publish, confirm, grant=grant, step_fn=step, live_fn=live, ask_fn=ask)
+        with contextlib.suppress(RuntimeError):  # no loop: nothing to stop
+            scope.task = asyncio.current_task()
         self.scopes.append(scope)
         return scope
 

@@ -68,6 +68,9 @@ POLICY: dict[str, Literal["confirm", "reversible"]] = {
     "desktop_write": "reversible",
     "desktop_write_terminal": "confirm",  # a line typed into a terminal runs: its own card (foundation decision 6)
     "desktop_open": "reversible",
+    # The screen control trial (swift/screen/rules.py): one card for steps that stay on the PC, its own for any other.
+    "screen_steps": "confirm",
+    "screen_step": "confirm",
     # ADR-016 §3: a system action the owner asked for, done by the agent. Turning a radio off asks.
     "system_action": "reversible",
     "system_action_disruptive": "confirm",

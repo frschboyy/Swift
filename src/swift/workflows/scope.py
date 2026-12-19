@@ -11,9 +11,11 @@ capabilities its manifest declares. The tool host refuses every other tool.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import itertools
 import json
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
@@ -94,6 +96,10 @@ class RunScope:
     sent: set[str] = field(default_factory=set)
     ids: itertools.count[int] = field(default_factory=lambda: itertools.count(1))
     closed: bool = False
+    # The request's own task, and when it started (time.monotonic()). Every stop cancels that task, while a tool call
+    # the provider started runs on in its own (PR #15): ``stopping`` is how the call sees it.
+    task: asyncio.Task[Any] | None = None
+    opened: float = field(default_factory=time.monotonic)
     # What the owner said to change on the last confirm card answered "revise".
     feedback: str = ""
     # The digests of draft versions the owner chose to open in Gmail's compose window ("Open in Gmail" on the send
@@ -131,6 +137,10 @@ class RunScope:
     run: str = ""
     # Where a tool's refusal is noted on the run's record (``note_refusal``); None: logged only.
     on_refusal: Callable[[dict[str, Any]], None] | None = None
+
+    @property
+    def stopping(self) -> bool:
+        return self.closed or (self.task is not None and (self.task.cancelling() > 0 or self.task.done()))
 
     def refused(self, tool: str, reason: str, intents: tuple[str, ...] | list[str] = ()) -> None:
         """A tool didn't do what it was asked, and why: a reason code and intent names, never words (IA-01: a refusal

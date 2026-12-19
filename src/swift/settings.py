@@ -269,6 +269,9 @@ class DesktopSettings(_Section):
     never_read_apps: list[str] = Field(default_factory=list)
     # More window-title words never to look at ("payroll", "mybank.com").
     never_read_titles: list[str] = Field(default_factory=list)
+    # TRIAL: seeing and working in app windows through cua-driver. "" is off. On: the full path of python.exe in a
+    # separate environment that has cua-driver (docs/explorations/screen-control-trial.md); never Swift's own .venv.
+    screen_control_python: Expanded = ""
 
 
 class SystemSettings(_Section):

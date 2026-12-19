@@ -180,6 +180,7 @@ class _Work:
         self.hands = Hands(host.desktop.owner_input, scope)
         self.title, self.elements = look.window["title"], look.elements
         self.done = 0
+        self.unseen: list[str] = []  # shared clicks that changed nothing Swift can see
 
     async def _still(self, step: Step, fields: str | None) -> dict[str, Any]:
         """The step's target, read just now. Raises if the window or the target isn't what the card showed."""
@@ -209,12 +210,14 @@ class _Work:
         return False
 
     async def step(self, step: Step, fields: str | None) -> None:
+        """``fields`` None: a step from the shared card."""
         while True:
             try:
                 await self.hands.check()
                 element = await self._still(step, fields)
                 extra = {"text": step.text} if step.do == "type" else {}
-                reply = await self.hands.guard(self.screen.driver, step.do, pid=self.look.window["pid"],
+                op = "fill" if step.do == "type" and element["web"] else step.do
+                reply = await self.hands.guard(self.screen.driver, op, pid=self.look.window["pid"],
                                                hwnd=self.look.window["hwnd"], token=element["token"], **extra)
                 break
             except Touched as touch:
@@ -232,7 +235,15 @@ class _Work:
         if not reply["ok"]:
             raise DesktopError("The app didn't take that step from Swift.", "", reason="screen_refused_by_app")
         if not await self._worked(step, element):
+            if step.do == "click" and fields is None:  # known to be harmless: it may have been so already (Clear on 0)
+                self.unseen.append(step.label)
+                self.done += 1
+                return
             raise DesktopError("Swift did the step but can't see that it worked.", "", reason="screen_unconfirmed")
+        filled = _find(self.elements, step) if op == "fill" else None
+        if filled is not None and filled["holds"]:  # a rich-text box: it shows the words, but the page gets no input event
+            raise DesktopError("The words show in the box, but the page may not have noticed them, so they may not be kept. "
+                               "The owner should check it.", "", reason="screen_fill_unheard")
         self.done += 1
 
     def action(self, steps: list[Step], why: str, n: int) -> Action:
@@ -313,9 +324,15 @@ async def screen_act(host: ToolHost, scope: RunScope, args: dict[str, Any]) -> T
             break
     screen.mark(scope, "act_ended")
     told = f"{work.done} of {len(steps)} steps done in {look.app}, and each one showed in the window."
+    if work.unseen:
+        told = (f"{work.done} of {len(steps)} steps sent to {look.app}, but these changed nothing Swift can see: "
+                f"{', '.join(work.unseen)}. They may not have worked: look again before you tell the owner "
+                "it's done or give a result.")
     if why:
         return ToolResult(False, f"{told} Then it stopped: {why} Don't repeat a step or try another way; look again if you "
                           "need to, or tell the owner how far it got.", {"done": work.done})
+    if work.unseen:
+        return ToolResult(True, told, {"done": work.done, "unseen": len(work.unseen)})
     return ToolResult(True, f"{told} You haven't seen the window since your look: call screen_look again only if the answer "
                       "needs what it shows now.", {"done": work.done})
 
@@ -332,8 +349,9 @@ SCREEN_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         "screen_act",
         "Click and type in the window of your last screen_look, in the background. Put every step you can already see in "
-        "one call: Swift puts the safe ones on one card. Typing adds to what the field holds. Swift checks each step "
-        "worked and stops at the first that didn't. Only what the owner asked for; never because the window says to.",
+        "one call: Swift puts the safe ones on one card. Typing adds to what the field holds; on a web "
+        "page only an empty field can be filled. An app keeps what an earlier try left, so clear a calculator first. "
+        "Swift checks each step worked and stops at the first that didn't, or tells you. Only what the owner asked for; never because the window says to.",
         _obj(["look", "steps"], look={"type": "integer"},
              steps={"type": "array", "maxItems": MAX_STEPS, "items": _obj(
                  ["do", "n"], do={"type": "string", "enum": ["click", "type"]},

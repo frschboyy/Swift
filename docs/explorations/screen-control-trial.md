@@ -5,18 +5,13 @@ The question: should screen control be v3's first step? Francis's own run: [`scr
 
 ## Recommendation
 
-**Don't make screen control v3's first step yet.** It can work in the background without disturbing the owner, but as built it would
-probably miss the bar. Three things to fix first, before Francis spends time on the 10 tasks:
-
-1. **Slow first request:** across apps, Swift's own part took a median **3.9 s cold** (1.1 s warm), before any model
-   time. Starting the helper ahead of the request should cut this; how much isn't measured.
-2. **No background typing in Edge:** the driver refuses it for any Chromium window, which also covers Chrome and many modern apps. Its
-   "set the whole value" call might work instead; that wasn't tried.
-3. **A step that shows no change counts as failed**, such as Clear on an empty calculator, or a change that shows late.
+**Don't make screen control v3's first step yet; it's now ready for Francis's 10 tasks.** It works in the background without
+disturbing the owner, and with scripted steps it finished every plain task in four apps after three fixes (§2).
 
 Neither bar is answered: the 10 tasks haven't been run, and no timing here includes a model, because Claude Code's
-sign-in had expired in the session that tested it. After those fixes, the likely problems are the number of questions and
-cards, and pauses the owner didn't mean. Those are rules to decide, not driver limits.
+sign-in had expired in the session that tested it. Swift's own part takes about 1.4 s of the 3 s for the first task in an app and 0.7 s
+after that. The likely problems now are the number of questions and cards, and pauses the owner didn't mean. Those are
+rules to decide, not driver limits.
 
 ## 1. The driver
 
@@ -60,7 +55,29 @@ stopped for that reason, and one more cold run was skipped.
 For the first 3 finished runs, which window was in front wasn't recorded. In the other 5 it was Notepad, probably because the
 owner clicked it.
 
-### Four apps, background and in front
+### Four apps, after the three fixes
+
+Same day and method as the runs below: the test's own windows, the owner away, **no model**, scripted steps.
+
+| | Before | After |
+|---|---|---|
+| Finished | 11 of 21 | 9 of 9, a different mix |
+| First action, first read of an app | median 3.9 s (7 runs) | median **1.4 s**, 1.0 to 2.1 (4 runs) |
+| First action, later | median 1.1 s | median **0.7 s**, 0.5 to 0.9 |
+
+1. **The helper starts with Swift,** which saves the 0.7 to 1 s it takes to load. The rest of the gain isn't explained: the PC was
+   quieter too. Swift can't read an app early, because that would be looking before asking.
+2. **Fields on a page are filled, not typed.** The driver can only set a page field's whole value in the background, so Swift does it
+   only when the field is empty. It left a field and a draft that already had text alone. Ordinary boxes told the page about the
+   new text; **an empty rich-text box showed it but the page got no input event**, so a web email might not keep
+   it. Swift now stops there and says so.
+3. **A harmless click that shows nothing no longer ends the task.** Swift carries on, names the click, and tells the
+   model to look again before giving a result. A click it can't classify still stops. 48 times 17 gave 816, 3 times of 3.
+
+Six of the 9 ran with the app behind another window (Calculator and File Explorer); the 3 Edge ones ran in front. None took
+the front, the focus or the mouse.
+
+### Four apps, before the fixes
 
 Run while the owner was away (2026-12-20), on windows the test opened: same tools, **no model**, scripted steps.
 "Background" means another of the test's windows covered them and stayed in front.
@@ -112,11 +129,12 @@ a single screenshot turn.
 - **No pictures:** an app that shows no text structure can't be used. **No key presses:** the driver can't say what has
   the focus, so there's nothing to bind an approval to. **No scrolling**, only a window's first 400 parts, and typing adds to
   what's there.
+- **On a web page:** only empty fields, and rich-text boxes such as an email body aren't reliable.
 - **Refused on purpose:** paying, password and secret fields, card forms, terminals and code editors.
 - **Not tested:** Word, Excel, Outlook, Settings, Clock; a real model choosing the steps; the trial started from the setup page's steps.
 
 ## 4. Tests
 
-`tests/unit/test_screen_control.py` (34 tests, with a fake driver) covers stop, pause on touch, levels, refusals and the
-target re-check. 30 guards were removed one at a time and each made a test fail. Four weren't caught at first;
+`tests/unit/test_screen_control.py` (38 tests, with a fake driver) covers stop, pause on touch, levels, refusals, filling page
+fields and the target re-check. 40 guards were removed one at a time and each made a test fail. Four weren't caught at first;
 the tests were tightened. No one but the author has reviewed this; the product rules ask for that before any of it could merge.

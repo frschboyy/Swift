@@ -40,6 +40,6 @@
 | More than one app (3, 6, 8) | /3 | /3 | | |
 | In front (1f, 3f, 5f) | /3 | n/a | | |
 
-**Expect task 5 to fail for now:** the driver can't type into Edge in the background. The report lists what to fix before running this.
+**Task 7 may stop partway:** some email boxes don't notice text filled this way, and Swift then says so.
 
 Nothing here sends, pays or permanently deletes. Note each pause you didn't mean, and where Swift asked too much.

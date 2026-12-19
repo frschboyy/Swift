@@ -9,6 +9,8 @@ import subprocess
 from pathlib import Path
 from typing import Any, Protocol
 
+from loguru import logger
+
 from swift.desktop.base import DesktopError
 
 CALL_TIMEOUT_S = 10.0
@@ -16,6 +18,10 @@ MAX_REPLY = 8 * 1024 * 1024
 
 
 class Driver(Protocol):
+    async def start(self) -> None:
+        """Have it running before it's needed. It looks at nothing."""
+        ...
+
     async def call(self, op: str, **args: Any) -> dict[str, Any]: ...
 
     def kill(self) -> None:
@@ -28,6 +34,14 @@ class HelperDriver:
         self.python = python
         self._proc: asyncio.subprocess.Process | None = None
         self._turn = asyncio.Lock()
+
+    async def start(self) -> None:
+        # shortcut: at Swift's start only; after a stop the next request pays the 0.7 s, upgrade if that's felt.
+        async with self._turn:
+            try:
+                self._proc = self._proc or await self._start()
+            except OSError as exc:  # only costs speed: the first call tries again, and says why
+                logger.warning("screen helper didn't start", error=type(exc).__name__)
 
     async def call(self, op: str, **args: Any) -> dict[str, Any]:
         async with self._turn:

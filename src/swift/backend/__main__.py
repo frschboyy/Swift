@@ -600,6 +600,8 @@ async def _serve(settings: Settings, token: str, port: int) -> None:
             # ADR-007 §10: the light lane, on the owner's existing Claude Code sign-in.
             session.quick = QuickModel(settings.executor.models["light"], prewarm=settings.executor.prewarm)
             session.quick.prepare()
+    if tools.screen is not None:  # the trial's helper, ready before the first request needs it
+        await tools.screen.driver.start()
     _make_speaker(settings, session, loop)
     if (signins := _watch_signins(settings, session)) is not None:
         signin_task = asyncio.create_task(signins.run())  # noqa: F841 - lives as long as the backend

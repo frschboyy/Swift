@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 from typing import Any
 
 import pytest
@@ -34,7 +35,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def el(role: str, label: str, value: Any = None, **more: Any) -> dict[str, Any]:
     return {"token": f"t-{label}-{more.pop('n', 0)}", "role": role, "label": label, "value": value, "secret": False,
-            "enabled": True, "selected": None, "web": False, **more}
+            "enabled": True, "selected": None, "web": False, "holds": False, **more}
 
 
 class FakeDriver:
@@ -46,9 +47,11 @@ class FakeDriver:
         self.calls: list[tuple[str, str]] = []
         self.slow: asyncio.Event | None = None
         self.started = asyncio.Event()
-        self.dead = False
+        self.dead = self.rich = False
         self.kills = self.reads = 0
         self.on_read: Any = None
+
+    async def start(self) -> None: ...
 
     async def call(self, op: str, **args: Any) -> dict[str, Any]:
         if op == "windows":
@@ -63,7 +66,9 @@ class FakeDriver:
         if self.slow is not None:
             await self.slow.wait()
         self.calls.append((op, target["label"]))
-        if not self.dead and op == "type":
+        if not self.dead and op == "fill":
+            target["value"], target["holds"] = args["text"], self.rich
+        elif not self.dead and op == "type":
             target["value"] = (target["value"] or "") + args["text"]
         elif not self.dead:
             target["selected"] = not target["selected"]
@@ -264,6 +269,70 @@ async def test_a_step_that_did_not_show_is_not_called_done_and_the_rest_stops() 
     assert result.data == {"done": 0}
 
 
+async def test_a_harmless_click_that_changes_nothing_goes_on_but_is_never_called_done() -> None:
+    driver = calculator()
+    driver.dead = True
+    host, *_ = make(driver)
+    result = await act(host, "Calculator", ("click", 0), ("click", 1))
+    assert result.ok and len(driver.calls) == 2 and "Five, Plus" in result.text and "look again" in result.text
+    assert "each one showed" not in result.text
+    driver = form()  # a click on its own card: Swift can't tell what it does, so it still stops
+    driver.dead = True
+    host, *_ = make(driver)
+    result = await act(host, "Edge", ("click", 1), ("click", 2))
+    assert not result.ok and len(driver.calls) == 1
+
+
+async def test_a_field_on_a_page_is_filled_only_while_it_is_empty() -> None:
+    driver = form(el("Edit", "Box", "", web=True), el("Edit", "Draft", "Dear Ada", web=True),
+                  el("Edit", "Rich draft", None, web=True, holds=True))
+    host, _, owner, *_ = make(driver)
+    assert (await act(host, "Edge", ("type", 3, "hello"), ("type", 0, "x"))).ok
+    assert driver.calls == [("fill", "Box"), ("type", "Name")]
+    asked = len(owner.asked)
+    for n in (4, 5):
+        assert not (await act(host, "Edge", ("type", n, "hello"))).ok and len(owner.asked) == asked
+    driver = form(el("Edit", "Box", "", web=True))  # filled by the owner while the card was up
+    host, *_ = make(driver)
+    confirm = host.scopes[0].confirm
+
+    async def confirmed(*args: Any, **kwargs: Any) -> Any:
+        driver.elements[3]["value"] = "the owner's own words"
+        return await confirm(*args, **kwargs)
+
+    host.scopes[0].confirm = confirmed
+    assert not (await act(host, "Edge", ("type", 3, "hello"))).ok and driver.calls == []
+
+
+async def test_words_a_page_may_not_have_noticed_are_not_called_done() -> None:
+    driver = form(el("Edit", "Message", "", web=True))
+    driver.rich = True
+    host, *_ = make(driver)
+    result = await act(host, "Edge", ("type", 3, "hello"), ("click", 1))
+    assert not result.ok and "may not have noticed" in result.text and driver.calls == [("fill", "Message")]
+
+
+async def test_the_helper_drops_a_secrets_value_and_says_which_fields_hold_something() -> None:
+    from types import SimpleNamespace
+
+    from swift.screen import host
+
+    data = {"window_title": "Form", "elements": [
+        {"element_index": 1, "role": "Edit", "label": "To", "is_password": False},
+        {"element_index": 2, "role": "Edit", "label": "Draft", "is_password": False},
+        {"element_index": 3, "role": "Edit", "label": "Code", "value": "hunter2", "is_password": True},
+        {"element_index": 4, "role": "Edit", "label": "Odd", "value": "hunter3"}],
+        "observations": [{"role": "Text", "label": "Dear Ada", "parent_index": 2}]}
+
+    class Lib:
+        async def call_tool(self, tool: str, args: str) -> Any:
+            return SimpleNamespace(is_error=False, error_code=None, structured_json=json.dumps(data))
+
+    rows = (await host._handle(Lib(), "read", {"pid": 1, "hwnd": 2}))["elements"]
+    assert [r["holds"] for r in rows] == [False, True, False, False]
+    assert "hunter" not in str(rows) and [r["secret"] for r in rows] == [False, False, True, True]
+
+
 # ---- stop --------------------------------------------------------------------------------
 
 
@@ -417,7 +486,11 @@ async def test_the_helper_answers_dies_when_killed_and_starts_again(tmp_path: An
     real = d.__file__
     try:
         d.__file__ = str(tmp_path / "driver.py")
-        assert (await helper.call("windows"))["op"] == "windows"
+        await helper.start()
+        early = helper._proc
+        await helper.start()
+        assert early is not None and helper._proc is early
+        assert (await helper.call("windows"))["op"] == "windows" and helper._proc is early
         hung = asyncio.create_task(helper.call("hang"))
         await asyncio.sleep(0.05)
         proc = helper._proc

@@ -98,6 +98,9 @@ def refuse(do: str, element: dict[str, Any], text: str) -> str | None:
         return "That may pay for something, so the owner presses it themselves." if PAY.search(element["label"]) else None
     if not any(word in element["role"].lower() for word in EDITS):
         return "That isn't a text field."
+    # The driver can't type into a page in the background, only set a field's whole value, which would lose what's there.
+    if element["web"] and (element["holds"] or (element["value"] or "").strip()):
+        return "That field on the page already has text, and Swift can only fill an empty one there."
     if not text.strip() or len(text) > MAX_TEXT:
         return f"Text is 1 to {MAX_TEXT} characters."
     if hidden_controls(text):

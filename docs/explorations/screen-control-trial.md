@@ -5,15 +5,15 @@ The question: should screen control be v3's first step? Francis's own run: [`scr
 
 ## Recommendation
 
-**Don't commit v3 to it yet. Run the 10 tasks first.** The driver is fast and it works in the background on the one
-app tested end to end, classic Notepad. Neither bar is answered:
+**Don't commit v3 to it yet. Run the 10 tasks first.** The driver is fast, and Swift finished tasks with it in the one app tested end to end, classic Notepad. Neither bar is answered:
 
 - **7 of 10 finished:** not run. It's Francis's test.
-- **First action within about 3 s:** not measured. Swift's own share, without the owner's answers, is about 0.7 s
-  with the helper warm. The model's share is unknown: Claude Code's sign-in had expired in the session that tested it.
+- **First action within about 3 s:** not measured. Swift's own share was 0.5 to 1.6 s warm, but **2.0 to
+  3.6 s cold**, which leaves a first request little or nothing for the model. The model's share is unknown: Claude Code's sign-in had expired in the session that tested it.
 
 If the run misses the bar, the likely reasons are the number of questions and cards, pauses the owner didn't mean, and
-apps that show no text structure. The first two are rules to decide, not driver limits.
+apps that show no text structure. The first two are rules to decide, not driver limits. The cold start can be cut by
+starting the helper ahead of the request; that isn't built.
 
 ## 1. The driver
 
@@ -31,7 +31,7 @@ switches are set to off anyway.
 | Picture of the window | 98 ms | 77 ms |
 | Type | 15 to 52 ms, checked in the window | not tested |
 | Click | not tested | 111 and 176 ms, **effect not confirmed** |
-| Came to the front? | never | **yes, twice** |
+| Came to the front? | not in the driver-only run | **yes, twice** |
 
 - **Edge took the front window** once when opened, though asked not to, and again about 7 s later. A click from the driver may
   have caused the second; it isn't proven. Testing stopped there.
@@ -43,17 +43,35 @@ switches are set to off anyway.
 
 ## 2. What works, through Swift's own tools
 
-On classic Notepad with the real driver and cards answered by the test script (2026-12-20, 3 of 3 runs finished):
+Classic Notepad, the real driver, window text only, **no model**, and cards answered by the test script (2026-12-20). Each
+run is one look and two typings, timed from the start of the request. Cold means the helper wasn't running.
 
-| Step | Time |
-|---|---|
-| Look, after the question is answered | 93 to 234 ms |
-| Approved to first action | 407 to 437 ms (300 ms of it waits for quiet hands) |
-| Two steps, each checked in the window | 753 to 978 ms |
-| First use: the question is ready | 1.3 s (the helper starts) |
-| Stop: the helper is gone | 14 ms, nothing left running; 0.7 s to start again |
+| | Finished | First action | Total |
+|---|---|---|---|
+| **Cold** | 3 of 4 | 2.0, 2.6, 3.6 s (median 2.6) | 2.5, 2.9, 4.1 s (median 2.9) |
+| **Warm** | 5 of 6 | 0.5, 0.6, 0.7, 0.7, 1.6 s (median 0.7) | 0.9, 1.0, 1.2, 1.3, 2.0 s (median 1.2) |
 
-- **Stop** reaches the action itself: the helper process is ended. It doesn't depend on PR #15.
+Both unfinished runs sent no action: the owner was using the PC. Three earlier runs the same day, left out here, all
+stopped for that reason, and one more cold run was skipped.
+
+**What wasn't split:**
+
+- **Background or in front:** for the first 3 finished runs, which window was in front wasn't recorded. In the other 5,
+  Notepad was in front. It got there during a run that had sent no click or typing, while the owner was using the PC,
+  so the owner probably clicked it; that isn't proven. **So no run through Swift's tools is shown to have finished undisturbed
+  in the background.** Only the driver's own run is.
+- **Tasks across more than one app:** none run.
+- **A model, warm or cold:** none. For scale, 292 of the last 300 requests in the owner's log found Claude already
+  started.
+
+Other people's numbers are why the test sheet now splits these. They aren't results for this PC:
+[Cua's own Windows benchmark](https://cua.ai/blog/cua-driver-bench) reports 26 of 40 background tasks finished, only 11 without disturbing the user,
+and no driver fully passing a task across apps. [One user's benchmark](https://github.com/lymvista/DeskDive/discussions/117) reports 3.1 to 5.6 s for
+a single screenshot turn.
+
+**Also checked:**
+
+- **Stop** reaches the action itself: the helper is gone in 14 ms, and takes 0.7 s to start again. It doesn't depend on PR #15.
 - **Pause on touch:** Swift's own actions don't look like the owner's. Windows' input clock was unchanged after 27 of
   27 actions started from a quiet moment.
 - **Rules:** every look is asked for by window; every action goes through `ActionGateway`, which binds it to what the
@@ -75,6 +93,6 @@ On classic Notepad with the real driver and cards answered by the test script (2
 
 ## 4. Tests
 
-`tests/unit/test_screen_control.py` (34, with a fake driver) covers stop, pause on touch, levels, refusals and the
+`tests/unit/test_screen_control.py` (34 tests, with a fake driver) covers stop, pause on touch, levels, refusals and the
 target re-check. 30 guards were removed one at a time and each made a test fail. Four weren't caught at first;
 the tests were tightened. No one but the author has reviewed this; the product rules ask for that before any of it could merge.

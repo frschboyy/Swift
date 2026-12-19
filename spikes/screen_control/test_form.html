@@ -1,0 +1,8 @@
+<!doctype html><title>Swift driver test page</title><h1>Swift driver test page</h1>
+<form onsubmit="return false"><label>Name <input id=n aria-label="Name"></label>
+<label>Secret <input type=password aria-label="Secret" value="never-read-me"></label>
+<label>Notes <textarea aria-label="Notes"></textarea></label>
+<label><input type=checkbox aria-label="Agree"> Agree</label>
+<button id=b type=button onclick="document.getElementById('o').textContent='clicked '+(++window.k||(window.k=1))">Count</button>
+<button type=button>Send</button></form><p id=o role=status>not clicked</p>
+<div id=l></div><script>for(let i=0;i<150;i++)l.innerHTML+='<p><a href="#'+i+'">Link '+i+'</a></p>'</script>

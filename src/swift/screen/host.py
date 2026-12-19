@@ -62,7 +62,7 @@ async def main():
         request = json.loads(line)
         try:
             reply = await _handle(driver, request["op"], request)
-        except Exception as exc:  # noqa: BLE001 - the class only: a message can hold screen content
+        except (cua_driver.DriverError, KeyError, ValueError) as exc:  # the class only: a message can hold screen content
             reply = {"ok": False, "code": type(exc).__name__}
         sys.stdout.buffer.write(json.dumps(reply).encode() + b"\n")
         sys.stdout.buffer.flush()

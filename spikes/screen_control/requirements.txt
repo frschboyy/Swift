@@ -1,0 +1,3 @@
+# The trial's own environment only, never Swift's .venv (docs/explorations/screen-control-trial.md).
+cua-driver==0.73.7 \
+    --hash=sha256:7b988ced39e488ff86b677b7cca123249a380db5dd438925f4565dad686ed574

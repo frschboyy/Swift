@@ -5,15 +5,18 @@ The question: should screen control be v3's first step? Francis's own run: [`scr
 
 ## Recommendation
 
-**Don't commit v3 to it yet. Run the 10 tasks first.** The driver is fast, and Swift finished tasks with it in the one app tested end to end, classic Notepad. Neither bar is answered:
+**Don't make screen control v3's first step yet.** It can work in the background without disturbing the owner, but as built it would
+probably miss the bar. Three things to fix first, before Francis spends time on the 10 tasks:
 
-- **7 of 10 finished:** not run. It's Francis's test.
-- **First action within about 3 s:** not measured. Swift's own share was 0.5 to 1.6 s warm, but **2.0 to
-  3.6 s cold**, which leaves a first request little or nothing for the model. The model's share is unknown: Claude Code's sign-in had expired in the session that tested it.
+1. **Slow first request:** across apps, Swift's own part took a median **3.9 s cold** (1.1 s warm), before any model
+   time. Starting the helper ahead of the request should cut this; how much isn't measured.
+2. **No background typing in Edge:** the driver refuses it for any Chromium window, which also covers Chrome and many modern apps. Its
+   "set the whole value" call might work instead; that wasn't tried.
+3. **A step that shows no change counts as failed**, such as Clear on an empty calculator, or a change that shows late.
 
-If the run misses the bar, the likely reasons are the number of questions and cards, pauses the owner didn't mean, and
-apps that show no text structure. The first two are rules to decide, not driver limits. The cold start can be cut by
-starting the helper ahead of the request; that isn't built.
+Neither bar is answered: the 10 tasks haven't been run, and no timing here includes a model, because Claude Code's
+sign-in had expired in the session that tested it. After those fixes, the likely problems are the number of questions and
+cards, and pauses the owner didn't mean. Those are rules to decide, not driver limits.
 
 ## 1. The driver
 
@@ -29,14 +32,14 @@ switches are set to off anyway.
 |---|---|---|
 | First read / later reads (median) | 180 ms / 77 ms | 242 ms / 188 ms |
 | Picture of the window | 98 ms | 77 ms |
-| Type | 15 to 52 ms, checked in the window | not tested |
-| Click | not tested | 111 and 176 ms, **effect not confirmed** |
+| Type | 15 to 52 ms, checked in the window | refused (§2) |
+| Click | not tested | 111 and 176 ms, effect not confirmed then, confirmed later (§2) |
 | Came to the front? | not in the driver-only run | **yes, twice** |
 
 - **Edge took the front window** once when opened, though asked not to, and again about 7 s later. A click from the driver may
-  have caused the second; it isn't proven. Testing stopped there.
-- **Edge shows only its frame at first:** 6 elements, none from the page. `screen_look` now reads again for up to 1.5 s. That
-  wasn't tried on Edge again.
+  have caused the second; it isn't proven.
+- **Edge shows only its frame at first:** 6 elements, none from the page. `screen_look` now reads again for up to 1.5 s, and
+  then got all 168.
 - **Swift's own reads today:** 2 s to start, then 20 ms to find something by name and 110 ms to find it isn't there. It
   can't list a window's parts; a plain walk of the same Notepad took 102 ms. The driver isn't faster at reading: it
   adds background clicking and typing.
@@ -54,15 +57,38 @@ run is one look and two typings, timed from the start of the request. Cold means
 Both unfinished runs sent no action: the owner was using the PC. Three earlier runs the same day, left out here, all
 stopped for that reason, and one more cold run was skipped.
 
-**What wasn't split:**
+For the first 3 finished runs, which window was in front wasn't recorded. In the other 5 it was Notepad, probably because the
+owner clicked it.
 
-- **Background or in front:** for the first 3 finished runs, which window was in front wasn't recorded. In the other 5,
-  Notepad was in front. It got there during a run that had sent no click or typing, while the owner was using the PC,
-  so the owner probably clicked it; that isn't proven. **So no run through Swift's tools is shown to have finished undisturbed
-  in the background.** Only the driver's own run is.
-- **Tasks across more than one app:** none run.
-- **A model, warm or cold:** none. For scale, 292 of the last 300 requests in the owner's log found Claude already
-  started.
+### Four apps, background and in front
+
+Run while the owner was away (2026-12-20), on windows the test opened: same tools, **no model**, scripted steps.
+"Background" means another of the test's windows covered them and stayed in front.
+
+| | Finished | Finished, undisturbed |
+|---|---|---|
+| **Background** | 4 of 7 | 4 of 7 |
+| **In front** | 7 of 14 | n/a |
+| One app | 7 of 14 | |
+| Two apps (Notepad and one other) | 4 of 7 | |
+
+| | Finished | First action (median, range) |
+|---|---|---|
+| **Cold** | 2 of 7 | 3.9 s, 1.6 to 7.5 |
+| **Warm** | 9 of 14 | 1.1 s, 0.6 to 2.0 |
+
+- **No task took the front, the focus or the mouse**, in either mode.
+- **Opening an app did:** Calculator, File Explorer and Edge each took the front when opened, though asked not to. Notepad didn't.
+- **Why 10 didn't finish:** 5 pressed Clear on an empty calculator (the script's choice, but a model could do the same); 4 were typing in Edge;
+  1 was Multiply, which Swift couldn't see had worked.
+- **A stopped step leaves things half done.** After that Multiply, the next run carried on from it and got 39,168 for 48 times 17
+  (it's 816). Swift reported every step as done, which was true, and the answer was wrong.
+- **What worked:** Calculator's other keys, opening a folder and going up in File Explorer (each on its own card), a button and
+  a checkbox in Edge, and carrying a number from Edge to Notepad.
+- **Edge's password field** was recognised and its value never left the helper.
+- The two-app tasks were scripted too, so they show the mechanics, not that a model would choose well. The File Explorer one
+  only wrote a fixed word.
+- **Not reached:** File Explorer in the background. Input arrived, so the test stopped and closed its windows.
 
 Other people's numbers are why the test sheet now splits these. They aren't results for this PC:
 [Cua's own Windows benchmark](https://cua.ai/blog/cua-driver-bench) reports 26 of 40 background tasks finished, only 11 without disturbing the user,
@@ -87,9 +113,7 @@ a single screenshot turn.
   the focus, so there's nothing to bind an approval to. **No scrolling**, only a window's first 400 parts, and typing adds to
   what's there.
 - **Refused on purpose:** paying, password and secret fields, card forms, terminals and code editors.
-- **Not tested:** Calculator, File Explorer, Word, Excel, Outlook, Settings, Store apps; clicking or typing in
-  Edge; whether Edge marks a password field (the code treats an unmarked one as secret); a real model choosing the steps;
-  the trial started from the test sheet's steps. Opening these can take the front window, so it needs Francis's go-ahead.
+- **Not tested:** Word, Excel, Outlook, Settings, Clock; a real model choosing the steps; the trial started from the setup page's steps.
 
 ## 4. Tests
 
